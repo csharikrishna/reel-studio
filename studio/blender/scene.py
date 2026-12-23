@@ -1,0 +1,671 @@
+"""Builds one scene from a filled-in form, places the camera and renders its pictures.
+
+A scene is one full picture and a few small patches: closed eyes, an open mouth, a raised hand. Patches cost a
+fraction of a full picture, and the studio puts them together into movement afterwards."""
+import math
+from pathlib import Path
+
+import bpy
+import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
+
+from . import extra, kit, people, places, things
+
+STEPS = 4                       # pictures between two poses
+SENSOR, LENS = 36.0, 62.0
+SPREAD = 2 * math.tan(math.atan(SENSOR / 2 / LENS))   # height of the view at distance 1
+
+# How somebody moves while the scene lasts: a list of changes to the pose, and the order they are shown in
+MOVES = {
+    "nod": ([{"head": (0.16, 0, 0)}], "cycle"), "shake": ([{"head": (0, 0.26, 0)}, {"head": (0, -0.26, 0)}], "swing"), "tilt": ([{"head": (0, 0, a)} for a in (0.025, 0.05, 0.075, 0.10, 0.125)], "slow"),
+    "talk": ([{"mouth": "open"}], "speech"), "laugh": ([{"head": (-0.10, 0, 0), "mouth": "open", "up": 0.05}], "quick"), "tremble": ([{"head": (0.0, 0.035, 0.0)}], "shiver"),
+    "wave": ([{"hand": (0.20, 0, 0.06)}, {"hand": (-0.16, 0, 0.10)}], "swing"), "jump": ([{"up": 0.16}, {"up": 0.34}], "hop"), "look_around": ([{"head": (0, -0.42, 0), "look": (-1, 0)}, {"head": (0, 0.42, 0), "look": (1, 0)}], "search"),
+    "type": ([{"hands": (0.03, 0, 0.07)}], "quick"), "breathe": ([{"up": a} for a in (0.009, 0.018, 0.027)], "slow"), "bounce": ([{"up": 0.09}], "cycle"), "": ([], ""),
+}
+SIT = {"stand": "sit", "wave": "sit_wave", "hold": "sit_hold", "think": "sit_think", "hide": "sit_hide", "cheer": "sit_cheer"}
+
+
+class Actor:
+    """A person or an object in the row, in whatever state the form asks for."""
+
+    def __init__(self, form, cast):
+        self.form, self.name = form, form["who"]
+        looks = self.looks = cast.get(self.name) or {"type": self.name}
+        self.kind = looks.get("type") or self.name
+        self.person = self.kind in people.TYPES
+        if self.person:
+            self.figure = people.Figure(self.kind, looks)
+            self.handle = None
+            self.held = {}
+        else:
+            self.thing = things.Thing(self.kind if self.kind in things.THINGS else "box", looks.get("colour") or "", bool(form.get("on", self.kind in things.LIT)),
+                                      face=None if self.kind in ("phone", "tv", "laptop") and form.get("on") is False else form.get("face") or "calm", tall=looks.get("tall") or form.get("tall"))
+            self.handle = self.thing.handle
+            self.size = float(looks.get("size") or things.PLAY_SIZE.get(self.kind, 1.0))
+            self.handle.scale = (self.size,) * 3
+        self.turn = 0.0
+        self.home = Vector((0, 0, 0))
+        self.apply(form)
+
+    def _hold(self, name, colour, on):
+        """What the hands carry. Each object is made once and shown when it is needed."""
+        for key, thing in self.held.items():
+            kit.show(kit.family(thing.handle), key == name)
+        if name and name not in self.held:
+            self.held[name] = things.Thing(name, colour, on)
+        return self.held.get(name)
+
+    def apply(self, form, blend=None, t=1.0, blink=False, move=None):
+        """Set the state in `form`; with `blend`, somewhere between that earlier state and this one."""
+        move = move or {}
+        if not self.person:
+            scale = 1.0
+            lift = move.get("up", 0) * 1.0
+            nod, turn, tilt = move.get("head", (0, 0, 0))
+            self.handle.location = self.home + Vector((0, 0, lift))
+            self.handle.rotation_euler = (nod * 0.6, tilt * 0.8, self.turn + turn * 0.7)
+            self.handle.scale = (self.size * scale,) * 3
+            if self.thing.face:
+                face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
+                self.thing.face.set(face, move.get("look") or self._look(form), blink, move.get("mouth"))
+                self.thing.mood = face
+            return
+        fig = self.figure
+        spots = fig.points(self._pose(form), self._head(form))
+        if blend is not None:
+            before = fig.points(self._pose(blend), self._head(blend))
+            if before["base"] == spots["base"]:
+                spots = {**people._mix(before, spots, t), "base": spots["base"]}
+            elif t < 0.5:
+                spots = before
+        if move.get("head"):
+            spots["head"] = tuple(a + b for a, b in zip(spots["head"], move["head"]))
+        for s, key in ((1, "hand1"), (-1, "hand-1")):
+            by = move.get("hand") if s > 0 else None
+            if move.get("hands"):
+                by = tuple(v * (1 if s > 0 else -1) if n == 2 else v for n, v in enumerate(move["hands"]))
+            if by:
+                spots[key] = tuple(a + b for a, b in zip(spots[key], by))
+        what = form.get("holds") if not blend or t > 0.4 else blend.get("holds")
+        if what == "umbrella" and spots["base"] != "lie":  # above the head, on the outer side; reached over to a neighbour with "give"
+            side = 1 if form.get("at") == "right" else -1
+            low = max(fig.head_z + spots["root1"][2] + 0.13 - fig.shoulder + 0.84 - 1.60 * 1.25, 0.1)
+            if form.get("pose") == "give":
+                side, hand = -side, (-side * 0.74, -0.34, low + 0.45)
+            else:
+                hand = (side * 0.52, -0.46, low + 0.45)
+            root = spots[f"root{side}"]
+            spots[f"hand{side}"], spots[f"elbow{side}"] = hand, (side * 0.66, -0.22, min(root[2], hand[2]) - 0.20)
+            shade = Vector((hand[0], hand[1] - 0.04, low))
+        face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
+        fig.pose(spots, face, move.get("look") or self._look(form), blink, move.get("mouth"))
+        self.handle = fig.handle
+        self.handle.location = self.home + Vector((0, 0, move.get("up", 0)))
+        self.handle.rotation_euler = (0, 0, self.turn)
+        thing = self._hold(what if what in things.THINGS else None, form.get("holds_colour") or "", bool(form.get("holds_on", what in ("candle", "diya", "phone", "lamp"))))
+        if thing:
+            thing.handle.parent = self.handle
+            big = things.HAND.get(what, 0.8)
+            a, b = Vector(spots["hand1"]), Vector(spots["hand-1"])
+            both = (a - b).length < 0.75 and self._pose(form).split("_")[-1] in ("hold", "sit", "give", "chair", "hug", "type")
+            if what == "umbrella":
+                thing.handle.location = shade
+                big = 1.25
+            elif what in ("balloon", "kite"):
+                thing.handle.location = b + Vector((-0.02, -0.05, 0.0))
+            elif both:
+                mid = (a + b) / 2
+                thing.handle.location = mid + Vector((0, 0.02, -things.THINGS[what][1] * big * 0.36))
+            else:
+                thing.handle.location = b + Vector((0, -0.12, -things.THINGS[what][1] * big * 0.35))
+            thing.handle.scale = (big,) * 3
+            back = math.pi if what in ("phone", "laptop", "camera", "letter", "book") else 0  # its front is for the one who holds it
+            thing.handle.rotation_euler = (-0.10 if what not in ("umbrella", "balloon") else 0, 0, back)
+
+    def _pose(self, form):
+        pose = form.get("pose") or "stand"
+        if form.get("holds") and form["holds"] not in ("umbrella", "balloon", "kite"):
+            pose = {"sleep": "sleep", "stand": "hold", "sit": "sit_hold", "chair": "chair_hold"}.get(pose, pose)
+        return pose if pose in people.POSES else "stand"
+
+    def _head(self, form):
+        x, z = self._look(form)
+        return (-z * 0.20 + {"sad": 0.16, "crying": 0.20, "sleepy": 0.10, "asleep": 0.20, "love": 0.05, "proud": -0.08, "laughing": -0.06}.get(form.get("face"), 0.0), x * 0.42, {"thinking": 0.10, "love": 0.09, "worried": -0.06, "smirk": 0.07}.get(form.get("face"), 0.0))
+
+    def _look(self, form):
+        look = form.get("look") or "camera"
+        if look in people.LOOKS:
+            return people.LOOKS[look]
+        return getattr(self, "towards", (0, 0))
+
+    # what the camera and the other actors need to know
+
+    def tall(self):
+        if self.person:
+            if self.form.get("holds") == "umbrella":
+                return self.figure.head_z + self.figure.lift + 1.62
+            return 1.62 if self.figure.base == "lie" else self.figure.head_z + self.figure.lift + 0.72
+        return self.thing.height * self.size
+
+    def wide(self):
+        if self.person and self.form.get("holds") == "umbrella" and self.form.get("pose") != "give":
+            return 2.1
+        if self.person:
+            return {"floor": 2.15, "seat": 1.35, "lie": 4.0 if self.figure.adult else 3.6}.get(self.figure.base, 1.45)
+        box = [c for part in kit.family(self.handle) if part.type == "MESH" and not part.hide_render for c in (part.matrix_world @ Vector(v) for v in part.bound_box)]
+        xs = [c.x - self.handle.matrix_world.translation.x for c in box] or [0.5]
+        return max(max(xs) - min(xs), 0.4) + 0.15
+
+    def head(self):
+        """Centre and half height of the face."""
+        if self.person and self.figure.base == "lie":
+            return self.home + Vector((-0.92, -0.4, 0.80)), 0.72
+        if self.person:
+            return self.home + Vector((0, -0.4, self.figure.head_z + self.figure.lift)), 0.72
+        if self.thing.face:
+            return self.home + Vector((0, -0.3, self.thing.face_z * self.size)), max(0.52 * self.thing.face_size * self.size, 0.16)
+        return self.home + Vector((0, 0, self.thing.height * self.size / 2)), max(self.thing.height * self.size / 2, 0.15)
+
+    def moving(self, move=None):
+        """The parts that change, for the patch around them. A blink or a mouth touches only the face."""
+        if move is not None and set(move) <= {"mouth", "blink"}:
+            face = self.figure.face if self.person else self.thing.face
+            return [p for p in face.parts if p is not None]
+        if self.person and move is not None and not move.get("up") and set(move) <= {"head", "look", "mouth"}:
+            return kit.family(self.figure.head)
+        return kit.family(self.handle)
+
+
+class Scene:
+    def __init__(self, form, cast, width, height):
+        self.scene = kit.fresh()
+        self.form, self.width, self.height = form, width, height
+        kit.seed(4)
+        self.place = form.get("place") if form.get("place") in places.PLACES else "plain"
+        self.time = form.get("time") if form.get("time") in places.TIMES else "day"
+        self.weather = form.get("weather") or "clear"
+        build = places.PLACES[self.place][0]
+        build(self.time, self.weather)
+        self.actors, self.props = [Actor(f, cast) for f in form.get("people") or []], []
+        self._put(form.get("things") or [], cast)
+        self._row()
+        self.names = {a.name: a for a in self.actors}
+        self._face_each_other()
+        light = form.get("light") if form.get("light") in places.BRIGHT else "natural"
+        if light == "natural" and self.time == "night" and places.PLACES[self.place][1]:
+            light = "lamp"
+        self.light = light
+        focus = self._focus()
+        places.lights(self.place, self.time, light, tuple(focus))
+        self._camera(form.get("shot") or "wide", form.get("angle") or "eye")
+        self._render_setup()
+
+    # ---------------------------------------------------------- arranging
+
+    def _put(self, forms, cast):
+        self.on_table = [f for f in forms if f.get("at") == "table"]
+        self.table = None
+        if self.on_table:
+            self.table = things.Thing("table")
+        for form in forms:
+            name = form.get("what")
+            if name not in things.THINGS:
+                continue
+            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in ("candle", "diya"))), face=form.get("face"), tall=form.get("tall"))
+            thing.form, thing.size = form, float(form.get("size") or 1.0) * (1.25 if form.get("at") == "table" and thing.height < 0.7 else 1.0)
+            thing.handle.scale = (thing.size,) * 3
+            self.props.append(thing)
+
+    def _small_stage(self):
+        """Only small things play here: they stand on a table, so that the picture is not mostly floor."""
+        inside = self.place != "plain" and places.PLACES[self.place][1]
+        small = lambda t: t.height * t.size <= 2.1 and t.name not in things.FLOOR
+        everything = [a.thing for a in self.actors if not a.person] + [p for p in self.props if p.form.get("at") not in ("back", "sky")]
+        for actor in self.actors:
+            if not actor.person:
+                actor.thing.size = actor.size
+        return inside and everything and not self.table and not any(a.person for a in self.actors) and all(small(t) for t in everything)
+
+    def _row(self):
+        """Everybody next to each other without touching, the small things in front."""
+        self.ground = 0.0
+        if self._small_stage():
+            self.ground = 1.25
+            kit.box((7.0, 2.3, 0.14), (0, -0.35, 1.18), kit.wood(1.25), 0.04)
+            for x in (-3.2, 3.2):
+                kit.rod(0.09, 1.12, (x, -1.2, 0.56), kit.wood(1.25))
+        order = {"left": 0, "": 1, "center": 1, "right": 2}
+        row = sorted(self.actors, key=lambda a: order.get(a.form.get("at") or "", 1))
+        beside = [p for p in self.props if p.form.get("at") in ("left", "right")]
+        deep = 0.55 if self.table else 0.0
+        bpy.context.view_layer.update()
+        widths = [a.wide() for a in row]
+        gap = 0.10
+        total = sum(widths) + gap * max(len(row) - 1, 0)
+        x = -total / 2
+        for actor, width in zip(row, widths):
+            actor.home = Vector((x + width / 2, deep + (0.0 if actor.person else -0.1), 0))
+            actor.turn = float(actor.form.get("turn") or 0.0)
+            x += width + gap
+        if len(row) == 1 and row[0].form.get("at") in ("left", "right"):
+            row[0].home.x = -0.75 if row[0].form["at"] == "left" else 0.75
+        edge = {"left": -total / 2, "right": total / 2}
+        for prop in beside:
+            side, small = prop.form["at"], prop.height * prop.size < 1.0
+            wide = self._width(prop.handle)
+            shift = wide / 2 * (0.75 if small else 1.0) + (0.02 if small else 0.15)
+            place = edge[side] + (-shift if side == "left" else shift)
+            if not row:
+                place = (-1 if side == "left" else 1) * max(wide / 2 + 0.1, 0.5)
+            prop.handle.location = (place, -0.75 if small else 0.35, 0)
+            edge[side] += -wide * 0.9 if side == "left" else wide * 0.9
+        front = [p for p in self.props if p.form.get("at") in ("front", None, "", "center")]
+        spread = sum(self._width(p.handle) + 0.15 for p in front)
+        x = -spread / 2
+        for prop in front:
+            wide = self._width(prop.handle) + 0.15
+            seated = any(a.person and a.figure.base == "floor" for a in self.actors)
+            prop.handle.location = (x + wide / 2, (-1.75 if seated else -1.25) if self.actors else 0, 0)
+            x += wide
+        for n, prop in enumerate([p for p in self.props if p.form.get("at") == "back"]):
+            prop.handle.location = ((-1) ** n * (0.9 + 0.8 * (n // 2)) if n or self.actors else 0, 1.6, 0)
+        for n, prop in enumerate([p for p in self.props if p.form.get("at") == "sky"]):
+            prop.handle.location = (0.9 - 1.7 * n, 0.8, 3.6 + 0.4 * n)
+        if self.table:
+            self.table.handle.location = (0, -0.85, 0)
+            wide = max(sum(self._width(p.handle) + 0.12 for p in self.props if p.form.get("at") == "table"), 0.1)
+            self.table.handle.scale = (max(1.0, (wide + 0.4) / 2.3), 1, 1)
+            x = -wide / 2
+            for prop in (p for p in self.props if p.form.get("at") == "table"):
+                w = self._width(prop.handle) + 0.12
+                prop.handle.location = (x + w / 2, -0.95, 1.12)
+                if prop.name == "laptop" and self.actors and not prop.form.get("face"):
+                    prop.handle.rotation_euler = (0, 0, math.pi)
+                x += w
+        for thing in [p.handle for p in self.props] if self.ground else []:
+            thing.location.z += self.ground
+        for actor in self.actors:
+            actor.home.z = self.ground
+            actor.apply(actor.form)
+            if actor.person and actor.figure.base == "seat":
+                seat = things.Thing("chair")
+                seat.handle.location = actor.home + Vector((0, 0.08, 0))
+                seat.handle.scale = (1.0, 1.0, (actor.figure.hip + actor.figure.lift - 0.12) / 0.77)
+                seat.handle.rotation_euler = (0, 0, actor.turn)
+        bpy.context.view_layer.update()
+
+    @staticmethod
+    def _width(handle):
+        bpy.context.view_layer.update()
+        xs = [(part.matrix_world @ Vector(v)).x for part in kit.family(handle) if part.type == "MESH" and not part.hide_render for v in part.bound_box]
+        return max(xs) - min(xs) if xs else 0.5
+
+    def _face_each_other(self):
+        """Somebody who looks at somebody turns the head there, and a little of the body too."""
+        spots = {**{a.name: a.home for a in self.actors}, **{p.name: p.handle.location for p in self.props}}
+        for actor in self.actors:
+            for state in [actor.form, *[c for c in [self._later(actor)] if c]]:
+                target = state.get("look")
+                if target in spots and target != actor.name:
+                    other = self.names.get(target)
+                    away = Vector(spots[target]) - actor.home
+                    eye = actor.head()[0].z
+                    aim = other.head()[0].z if other else spots[target].z + 0.3
+                    side = max(-1.0, min(1.0, away.x / 1.6)) if abs(away.x) > 0.25 else 0.0
+                    actor.towards = (side, max(-1.0, min(0.8, (aim - eye) / 1.4)))
+                    if state is actor.form and not actor.form.get("turn"):
+                        actor.turn = side * 0.42
+            actor.apply(actor.form)
+        bpy.context.view_layer.update()
+
+    def _later(self, actor):
+        then = self.form.get("then") or {}
+        change = next((c for c in then.get("people") or [] if c.get("who") == actor.name), None)
+        return {**actor.form, **change} if change else None
+
+    # ---------------------------------------------------------- the camera
+
+    def _focus(self):
+        name = self.form.get("focus")
+        if name in self.names:
+            return self.names[name].head()[0]
+        for prop in self.props:
+            if prop.name == name:
+                return prop.handle.location + Vector((0, 0, prop.height * prop.size / 2))
+        if self.actors:
+            return sum((a.head()[0] for a in self.actors), Vector()) / len(self.actors)
+        if self.props:
+            return self.props[0].handle.location + Vector((0, 0, self.props[0].height * self.props[0].size / 2))
+        return Vector((0, 0, 1.6))
+
+    def _camera(self, shot, angle):
+        ratio = self.width / self.height
+        name = self.form.get("focus")
+        actor = self.names.get(name) or (self.actors[0] if len(self.actors) == 1 else None)
+        prop = next((p for p in self.props if p.name == name), None)
+        bpy.context.view_layer.update()
+        spans = []
+        for a in self.actors:
+            w = a.wide() / 2
+            spans.append((a.home.x - w, a.home.x + w, a.home.z, a.home.z + a.tall()))
+        for p in self.props:
+            if p.form.get("at") != "back":
+                w, at = self._width(p.handle) / 2, p.handle.location
+                spans.append((at.x - w, at.x + w, at.z, at.z + p.height * p.size))
+        left, right, low, high = (min(s[0] for s in spans), max(s[1] for s in spans), min(s[2] for s in spans), max(s[3] for s in spans)) if spans else (-2, 2, 0, 4)
+        centre, y, front = Vector(((left + right) / 2, 0, 0)), 0.0, 0.5
+        if shot in ("close", "extreme", "medium", "full") and (actor or prop):
+            if prop and not actor:
+                at, tall = prop.handle.location, prop.height * prop.size
+                centre, y = Vector((at.x, 0, 0)), at.y
+                half = {"close": 0.72, "extreme": 0.5, "medium": 1.3, "full": 1.0}[shot] * max(tall, self._width(prop.handle) / 1.0)
+                middle = at.z + tall / 2
+                size = 2 * half
+            else:
+                spot, half = actor.head()
+                centre, y = Vector((spot.x, 0, 0)), actor.home.y
+                front = 0.58 if actor.person else (things.THINGS[actor.thing.name][2] or (0, 0.3, 0))[1] or 0.42
+                front *= 1.0 if actor.person else actor.size
+                if front > 0.62:                                 # the face of a cow is far in front of its middle: measure from there
+                    y, front = y - front * 0.92, front * 0.08
+                narrow = 0 if actor.person else actor.thing.face_size * actor.size * 0.82 / ratio if actor.thing.face else 0
+                whole = 0 if actor.person or actor.tall() > 2.3 else max(actor.tall() * 1.28, actor.wide() * 1.12 / ratio)  # a small thing is shown whole
+                if shot == "full":
+                    size, middle = max(actor.tall() * 1.42, actor.wide() * 1.18 / ratio), actor.home.z + actor.tall() * 0.46
+                elif shot == "medium":
+                    size, middle = max(half * 5.0, whole * 1.35), actor.home.z + actor.tall() * 0.42 if whole else spot.z - half * 0.95
+                elif shot == "close":
+                    round_ = 0 if actor.person or whole else min(2.04 * things.ROUND.get(actor.thing.name, 0) * actor.size / ratio, actor.tall())  # the whole head of a large one
+                    size, middle = max(half * 3.15, whole, round_), actor.home.z + actor.tall() * 0.45 if whole else spot.z - half * 0.40
+                else:
+                    size, middle = max(half * 1.75, narrow), spot.z - half * 0.05
+        elif shot in ("close", "extreme", "medium") and len(self.actors) > 1:  # together: all faces
+            heads = [a.head() for a in self.actors]
+            a, b = min(h[0].x - h[1] for h in heads), max(h[0].x + h[1] for h in heads)
+            top, bottom = max(h[0].z + h[1] for h in heads), min(h[0].z - h[1] for h in heads)
+            centre = Vector(((a + b) / 2, 0, 0))
+            size = max((b - a) * 1.10 / ratio, (right - left) * 1.05 / ratio if self.ground else 0, (top - bottom) * 1.9)
+            middle = (top + bottom) / 2 - size * 0.08
+        else:
+            size = max((right - left) * 1.14 / ratio, (high - low) * 1.55, 2.4 if self.ground else 3.4)
+            middle = low + (high - low) * 0.5 + size * 0.05
+            if shot == "far":
+                size, middle = size * 1.5, middle + size * 0.12
+        away = size / SPREAD
+        tilt, side = {"low": (-10, 0), "high": (27, 0), "top": (62, 0), "left": (3, -27), "right": (3, 27)}.get(angle, (3.5, 0))
+        aim = Vector((centre.x, y, middle))
+        tilt, side = math.radians(tilt), math.radians(side)
+        eye = aim + Vector((away * math.cos(tilt) * math.sin(side), -away * math.cos(tilt) * math.cos(side), away * math.sin(tilt)))
+        eye.z = max(eye.z, 0.16)
+        lens = bpy.data.cameras.new("camera")
+        lens.sensor_fit, lens.sensor_height, lens.sensor_width, lens.lens = "VERTICAL", SENSOR, SENSOR, LENS
+        lens.clip_end = 300
+        self.eye = kit._aim(kit._link(bpy.data.objects.new("camera", lens)), eye, aim)
+        self.scene.camera = self.eye
+        self.sharp = max((aim - eye).length - front, 0.3)
+        lens.dof.use_dof, lens.dof.focus_distance = True, self.sharp
+        lens.dof.aperture_fstop = {"extreme": 2.4, "close": 2.0, "medium": 2.2, "full": 2.8}.get(shot, 3.6) * min(max(away / 5.0, 0.35), 1.6)
+
+    # ---------------------------------------------------------- rendering
+
+    def _render_setup(self):
+        scene = self.scene
+        scene.render.engine = "CYCLES"
+        scene.cycles.use_denoising, scene.cycles.max_bounces = True, 7
+        scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.03
+        scene.cycles.sample_clamp_indirect = 6
+        scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = self.width, self.height, 100
+        scene.render.use_persistent_data = True
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.compression = 15
+
+    def _shoot(self, path, samples, part=None, percent=100):
+        render = self.scene.render
+        self.scene.cycles.samples, render.resolution_percentage = samples, percent
+        render.use_border = render.use_crop_to_border = part is not None
+        if part is not None:
+            render.border_min_x, render.border_max_x, render.border_min_y, render.border_max_y = part
+        render.filepath = str(path)
+        bpy.ops.render.render(write_still=True)
+
+    @staticmethod
+    def _read(path):
+        image = bpy.data.images.load(str(path))
+        image.colorspace_settings.name = "Non-Color"
+        wide, tall = image.size
+        data = np.empty(wide * tall * 4, np.float32)
+        image.pixels.foreach_get(data)
+        bpy.data.images.remove(image)
+        return data.reshape(tall, wide, 4)[::-1, :, :3]
+
+    def expose(self, folder):
+        """Look at a tiny version first and set the brightness, so that no scene is too dark or washed out."""
+        goal = places.BRIGHT[self.light]
+        if self.time == "evening" and self.light == "natural":
+            goal *= 0.90
+        if self.time == "night" and self.light == "natural":
+            goal *= 0.70
+        percent = max(round(9600 / self.width), 5)
+        for _ in range(3):
+            self._shoot(folder / "tiny.png", 10, percent=percent)
+            small = self._read(folder / "tiny.png")
+            light = small @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+            weights = np.ones_like(light)
+            rows, columns = light.shape
+            weights[int(rows * 0.18):int(rows * 0.82), int(columns * 0.12):int(columns * 0.88)] = 3
+            order = np.argsort(light, axis=None)
+            share = np.cumsum(weights.ravel()[order])
+            level = float(light.ravel()[order][np.searchsorted(share, 0.80 * share[-1])])
+            off = math.log2(max(goal, 0.02) / max(level, 0.004)) * 1.5
+            if abs(off) < 0.12:
+                break
+            self.scene.view_settings.exposure += max(min(off, 2.5), -2.5)
+
+    def depth(self, path):
+        """How near everything is, for the camera move: white is near, black is far."""
+        material = bpy.data.materials.new("depth")
+        material.use_nodes = True
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        nodes.clear()
+        out, light, far, scale = (nodes.new(n) for n in ("ShaderNodeOutputMaterial", "ShaderNodeEmission", "ShaderNodeCameraData", "ShaderNodeMath"))
+        scale.operation, scale.inputs[0].default_value = "DIVIDE", self.sharp * 0.60
+        links.new(far.outputs["View Z Depth"], scale.inputs[1])
+        links.new(scale.outputs[0], light.inputs[0])
+        links.new(light.outputs[0], out.inputs[0])
+        layer, view = self.scene.view_layers[0], self.scene.view_settings
+        kept = view.view_transform, view.look, view.exposure
+        view.view_transform, view.look, view.exposure = "Raw", "None", 0
+        layer.material_override = material
+        self.scene.camera.data.dof.use_dof = self.scene.cycles.use_denoising = False
+        self._shoot(path, 2, percent=50)
+        layer.material_override = None
+        self.scene.camera.data.dof.use_dof = self.scene.cycles.use_denoising = True
+        view.view_transform, view.look, view.exposure = kept
+
+    def _corners(self, parts):
+        out = []
+        shapes = bpy.context.evaluated_depsgraph_get()
+        for part in parts:
+            if part.type in ("MESH", "CURVE") and not part.hide_render:
+                out += [world_to_camera_view(self.scene, self.eye, c) for c in kit.corners(part, shapes)]
+        return out
+
+    def area(self, corners, margin=0.018):
+        """The part of the picture around some things: left, right, bottom, top, each from 0 to 1."""
+        xs, ys = [c.x for c in corners], [c.y for c in corners]
+        part = [max(min(xs) - margin / (self.width / self.height), 0), min(max(xs) + margin / (self.width / self.height), 1), max(min(ys) - margin, 0), min(max(ys) + margin, 1)]
+        return part if part[1] - part[0] > 0.01 and part[3] - part[2] > 0.01 else None
+
+    def spot(self, point):
+        at = world_to_camera_view(self.scene, self.eye, Vector(point))
+        return at.x, 1 - at.y
+
+    def flames(self):
+        """Where flames burn, so that the studio can let them dance: foot x, foot y and height in the picture."""
+        out = []
+        for thing in bpy.data.objects:
+            if thing.get("flame") and not thing.hide_render:
+                foot, tip = self.spot(thing.matrix_world @ Vector((0, 0, 0.02))), self.spot(thing.matrix_world @ Vector((0, 0, 0.36)))
+                if 0 < foot[0] < 1 and 0 < foot[1] < 1.1:
+                    out.append([round(foot[0], 4), round(foot[1], 4), round(foot[1] - tip[1], 4)])
+        return out
+
+    def patch(self, folder, name, samples, corners, changes):
+        """Render only what changed. `changes` sets the new state; returns the patch or None."""
+        changes()
+        bpy.context.view_layer.update()
+        part = self.area(corners + self._corners(self._watch))
+        if part is None:
+            return None
+        self._shoot(folder / f"{name}.png", samples, part)
+        return {"file": f"{name}.png", "at": [round(part[0] * self.width), round((1 - part[3]) * self.height)]}
+
+    def still(self, folder, samples):
+        """Only the first picture, for a quick look."""
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.expose(folder)
+        self._shoot(folder / "base.png", samples)
+
+    def film(self, folder, samples, tell):
+        """All pictures of the scene. Returns what the studio needs to play them."""
+        folder = Path(folder)
+        self.still(folder, samples)
+        tell()
+        self.depth(folder / "near.png")
+        result = {"size": [self.width, self.height], "base": "base.png", "near": "near.png", "flames": self.flames(), "light": self.light, "weather": self.weather, "inside": places.PLACES[self.place][1], "actors": [], "then": None}
+        for number, actor in enumerate(self.actors):
+            result["actors"].append(self._act(folder, f"a{number}", samples, actor, actor.form))
+            tell()
+        then = self.form.get("then")
+        if then:
+            result["then"] = self._change(folder, samples, then, tell)
+        return result
+
+    def _act(self, folder, name, samples, actor, form):
+        """The patches of one actor: closed eyes and the pictures of a movement."""
+        out = {"who": actor.name, "blink": None, "move": [], "order": ""}
+        face = actor.figure.face if actor.person else actor.thing.face
+        mood = form.get("face") or "calm"
+        if face and people.FACES.get(mood, ("open",))[0] in ("open", "wide", "half"):
+            self._watch = actor.moving({"blink": 1})
+            before = self._corners(self._watch)
+            out["blink"] = self.patch(folder, f"{name}-blink", samples, before, lambda: actor.apply(form, blink=True))
+            actor.apply(form)
+        steps, order = MOVES.get(form.get("does") or "", ([], ""))
+        out["order"] = order
+        for n, move in enumerate(steps):
+            self._watch = actor.moving(move)
+            before = self._corners(self._watch)
+            picture = self.patch(folder, f"{name}-move{n}", samples, before, lambda move=move: actor.apply(form, move=move))
+            if picture:
+                out["move"].append(picture)
+            actor.apply(form)
+        bpy.context.view_layer.update()
+        return out
+
+    def _change(self, folder, samples, then, tell):
+        """What is different in the second half of the scene: another light needs a new picture, a new pose only patches."""
+        out = {"full": None, "steps": [], "actors": [], "flames": None}
+        later = {a.name: self._later(a) or a.form for a in self.actors}
+        new_light = then.get("light") in places.BRIGHT and then["light"] != self.light
+        lit = {t.get("what"): t.get("on") for t in then.get("things") or [] if "on" in t}
+        switched = any(later[a.name].get("on") is not None and later[a.name].get("on") != a.form.get("on") for a in self.actors)
+        if new_light or lit or switched:
+            again = Scene({**self.form, "then": None, "light": then.get("light") or self.light, "people": [later[a.name] for a in self.actors],
+                           "things": [{**t, **({"on": lit[t.get("what")]} if t.get("what") in lit else {})} for t in self.form.get("things") or []]}, _Same(self.actors), self.width, self.height)
+            again.expose(folder)
+            again._shoot(folder / "then.png", samples)
+            tell()
+            out.update(full="then.png", flames=again.flames(), light=again.light)
+            for number, actor in enumerate(again.actors):
+                out["actors"].append(again._act(folder, f"b{number}", samples, actor, actor.form))
+            return out
+        moving = [a for a in self.actors if later[a.name] is not a.form]
+        for step in range(1, STEPS + 1):
+            t = step / STEPS
+            t = t * t * (3 - 2 * t)
+            self._watch = [part for a in moving for part in a.moving()]
+            before = self._corners(self._watch)
+
+            def set_all(t=t):
+                for a in moving:
+                    a.apply(later[a.name], blend=a.form, t=t)
+            picture = self.patch(folder, f"then{step}", samples, before + getattr(self, "_whole", []), set_all)
+            self._whole = before + getattr(self, "_whole", [])
+            if picture:
+                out["steps"].append(picture)
+        tell()
+        for number, actor in enumerate(self.actors):
+            state = later[actor.name]
+            actor.apply(state)
+            out["actors"].append(self._act(folder, f"b{number}", samples, actor, state))
+        return out
+
+
+RATE = 12                       # pictures per second of a film, like real clay animation
+
+
+class Film(Scene):
+    """A part of the kind `film`: free Blender code that moves everything itself, one full picture after the other."""
+
+    def __init__(self, form, cast, width, height):
+        part = extra.FILMS.get(form["film"])
+        if part is None:
+            raise RuntimeError(f"parts/{form['film']}.py does not work: {extra.BROKEN.get(form['film'], 'it is not a film')}")
+        self.scene, self.form, self.width, self.height = kit.fresh(), form, width, height
+        kit.seed(4)
+        self.place, self.time, self.light = getattr(part, "PLACE", "plain"), getattr(part, "TIME", "day"), getattr(part, "LIGHT", "natural")
+        self.weather, self.frames = "clear", max(round(part.SECONDS * RATE), 2)
+        self.scene.render.fps, self.scene.frame_start, self.scene.frame_end = RATE, 1, self.frames
+        if self.place:
+            places.PLACES[self.place][0](self.time, self.weather)
+        self.move = part.build(form.get("text") or getattr(part, "TEXT", ""), form.get("colour") or "", self.frames)
+        if self.scene.camera is None:
+            kit.camera((0, -9, 2.4), (0, 0, 1.4))
+        if self.light:
+            places.lights(self.place or "plain", self.time, self.light, getattr(part, "LOOK_AT", (0, 0, 1.4)))
+        else:
+            self.light = "natural"  # the part has its own lamps
+        self.poster = min(max(round(getattr(part, "POSTER", 0.8) * self.frames), 1), self.frames)
+        self._render_setup()
+
+    def go(self, frame):
+        self.scene.frame_set(frame)
+        if self.move:
+            self.move((frame - 1) / max(self.frames - 1, 1))
+        bpy.context.view_layer.update()
+
+    def still(self, folder, samples, at=None):
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        goal = self.poster if at is None else max(round(at * self.frames), 1)
+        for frame in range(1, goal + 1):  # physics only works when no picture is left out
+            self.go(frame)
+        self.expose(folder)
+        self._shoot(folder / "base.png", samples)
+
+    def film(self, folder, samples, tell):
+        folder = Path(folder)
+        self.still(folder, samples)
+        tell()
+        names = []
+        for frame in range(1, self.frames + 1):
+            self.go(frame)
+            names.append(f"film{frame:03d}.png")
+            if not (folder / names[-1]).is_file():  # kept after a stop
+                self._shoot(folder / "drawing.png", max(samples * 2 // 3, 8))
+                (folder / "drawing.png").replace(folder / names[-1])
+            tell()
+        return {"film": True, "rate": RATE, "size": [self.width, self.height], "base": "base.png", "frames": names}
+
+
+class _Same(dict):
+    """The same looks for the same names when a scene is built a second time."""
+
+    def __init__(self, actors):
+        super().__init__({a.name: a.looks for a in actors})

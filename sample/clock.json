@@ -1,0 +1,434 @@
+{
+ "title": "Fired by a phone",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "story:5",
+ "captions": "auto",
+ "voice_style": "An old alarm clock telling his side of the story, dry and a little offended, never shouting",
+ "brand": {
+  "color": "#F2B544"
+ },
+ "players": {
+  "clock": {
+   "type": "clock",
+   "colour": "red"
+  },
+  "phone": {
+   "type": "phone"
+  },
+  "raju": {
+   "type": "boy",
+   "colour": "sky"
+  },
+  "amma": {
+   "type": "woman"
+  },
+  "dog": {
+   "type": "dog"
+  }
+ },
+ "scenes": [
+  {
+   "say": "I was fired on a Monday.",
+   "strong": "fired",
+   "acting": "flat, still cannot believe it",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "spot",
+    "shot": "close",
+    "people": [
+     {
+      "who": "clock",
+      "face": "sad",
+      "does": "tilt"
+     }
+    ]
+   }
+  },
+  {
+   "say": "By a phone.",
+   "strong": "phone",
+   "acting": "dry, disgusted",
+   "pause": 0.2,
+   "stage": {
+    "place": "bedroom",
+    "time": "morning",
+    "light": "natural",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "clock",
+      "at": "left",
+      "face": "annoyed",
+      "look": "phone"
+     },
+     {
+      "who": "phone",
+      "at": "right",
+      "face": "smirk",
+      "does": "bounce"
+     }
+    ]
+   }
+  },
+  {
+   "say": "For twenty years, I woke up this whole house.",
+   "strong": "twenty",
+   "acting": "proud",
+   "stage": {
+    "place": "bedroom",
+    "time": "morning",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "clock",
+      "at": "left",
+      "face": "laughing",
+      "does": "jump"
+     },
+     {
+      "who": "raju",
+      "at": "right",
+      "pose": "cheer",
+      "face": "sleepy"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then she brought him home. He sings. He knows the weather.",
+   "strong": "sings",
+   "acting": "mocking him a little",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "amma",
+      "face": "love",
+      "pose": "hold",
+      "holds": "phone",
+      "look": "raju"
+     },
+     {
+      "who": "raju",
+      "pose": "cheer",
+      "face": "laughing",
+      "does": "jump",
+      "look": "amma"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I know one thing. Six o'clock.",
+   "strong": "one",
+   "acting": "simply, with dignity",
+   "stage": {
+    "place": "plain",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "clock",
+      "face": "calm",
+      "does": "nod"
+     }
+    ],
+    "then": {
+     "on": "six",
+     "people": [
+      {
+       "who": "clock",
+       "face": "proud"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "So they put me in a box.",
+   "strong": "box",
+   "acting": "quiet, hurt",
+   "stage": {
+    "place": "bedroom",
+    "time": "evening",
+    "light": "natural",
+    "shot": "wide",
+    "angle": "high",
+    "people": [],
+    "things": [
+     {
+      "what": "clock",
+      "at": "front",
+      "face": "crying"
+     },
+     {
+      "what": "box",
+      "at": "front",
+      "size": 1.5
+     }
+    ]
+   }
+  },
+  {
+   "say": "And then came the night before the big exam.",
+   "strong": "exam",
+   "acting": "lower, something is coming",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "lamp",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "raju",
+      "pose": "sit_hold",
+      "holds": "book",
+      "face": "worried"
+     }
+    ],
+    "things": [
+     {
+      "what": "bag",
+      "at": "left"
+     },
+     {
+      "what": "lamp",
+      "at": "right",
+      "on": true
+     }
+    ]
+   }
+  },
+  {
+   "say": "At midnight, the phone had one percent. Then he had none.",
+   "strong": "none",
+   "acting": "slow, enjoying it",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "glow",
+    "shot": "close",
+    "focus": "phone",
+    "people": [
+     {
+      "who": "phone",
+      "face": "sleepy",
+      "does": "tremble"
+     }
+    ],
+    "then": {
+     "on": "none",
+     "people": [
+      {
+       "who": "phone",
+       "on": false
+      }
+     ],
+     "light": "dark"
+    }
+   }
+  },
+  {
+   "say": "Six o'clock. Nobody sang.",
+   "strong": "Nobody",
+   "acting": "whispering, tense",
+   "pause": 0.4,
+   "stage": {
+    "place": "bedroom",
+    "time": "morning",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "raju",
+      "pose": "sleep",
+      "face": "asleep",
+      "does": "breathe"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So I did the only thing I know.",
+   "strong": "only",
+   "acting": "calm, decided",
+   "stage": {
+    "place": "bedroom",
+    "time": "morning",
+    "light": "dark",
+    "shot": "extreme",
+    "people": [
+     {
+      "who": "clock",
+      "face": "angry",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I screamed.",
+   "strong": "screamed",
+   "acting": "short, proud",
+   "effect": "hit",
+   "pause": 0.3,
+   "stage": {
+    "place": "bedroom",
+    "time": "morning",
+    "light": "natural",
+    "shot": "close",
+    "angle": "low",
+    "people": [
+     {
+      "who": "clock",
+      "face": "shocked",
+      "does": "jump"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The boy flew. The mother ran. The dog just ran because everybody ran.",
+   "strong": "dog",
+   "acting": "faster, amused, dry on the last sentence",
+   "stage": {
+    "place": "living",
+    "time": "morning",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "raju",
+      "pose": "run",
+      "face": "shocked",
+      "does": "jump"
+     },
+     {
+      "who": "amma",
+      "pose": "run",
+      "face": "shocked",
+      "does": "jump"
+     },
+     {
+      "who": "dog",
+      "face": "laughing",
+      "does": "jump"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He made it. One minute early.",
+   "strong": "early",
+   "acting": "relieved, soft",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "full",
+    "people": [
+     {
+      "who": "raju",
+      "pose": "shrug",
+      "face": "worried"
+     }
+    ],
+    "then": {
+     "on": "early",
+     "people": [
+      {
+       "who": "raju",
+       "pose": "cheer",
+       "face": "laughing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Now I'm back on the table. The phone sleeps next to me.",
+   "strong": "back",
+   "acting": "content",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "lamp",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "clock",
+      "at": "left",
+      "face": "proud"
+     },
+     {
+      "who": "phone",
+      "at": "right",
+      "face": "sleepy",
+      "look": "clock"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I never say a word about it.",
+   "strong": "never",
+   "acting": "innocent",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "lamp",
+    "shot": "close",
+    "focus": "clock",
+    "people": [
+     {
+      "who": "clock",
+      "face": "calm",
+      "look": "right"
+     }
+    ]
+   }
+  },
+  {
+   "say": "But every night, at one percent, I smile.",
+   "strong": "smile",
+   "acting": "warm, very quiet, a smile in the last word",
+   "pause": 0.8,
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "light": "lamp",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "clock",
+      "at": "left",
+      "face": "calm",
+      "look": "phone"
+     },
+     {
+      "who": "phone",
+      "at": "right",
+      "face": "asleep"
+     }
+    ],
+    "then": {
+     "on": "smile",
+     "people": [
+      {
+       "who": "clock",
+       "face": "smirk",
+       "look": "camera"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "end": {}
+}

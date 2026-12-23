@@ -1,0 +1,235 @@
+{
+ "title": "The cow runs this street",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "brisk",
+ "voice": "story:5",
+ "voice_style": "A cow with the calm of a big boss, slow words, absolute authority",
+ "brand": {
+  "color": "#E07A3F"
+ },
+ "players": {
+  "cow": {
+   "type": "cow"
+  },
+  "auto": {
+   "type": "auto_rickshaw",
+   "colour": "yellow"
+  },
+  "officer": {
+   "type": "police"
+  },
+  "boy": {
+   "type": "boy"
+  }
+ },
+ "scenes": [
+  {
+   "say": "I do not block the road. I manage it.",
+   "acting": "calm, a boss",
+   "strong": "manage",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "cow",
+      "face": "proud"
+     }
+    ]
+   }
+  },
+  {
+   "say": "At nine, I sit down. Right in the middle.",
+   "acting": "satisfied",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "cow",
+      "face": "sleepy",
+      "does": "breathe"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The auto shouts. I look at him.",
+   "acting": "unmoved",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "auto",
+      "face": "angry",
+      "at": "left",
+      "on": true,
+      "does": "tremble"
+     },
+     {
+      "who": "cow",
+      "face": "calm",
+      "at": "right",
+      "look": "auto"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He goes around. Learning.",
+   "acting": "like a teacher",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "auto",
+      "face": "annoyed"
+     }
+    ],
+    "then": {
+     "on": "learning",
+     "people": [
+      {
+       "who": "auto",
+       "face": "sad"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "They sent an officer. With a whistle.",
+   "acting": "not impressed",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "officer",
+      "face": "angry",
+      "pose": "point",
+      "does": "shake"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I ate his notebook.",
+   "acting": "one breath, no regret",
+   "pause": 0.3,
+   "strong": "notebook",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "officer",
+      "face": "shocked"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then a small boy came. He asked: please?",
+   "acting": "softer",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "boy",
+      "face": "happy",
+      "at": "left",
+      "look": "cow",
+      "pose": "pray"
+     },
+     {
+      "who": "cow",
+      "face": "surprised",
+      "at": "right",
+      "look": "boy"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Nobody had ever tried that.",
+   "acting": "truly surprised",
+   "pause": 0.4,
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "cow",
+      "face": "thinking"
+     }
+    ],
+    "then": {
+     "on": "ever",
+     "people": [
+      {
+       "who": "cow",
+       "face": "love"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "So I moved. Two steps.",
+   "acting": "generous",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "officer",
+      "face": "surprised"
+     }
+    ],
+    "then": {
+     "on": "moved",
+     "people": [
+      {
+       "who": "officer",
+       "face": "love",
+       "pose": "facepalm"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Meeting is over. Same time tomorrow.",
+   "acting": "closing the file",
+   "pause": 0.3,
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "cow",
+      "face": "proud",
+      "does": "nod"
+     }
+    ]
+   }
+  }
+ ]
+}

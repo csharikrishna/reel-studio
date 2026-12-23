@@ -1,0 +1,245 @@
+{
+ "title": "Who ate the cake?",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "tense",
+ "tempo": "natural",
+ "voice": "story:2",
+ "voice_style": "An old detective film, low and serious, about something very silly",
+ "brand": {
+  "color": "#B0413E"
+ },
+ "players": {
+  "officer": {
+   "type": "police"
+  },
+  "dog": {
+   "type": "dog"
+  },
+  "cat": {
+   "type": "cat"
+  },
+  "nani": {
+   "type": "grandma"
+  },
+  "cake": {
+   "type": "cake",
+   "colour": "pink"
+  }
+ },
+ "scenes": [
+  {
+   "say": "At eight, there was a cake. At nine, there was a plate.",
+   "acting": "dark, slow",
+   "strong": "plate",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "cake",
+      "face": "happy",
+      "on": true
+     }
+    ]
+   }
+  },
+  {
+   "say": "Three suspects. One kitchen.",
+   "acting": "counting them",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "wide",
+    "light": "spot",
+    "people": [
+     {
+      "who": "dog",
+      "face": "scared",
+      "at": "left"
+     },
+     {
+      "who": "nani",
+      "face": "calm",
+      "at": "center"
+     },
+     {
+      "who": "cat",
+      "face": "annoyed",
+      "at": "right"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The dog was shaking. Guilty faces always shake.",
+   "acting": "suspicious",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "dog",
+      "face": "scared",
+      "does": "tremble"
+     }
+    ],
+    "then": {
+     "on": "guilty",
+     "people": [
+      {
+       "who": "dog",
+       "face": "crying"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "But his nose was clean.",
+   "acting": "surprised",
+   "pause": 0.3,
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "officer",
+      "face": "thinking"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The cat said nothing. She asked for a lawyer.",
+   "acting": "dry",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "cat",
+      "face": "smirk",
+      "does": "look_around"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then I saw it. Cream. On a pair of glasses.",
+   "acting": "whispering, closer",
+   "strong": "cream",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "nani",
+      "face": "calm"
+     }
+    ],
+    "then": {
+     "on": "glasses",
+     "people": [
+      {
+       "who": "nani",
+       "face": "shocked"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Nani?",
+   "acting": "one word, cannot believe it",
+   "pause": 0.5,
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "officer",
+      "face": "shocked"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The doctor said no sugar, she told me. He did not say no cake.",
+   "acting": "sweet, no shame",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "nani",
+      "face": "happy",
+      "pose": "shrug",
+      "does": "talk"
+     }
+    ],
+    "then": {
+     "on": "cake",
+     "people": [
+      {
+       "who": "nani",
+       "face": "laughing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "I closed the case.",
+   "acting": "official",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "officer",
+      "face": "calm",
+      "pose": "crossed",
+      "does": "nod"
+     }
+    ]
+   }
+  },
+  {
+   "say": "There was one piece left. I am only human.",
+   "acting": "low, guilty",
+   "pause": 0.4,
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "officer",
+      "face": "love",
+      "pose": "hold",
+      "holds": "cake"
+     }
+    ]
+   }
+  }
+ ]
+}

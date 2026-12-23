@@ -1,0 +1,114 @@
+{
+ "title": "One night",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "tender",
+ "tempo": "calm",
+ "captions": "auto",
+ "voice": "auto",
+ "voice_style": "A candle remembering its one night, late in the evening, to one person. Soft, close, a little smile, never dramatic",
+ "brand": {
+  "color": "#F6B45C"
+ },
+ "scenes": [
+  {
+   "say": "I have one night to live.",
+   "strong": "one",
+   "acting": "very soft, simply, almost a secret",
+   "media": "film/01-eyes.mp4"
+  },
+  {
+   "say": "I'm a candle. That's how it goes.",
+   "strong": "candle",
+   "acting": "a small smile, not sad about it",
+   "media": "film/02-alone.mp4"
+  },
+  {
+   "say": "For a whole year, I waited in a drawer.",
+   "strong": "drawer",
+   "acting": "patient, a little lonely",
+   "media": "film/03-drawer.jpg",
+   "camera": "push_in"
+  },
+  {
+   "say": "Then one night, all the lights went out.",
+   "strong": "out",
+   "acting": "slower, something is happening",
+   "media": "film/04-lights.mp4"
+  },
+  {
+   "say": "And a little girl came looking for me.",
+   "strong": "me",
+   "acting": "surprised, hopeful",
+   "media": "film/05-found.jpg",
+   "camera": "push_in"
+  },
+  {
+   "say": "She was scared of the dark. So was her teddy bear.",
+   "strong": "scared",
+   "acting": "tender, then a tiny smile",
+   "media": "film/06-scared.mp4"
+  },
+  {
+   "say": "So I gave her the only thing I have. A little light.",
+   "strong": "light",
+   "acting": "warm, opening up",
+   "media": "film/07-glow.mp4",
+   "pause": 0.3
+  },
+  {
+   "say": "And slowly, she smiled.",
+   "strong": "smiled",
+   "acting": "quiet joy",
+   "media": "film/08-smile.jpg",
+   "camera": "push_in"
+  },
+  {
+   "say": "She told me about her day. About her school. About the grandmother she misses.",
+   "strong": "misses",
+   "acting": "listening, softer with every sentence",
+   "media": "film/09-talk.mp4"
+  },
+  {
+   "say": "And the longer I listened, the smaller I got.",
+   "strong": "smaller",
+   "acting": "gentle, matter of fact",
+   "media": "film/10-smaller.mp4"
+  },
+  {
+   "say": "But I didn't mind.",
+   "strong": "mind",
+   "acting": "almost a whisper",
+   "media": "film/11-wide.mp4",
+   "pause": 0.5
+  },
+  {
+   "say": "Just before morning, she fell asleep.",
+   "strong": "asleep",
+   "acting": "very quiet, not to wake her",
+   "media": "film/12-sleep.mp4"
+  },
+  {
+   "say": "I had one small flame left. So I stayed. Until the sun came.",
+   "strong": "stayed",
+   "acting": "tired, brave, tender",
+   "media": "film/13-last.mp4"
+  },
+  {
+   "say": "I had one night.",
+   "strong": "one",
+   "acting": "at peace",
+   "media": "film/14-smoke.mp4",
+   "pause": 1.2
+  },
+  {
+   "say": "And I'm so glad it was hers.",
+   "strong": "hers",
+   "acting": "the softest, a smile in the last word",
+   "media": "film/15-morning.mp4",
+   "pause": 0.6
+  }
+ ],
+ "end": {}
+}

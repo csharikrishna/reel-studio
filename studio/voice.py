@@ -1,0 +1,499 @@
+"""Speech with word timings.
+
+Best first: your own recording, Gemini or Sarvam (online, very natural, need a key), a voice server
+of your own, the storyteller voices (offline, English and Hindi), Microsoft's online voices, and Kokoro (offline).
+Gemini, Sarvam and voice servers read all lines in one go, so the voice flows like one recording;
+the studio then finds the pauses between the lines."""
+import asyncio
+import json
+import re
+import unicodedata
+
+import numpy as np
+
+from . import cloud, storyteller
+from .brains import key as service_key
+from .common import MODELS, RATE, Cancelled, StudioError, fingerprint, run_ffmpeg, settings
+from .net import ServiceError
+from .plan import TEMPO
+
+GEMINI = [("gemini:Sulafat", "Sulafat, warm female", "female"), ("gemini:Aoede", "Aoede, light female", "female"), ("gemini:Kore", "Kore, firm female", "female"), ("gemini:Vindemiatrix", "Vindemiatrix, gentle female", "female"), ("gemini:Achernar", "Achernar, soft female", "female"),
+          ("gemini:Achird", "Achird, friendly male", "male"), ("gemini:Charon", "Charon, informative male", "male"), ("gemini:Puck", "Puck, upbeat male", "male"), ("gemini:Algieba", "Algieba, smooth male", "male"), ("gemini:Enceladus", "Enceladus, breathy male", "male")]
+SARVAM = [("sarvam:neha", "Neha, female", "female"), ("sarvam:priya", "Priya, female", "female"), ("sarvam:ishita", "Ishita, female", "female"), ("sarvam:ritu", "Ritu, female", "female"), ("sarvam:suhani", "Suhani, female", "female"),
+          ("sarvam:shubh", "Shubh, male", "male"), ("sarvam:ratan", "Ratan, male", "male"), ("sarvam:rohan", "Rohan, male", "male"), ("sarvam:ashutosh", "Ashutosh, male", "male"), ("sarvam:aditya", "Aditya, male", "male"), ("sarvam:rahul", "Rahul, male", "male")]
+SARVAM_FIRST = {"te": ("neha", "shubh"), "hi": ("priya", "shubh"), "ta": ("ishita", "ratan"), "en": ("ishita", "ratan")}  # recommended by Sarvam for each language
+SIMPLE = {
+    "en": [("story:2", "Storyteller, warm female", "female"), ("story:0", "Storyteller, soft female", "female"), ("story:5", "Storyteller, male", "male"), ("story:8", "Storyteller, deep male", "male"), ("af_heart", "Heart, female", "female"), ("am_michael", "Michael, male", "male"), ("bf_emma", "Emma, British female", "female"),
+           ("en-IN-NeerjaNeural", "Neerja, Indian female", "female"), ("en-IN-PrabhatNeural", "Prabhat, Indian male", "male")],
+    "hi": [("hf_alpha", "Alpha, female", "female"), ("hm_omega", "Omega, male", "male"), ("story:2", "Storyteller, warm female", "female"), ("story:5", "Storyteller, male", "male"), ("hi-IN-SwaraNeural", "Swara, female", "female"), ("hi-IN-MadhurNeural", "Madhur, male", "male")],
+    "te": [("te-IN-ShrutiNeural", "Shruti, female", "female"), ("te-IN-MohanNeural", "Mohan, male", "male")],
+    "ta": [("ta-IN-PallaviNeural", "Pallavi, female", "female"), ("ta-IN-ValluvarNeural", "Valluvar, male", "male")],
+}
+KOKORO_LANGUAGE = {"a": "en-us", "b": "en-gb", "h": "hi"}
+MAKER = {"gemini": "Gemini", "sarvam": "Sarvam", "server": "your voice server", "story": "offline", "edge": "Microsoft, online", "kokoro": "offline"}
+_kokoro = None
+_tokens = None
+
+
+def maker(voice):
+    return voice.split(":")[0] if ":" in voice else "edge" if voice.endswith("Neural") else "kokoro"
+
+
+def catalog(language):
+    """Every voice that can be used now for a language: (id, name, female or male, who makes it)."""
+    voices = []
+    if service_key("gemini"):
+        voices += GEMINI
+    if service_key("sarvam"):
+        voices += sorted(SARVAM, key=lambda v: v[0].split(":")[1] not in SARVAM_FIRST[language])
+    if settings()["speech_url"]:
+        voices.append(("server:default", settings()["speech_voice"] or "Default voice", "female"))
+    return [(*v, MAKER[maker(v[0])]) for v in voices + SIMPLE[language]]
+
+
+def candidates(voice, language):
+    """The wanted voice first, then others that can stand in for it."""
+    every = catalog(language)
+    known = {v[0] for group in SIMPLE.values() for v in group} | {v[0] for v in GEMINI + SARVAM} | {"server:default"}
+    if voice in ("auto", "auto-male", ""):
+        kind = "male" if voice == "auto-male" else "female"
+        first = settings()["speech_url"] and "server:default"
+        order = [v[0] for v in every if v[2] == kind]
+        order = ([first] if first else []) + [v for v in order if v != first]
+    else:
+        if voice not in known:
+            raise StudioError(f"Unknown voice {voice!r}. Voices for this language: {', '.join(v[0] for v in every)}.")
+        kind = next((v[2] for group in [GEMINI, SARVAM, *SIMPLE.values()] for v in group if v[0] == voice), "female")
+        usable = maker(voice) in ("gemini", "sarvam", "server") or any(v[0] == voice for v in SIMPLE[language])
+        order = ([voice] if usable else []) + [v[0] for v in every if v[2] == kind and v[0] != voice]
+    # One voice per maker is enough: if Gemini cannot answer, another Gemini voice cannot either.
+    result = []
+    for name in order:
+        if maker(name) not in [maker(r) for r in result]:
+            result.append(name)
+    return result
+
+
+def record(lines, voice, language, style, cache, acting=(), tempo="natural", tell=lambda text, part=0: None, cancelled=lambda: False):
+    """Speak all lines with one voice. Returns ([(samples, words), ...], voice used, notes).
+
+    `acting` says for every line how it is said, `tempo` is one of plan.TEMPO."""
+    notes, problem = [], None
+    acting = [*acting, *[""] * len(lines)][:len(lines)]
+    for name in candidates(voice, language):
+        try:
+            who = maker(name)
+            if who in ("gemini", "sarvam", "server"):
+                tell(f"Recording the voice with {MAKER[who]}")
+                return _together(lines, name, language, style, cache, acting, tempo, cancelled), name, notes
+            spoken = []
+            for number, (line, feeling) in enumerate(zip(lines, acting)):
+                if cancelled():
+                    raise Cancelled()
+                tell(f"Recording the voice ({number + 1} of {len(lines)})", number / len(lines))
+                spoken.append(speak(line, name, cache, language, tempo, feeling))
+            return spoken, name, notes
+        except StudioError as exc:
+            problem = exc
+            notes.append(f"The voice {'Storyteller' if name.startswith('story:') else name.split(':')[-1]} ({MAKER[maker(name)]}) was not available: {exc}")
+    raise StudioError(str(problem))
+
+
+def speak(text, voice, cache, language="en", tempo="natural", feeling=""):
+    """One line with a simple voice. Return (mono samples at 48 kHz, [(word, start, end), ...])."""
+    speed, breath = TEMPO[tempo]["speed"] * _mood(feeling), TEMPO[tempo]["breath"]
+    work = {"edge": lambda: _edge(text, voice, speed), "story": lambda: _story(text, voice, language, speed, breath), "kokoro": lambda: _offline(text, voice, speed, breath)}[maker(voice)]
+    return _stored(("voice-6", text, voice, language, round(speed, 3), breath), cache, work)
+
+
+def _mood(feeling):
+    """Simple voices cannot act, but they can take their time where the line asks for it."""
+    feeling = feeling.lower()
+    if re.search(r"whisper|slow|sad|hurt|tender|soft|quiet|gentle|tired|sleepy|heavy|tear|barely|last breath", feeling):
+        return 0.95
+    if re.search(r"quick|fast|excite|playful|cheer|laugh|proud|eager|panic|urgent", feeling):
+        return 1.05
+    return 1.0
+
+
+def _story(text, voice, language, speed, breath):
+    audio, rate = storyteller.speak(text, int(voice.split(":")[1]), language, speed)
+    audio = _breathe(_clean(_trim(_resample(audio, rate), RATE)), breath)
+    return audio, time_words(text, audio)
+
+
+def _breathe(audio, extra):
+    """Longer pauses where the voice already pauses between sentences: room to feel what was just said."""
+    if extra <= 0:
+        return audio
+    step, parts, last = RATE // 100, [], 0
+    for a, b in _pauses(_envelope(audio, RATE), 20):
+        middle = (a + b) // 2 * step
+        parts += [audio[last:middle], np.zeros(int(extra * RATE), np.float32)]
+        last = middle
+    return np.concatenate(parts + [audio[last:]]).astype(np.float32)
+
+
+def _stored(parts, cache, work):
+    key = fingerprint(*parts)
+    audio_file, words_file = cache / f"{key}.npy", cache / f"{key}.json"
+    if audio_file.is_file() and words_file.is_file():
+        return np.load(audio_file), [tuple(w) for w in json.loads(words_file.read_text(encoding="utf-8"))]
+    audio, words = work()
+    np.save(audio_file, audio)
+    words_file.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
+    return audio, words
+
+
+# ---------------------------------------------------- all lines in one go
+
+def _request(lines, voice, language, tempo, cancelled):
+    """`lines` are (text, how it is said). Returns one recording of all of them."""
+    who, name = voice.split(":")
+    if who == "gemini":
+        between = {"calm": " <long pause>", "natural": " <short pause>", "brisk": " <short pause>"}[tempo]
+        inside = " <short pause> " if tempo == "calm" else " "
+        data = cloud.gemini_speech([(re.sub(r"(?<=[.?!।…])\s+", inside, _ended(text)) + (between if n < len(lines) else ""), feeling) for n, (text, feeling) in enumerate(lines, 1)], name, cancelled)
+    elif who == "sarvam":
+        data = cloud.sarvam_speech("\n\n".join(_ended(text) for text, _ in lines), name, language, {"calm": 0.85, "natural": 0.95, "brisk": 1.05}[tempo], cancelled)
+    else:
+        data = cloud.server_speech("\n\n".join(_ended(text) for text, _ in lines), language, cancelled)
+    return _clean(_decode(data))
+
+
+def _together(lines, voice, language, style, cache, acting, tempo, cancelled):
+    who = maker(voice)
+    # Google advises short directions: the feeling of the line, or else the manner of the whole story.
+    manner = _short(style) or "warm, close and unhurried, like talking to one person"
+    pace = {"calm": ", speaking slowly and softly", "natural": "", "brisk": ", lively"}[tempo]
+    said = [(line, ((feeling or manner) + pace)[:160] if who == "gemini" else "") for line, feeling in zip(lines, acting)]
+    same = [who, voice, language, tempo, settings()["speech_url"] if who == "server" else "", settings()["speech_voice"] if who == "server" else ""]
+    keys = [cache / f"{fingerprint('line-2', line, feeling, *same)}.npy" for line, feeling in said]
+    if not all(k.is_file() for k in keys):
+        missing = [i for i, k in enumerate(keys) if not k.is_file()]
+        # After a small edit only the changed lines are spoken again. A new script is read in one go.
+        batch = missing if len(missing) <= len(lines) // 2 else list(range(len(lines)))
+        whole = _request([said[i] for i in batch], voice, language, tempo, cancelled)
+        parts = split(whole, [lines[i] for i in batch])
+        if parts is None:  # the pauses were not clear: one request for each line is slower but certain
+            parts = [_request([said[i]], voice, language, tempo, cancelled) for i in batch]
+        level = np.sqrt(np.mean(np.concatenate(parts) ** 2)) or 1
+        for i, part in zip(batch, parts):
+            np.save(keys[i], (part * min(0.1 / level, 6)).astype(np.float32))
+    return [(audio, time_words(line, audio)) for line, audio in ((line, np.load(k)) for line, k in zip(lines, keys))]
+
+
+def _short(style):
+    """The first words of a direction, whole words only."""
+    style = re.split(r"[.;:]", (style or "").strip())[0]
+    return style if len(style) <= 110 else style[:110].rsplit(" ", 1)[0]
+
+
+def _ended(line):
+    return line if re.search(r"[.?!।…]$", line) else line + "."
+
+
+def split(audio, lines):
+    """Cut one recording into its lines. Returns None when the cuts would be a guess.
+
+    Every pause is a possible cut. The best set has long pauses near the places where the
+    amount of text says a line, or a sentence inside a line, should end."""
+    if len(lines) == 1:
+        return [_trim(audio, RATE)]
+    level = _envelope(audio, RATE)
+    pauses = _pauses(level, 14)
+    need = len(lines) - 1
+    if len(pauses) < need:
+        return None
+    speech = np.ones(len(level) + 1)
+    for a, b in pauses:
+        speech[a:b] = 0
+    spoken = np.concatenate([[0], np.cumsum(speech[:len(level)])])
+    ranked = sorted((b - a for a, b in pauses), reverse=True)
+    clear = len(ranked) > need and ranked[need - 1] > 1.35 * ranked[need]  # the pauses between lines stand out
+    if clear:
+        pauses = [p for p in pauses if p[1] - p[0] >= ranked[need - 1]]
+    pieces = [[t for t in re.split(r"(?<=[.?!।])\s+", line) if re.search(r"\w", t)] or [line] for line in lines]
+    if clear or len(pauses) < sum(map(len, pieces)) - 1:
+        pieces = [[line] for line in lines]
+    units = [t for group in pieces for t in group]
+    line_ends = set(np.cumsum([len(group) for group in pieces]) - 1)
+    weight = [sounds(t) + 4 for t in units]  # every sentence, however short, takes a moment to start and end
+    wanted = np.cumsum(weight) / sum(weight) * spoken[-1]
+    scale = 0.30 * spoken[-1] / len(lines)
+    longest = max(b - a for a, b in pauses)
+    cost = [[((spoken[a] - want) / scale) ** 2 - (2.2 if n in line_ends else 1.1) * (b - a) / longest for a, b in pauses] for n, want in enumerate(wanted[:-1])]
+    best, back = cost[0], []
+    for row in cost[1:]:
+        now, link, lowest, where = [], [], np.inf, -1
+        for column, value in enumerate(row):
+            now.append(lowest + value)
+            link.append(where)
+            if best[column] < lowest:
+                lowest, where = best[column], column
+        best = now
+        back.append(link)
+    column = int(np.argmin(best))
+    if not np.isfinite(best[column]):
+        return None
+    chosen = [column]
+    for link in reversed(back):
+        column = link[column]
+        chosen.append(column)
+    chosen = [pauses[c] for n, c in enumerate(reversed(chosen)) if n in line_ends]
+    step = RATE // 100
+    edges = [0] + [(a + b) // 2 * step for a, b in chosen] + [len(audio)]
+    parts = [_trim(audio[a:b], RATE) for a, b in zip(edges, edges[1:])]
+    speed = [len(part) / RATE / (sounds(line) + 4) for part, line in zip(parts, lines)]
+    middle = float(np.median(speed))
+    return parts if all(0.55 < s / middle < 1.7 for s in speed) else None
+
+
+def _pauses(level, shortest):
+    """Quiet stretches inside a recording as (start, end) in hundredths of a second."""
+    silent = level < 0.045 * np.percentile(level, 95)
+    result, start = [], None
+    for index, value in enumerate(np.append(silent, False)):
+        if value and start is None:
+            start = index
+        elif not value and start is not None:
+            if index - start >= shortest and start > 5 and index < len(level) - 5:
+                result.append((start, index))
+            start = None
+    return result
+
+
+def sounds(text):
+    """About how long a text takes to say, counted in letters that are heard."""
+    total = 0.0
+    for ch in unicodedata.normalize("NFC", text):
+        kind = unicodedata.category(ch)
+        if kind == "Nd":
+            total += 4
+        elif kind[0] == "L":
+            total += 1.0 if ord(ch) < 0x0900 else 1.6
+        elif kind[0] == "M":
+            total += 0.5 if ch not in "\u094d\u0c4d\u0bcd" else -0.4  # a joined consonant is shorter
+        elif ch in ".,?!;:।":
+            total += 0.6
+    return max(total, 1.0)
+
+
+def time_words(text, audio):
+    """Word times for speech that came without them."""
+    words = text.split()
+    if words and not re.search(r"[\u0900-\u0dff]", text):  # English: count what is really pronounced
+        return _spread(text, audio, RATE, "en-us")
+    return _place(words, [sounds(w) + 0.8 + 0.8 * _ends(w, n == len(words) - 1) for n, w in enumerate(words)], audio, RATE)
+
+
+def recording(file, text, cache):
+    """A line recorded by the person: cleaned, levelled and timed."""
+    def work():
+        audio = _trim(_decode(file.read_bytes(), "highpass=f=70,afftdn=nr=10:nf=-45,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120"), RATE)
+        if len(audio) < 0.3 * RATE:
+            raise StudioError("The recording is too short.")
+        audio = _clean(audio)
+        return audio, time_words(text, audio) if text else []
+    return _stored(("own-3", file, text), cache, work)
+
+
+def _decode(data, effects=None):
+    done = run_ffmpeg("-i", "pipe:0", "-vn", *(["-af", effects] if effects else []), "-ar", RATE, "-ac", 1, "-f", "f32le", "pipe:1", data=data)
+    audio = np.frombuffer(done.stdout, "<f4").copy()
+    if not len(audio) or float(np.abs(audio).max()) < 1e-3:
+        raise ServiceError("The voice came back silent.")
+    return audio
+
+
+def _clean(audio):
+    """The same loudness for every voice."""
+    level = _envelope(audio, RATE)
+    loud = level[level > 0.1 * level.max()]
+    return np.clip(audio * min(0.11 / max(float(np.sqrt(np.mean(loud ** 2))), 1e-6), 12), -0.98, 0.98).astype(np.float32)
+
+
+# ----------------------------------------------------------------- offline
+
+def _offline(text, voice, speed=1.0, breath=0.0):
+    global _kokoro
+    model, voices = MODELS / "kokoro-v1.0.onnx", MODELS / "voices-v1.0.bin"
+    if not (model.is_file() and voices.is_file()):
+        raise StudioError("The offline voice is not installed yet. Run setup again.")
+    if _kokoro is None:
+        import onnxruntime
+        from kokoro_onnx import Kokoro
+        onnxruntime.disable_telemetry_events()
+        _kokoro = Kokoro(str(model), str(voices))
+    language = KOKORO_LANGUAGE[voice[0]]
+    pieces, words, position = [], [], 0.0
+    for sentence in re.findall(r"[^.!?।]+[.!?।]*\s*", text):
+        sentence = sentence.strip()
+        if not re.search(r"\w", sentence):
+            continue
+        audio, rate = _kokoro.create(_phonemes(sentence, language), voice=voice, speed=speed, lang=language, is_phonemes=True)
+        audio = _trim(np.asarray(audio, dtype=np.float32).ravel(), rate)
+        words += [(w, position + a, position + b) for w, a, b in _spread(sentence, audio, rate, language)]
+        gap = np.zeros(int((0.24 + breath) * rate), np.float32)
+        pieces += [audio, gap]
+        position += (len(audio) + len(gap)) / rate
+    if not pieces:
+        raise StudioError(f"There is nothing to say in: {text!r}")
+    return _resample(np.concatenate(pieces[:-1]), rate), words
+
+
+def _reader():
+    """Turns words into sounds. It works without a loaded voice."""
+    global _tokens
+    if _kokoro is not None:
+        return _kokoro.tokenizer
+    if _tokens is None:
+        from kokoro_onnx.tokenizer import Tokenizer
+        _tokens = Tokenizer()
+    return _tokens
+
+
+def _phonemes(text, language):
+    """The sounds of a text. Marks for a change of language, such as (en), must not be read aloud."""
+    return re.sub(r"\([a-z-]{2,7}\)", "", _reader().phonemize(text, language)).strip()
+
+
+def _trim(audio, rate):
+    level = _envelope(audio, rate)
+    loud = np.flatnonzero(level > 0.02 * max(level.max(), 1e-6))
+    if not len(loud):
+        return audio
+    step = rate // 100
+    return audio[max(0, (loud[0] - 3) * step):(loud[-1] + 6) * step]
+
+
+def _envelope(audio, rate):
+    step = rate // 100
+    count = max(1, len(audio) // step)
+    return np.sqrt(np.mean(np.pad(audio, (0, step))[:count * step].reshape(count, step) ** 2, axis=1))
+
+
+def _ends(word, last=False):
+    return last or bool(re.search(r"[,;:.?!।…]$", word))
+
+
+def _length(sounds_, ends):
+    """How long a word takes, from its sounds. Fitted to 480 words of three voices and checked on other lines:
+    stressed and long vowels take longer, and every speaker slows down before a pause."""
+    vowels = len(re.findall("[aeiouæɑɒɔəɛɜɪʊʌɐᵻɚɝ]", sounds_))
+    others = len(re.sub(r"[^\w]|[aeiouæɑɒɔəɛɜɪʊʌɐᵻɚɝːˈˌ]", "", sounds_))
+    return max(1.05 * vowels + others + 0.3 * sounds_.count("ː") + 0.8 * sounds_.count("ˈ") + 0.8 * ends, 0.6)
+
+
+def _spread(sentence, audio, rate, language):
+    """Place each word in time by the sounds the offline voice makes for it."""
+    words, weights = sentence.split(), []
+    for n, word in enumerate(words):
+        ends = _ends(word, n == len(words) - 1)
+        try:
+            weights.append(_length(_phonemes(word, language), ends))
+        except Exception:  # an odd symbol: its length is a fair estimate
+            weights.append(len(word) + 0.8 * ends)
+    return _place(words, weights, audio, rate)
+
+
+def _place(words, weights, audio, rate):
+    """Share the time between words by weight, then snap to the real pauses."""
+    level = _envelope(audio, rate)
+    pauses = [(a / 100, b / 100) for a, b in _pauses(level, 12)]
+    total = len(audio) / rate
+    quiet = sum(b - a for a, b in pauses)
+    breaks = [i for i, word in enumerate(words[:-1]) if re.search(r"[,;:.?!।–—-]$", word)]
+    anchors = [(0, 0.0, 0.0)]
+    share = np.cumsum([0] + weights) / sum(weights)
+
+    def expected(part):  # the moment when this share of the speech, without its pauses, has been said
+        moment = part * (total - quiet)
+        for a, b in pauses:
+            if moment < a - 1e-6:
+                break
+            moment += b - a
+        return moment
+
+    for index in breaks:
+        guess = expected(share[index + 1])
+        near = [p for p in pauses if abs((p[0] + p[1]) / 2 - guess) < 0.7 and p[0] > anchors[-1][2]]
+        if near:
+            best = min(near, key=lambda p: abs((p[0] + p[1]) / 2 - guess))
+            anchors.append((index + 1, best[0], best[1]))
+    anchors.append((len(words), total, total))
+    result = []
+    for (first, _, begin), (last, finish, _) in zip(anchors, anchors[1:]):
+        edges = begin + np.cumsum([0] + weights[first:last]) / sum(weights[first:last]) * (finish - begin)
+        result += [(words[first + i], float(edges[i]), float(edges[i + 1])) for i in range(last - first)]
+    return result
+
+
+def _resample(audio, rate):
+    done = run_ffmpeg("-f", "f32le", "-ar", rate, "-ac", 1, "-i", "pipe:0", "-ar", RATE, "-f", "f32le", "pipe:1", data=audio.astype("<f4").tobytes())
+    return np.frombuffer(done.stdout, "<f4").copy()
+
+
+# ------------------------------------------------------------------ online
+
+def _edge(text, voice, speed=1.0):
+    import edge_tts
+
+    async def fetch():
+        audio, marks = bytearray(), []
+        async for part in edge_tts.Communicate(text, voice, rate=f"{round((speed - 1) * 100):+d}%", boundary="WordBoundary").stream():
+            if part["type"] == "audio":
+                audio += part["data"]
+            elif part["type"] == "WordBoundary":
+                marks.append((part["text"], part["offset"] / 1e7, (part["offset"] + part["duration"]) / 1e7))
+        return bytes(audio), marks
+
+    problem = None
+    for _ in range(3):
+        try:
+            data, marks = asyncio.run(asyncio.wait_for(fetch(), 60))
+            break
+        except Exception as exc:  # the service fails in many ways; all of them mean "no voice right now"
+            problem = exc
+    else:
+        raise StudioError(f"The online voice could not be reached ({type(problem).__name__}). Check the internet connection, or choose an offline voice.")
+    if not data:
+        raise StudioError("The online voice returned no sound. Try again, or choose another voice.")
+    done = run_ffmpeg("-i", "pipe:0", "-ar", RATE, "-ac", 1, "-f", "f32le", "pipe:1", data=data)
+    audio = np.frombuffer(done.stdout, "<f4").copy()
+    return audio, match_words(text, marks, len(audio) / RATE)
+
+
+def _plain(text):
+    return "".join(c for c in unicodedata.normalize("NFC", text).lower() if unicodedata.category(c)[0] in "LMN")
+
+
+def match_words(text, marks, total):
+    """Give the words as written the times of the words as spoken."""
+    words = text.split()
+    spoken = [(_plain(t), a, b) for t, a, b in marks if _plain(t)]
+    if not spoken:
+        edges = np.linspace(0, total, len(words) + 1)
+        return [(w, float(edges[i]), float(edges[i + 1])) for i, w in enumerate(words)]
+    # Walk both texts by their share of characters: this survives numbers and joined words.
+    lengths = np.cumsum([0] + [max(len(t), 1) for t, _, _ in spoken]) / sum(max(len(t), 1) for t, _, _ in spoken)
+    plain = [max(len(_plain(w)), 0) for w in words]
+    share = np.cumsum([0] + plain) / max(sum(plain), 1)
+    exact = len(spoken) == sum(1 for p in plain if p)
+    result, index = [], 0
+    for position, word in enumerate(words):
+        if not plain[position]:
+            time = result[-1][2] if result else spoken[0][1]
+            result.append((word, time, time))
+        elif exact:
+            result.append((word, spoken[index][1], spoken[index][2]))
+            index += 1
+        else:
+            result.append((word, _at(share[position], lengths, spoken), _at(share[position + 1], lengths, spoken, True)))
+    return result
+
+
+def _at(share, lengths, spoken, ending=False):
+    index = int(np.clip(np.searchsorted(lengths, share, side="left" if ending else "right") - 1, 0, len(spoken) - 1))
+    inside = (share - lengths[index]) / max(lengths[index + 1] - lengths[index], 1e-9)
+    return float(spoken[index][1] + np.clip(inside, 0, 1) * (spoken[index][2] - spoken[index][1]))

@@ -1,0 +1,36 @@
+# Local runtime, Blender, Python venv, downloaded models & caches
+runtime/
+
+# Generated videos, project caches, and renders
+projects/
+
+# Local secrets & user settings (API keys live here — never commit!)
+settings.json
+*.env
+.env.*
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+answer.json
+
+# Archives & OS clutter
+*.zip
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE local state
+.vscode/
+.idea/

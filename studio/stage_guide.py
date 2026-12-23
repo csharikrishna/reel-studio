@@ -1,0 +1,106 @@
+"""What the director has to know to stage a story in the 3D studio. The lists come from stage.py, so they always fit."""
+import json
+
+from . import stage
+
+_list = ", ".join
+
+
+def _films():
+    if not stage.FILMS:
+        return ""
+    lines = "\n".join(f"  - {name}: {facts['ABOUT']}" + (" (needs \"text\")" if facts.get("TEXT") else "") for name, facts in stage.FILMS.items())
+    return f"""
+- "film" INSTEAD of all the rest: a ready animated shot without your players. "stage": {{"film": "...", "colour": "", "text": ""}}. Use at most one or two in a video, only where the words are about exactly this:
+{lines}"""
+
+
+def manual():
+    stage.refresh()
+    return f"""THE STAGE ("players" and "stage")
+The pictures come from a 3D studio with clay figures. You do not describe a picture, you fill in a form, and everything in it is built, lit, filmed and animated exactly so. Only the words below exist. Nothing else can be shown, so choose a story that can be told with them.
+
+"players": everybody who plays a part, 1 to 4, each with a short name and a look. They look the same in every scene.
+- People: {'; '.join(f'{k} ({v})' for k, v in stage.PEOPLE.items())}.
+- Objects and animals with a face that can play a part, also as the narrator: {stage.about(stage.ALIVE)}. An object with feelings is often funnier and more touching than a person: it sees everything and can do almost nothing.
+- Looks, all optional: "skin" ({_list(stage.SKINS)}), "hair" ({_list(stage.HAIRS)}), "hair_style" ({_list(stage.STYLES)}), "clothes" ({_list(stage.CLOTHES)}), "colour" and "second" for clothes or object ({_list(stage.COLOURS)}), "extras" ({_list(stage.EXTRAS)}).
+
+"stage", one form for each scene:
+- "place": {'; '.join(f'{k} ({v})' for k, v in stage.PLACES.items())}. "time": {_list(stage.TIMES)}. "weather": {_list(stage.WEATHER)}.
+- "light": {'; '.join(f'{k} ({v})' for k, v in stage.LIGHTS.items())}. Light is feeling: dark and glow for fear and closeness, spot for loneliness or a big entrance.
+- "shot": far, wide, full (one whole figure), medium, close (a face), extreme (the eyes). "angle": {_list(stage.ANGLES)}. "focus": the name of the one the camera is on. Change the size from scene to scene. A face in close-up is the strongest picture you have: use it for the hook, the turn and the end.
+- "people": who is in the picture, at most {stage.MOST}, better 1 or 2:
+  "who": a player. "at": {_list(stage.SPOTS)}. "face": {_list(stage.FACES)}. "look": {_list(stage.LOOKS)}, or the name of somebody or something in the picture (they then turn to each other).
+  For persons also "pose": {stage.about(stage.POSES)}; and "holds": {_list(stage.HELD)}.
+  "does", a small movement during the scene: {stage.about(stage.MOVES)}.
+- "things": up to 4 objects without a part: "what": {_list(stage.THINGS)}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2).
+- "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds" or "on", "things" with a new "on". Use it in a third to half of all scenes.{_films()}
+
+STAGING WELL
+- The picture tells what the words leave out. "She was fine." while she hides her face is a story. "She was sad." with a sad face is a caption.
+- For a joke: the words stay calm and polite, the picture shows the disaster. The change comes ON the last word.
+- Reaction shots: after something happens to one, show the face of the other.
+- Keep one place for most of the story. Go somewhere else only when the story does.
+- The first scene is a face or a strange sight, close, in strong light. The last scene comes back to the first place or the first shot, and something in it is different now.
+- The lower third of the picture belongs to the captions."""
+
+
+FORM = """    {"beat": "hook | build | quiet | turn | answer | last", "feeling": "one word", "say": "...", "roman": "...", "strong": "...", "acting": "how this line is said", "pause": 0, "effect": "", "title": "",
+     "camera": "push_in | pull_out | slide_left | slide_right | rise | orbit",
+     "stage": {"place": "...", "time": "...", "weather": "clear", "light": "...", "shot": "...", "angle": "eye", "focus": "", "people": [{"who": "...", "at": "", "face": "...", "look": "camera", "pose": "...", "holds": "", "does": ""}], "things": [{"what": "...", "at": "..."}], "then": {"on": "a word from say", "people": [{"who": "...", "face": "..."}]}}}"""
+
+SAMPLE = {
+    "players": {"clock": {"type": "clock", "colour": "red"}, "phone": {"type": "phone"}, "raju": {"type": "boy", "colour": "sky"}, "amma": {"type": "woman"}},
+    "scenes": [
+        {"say": "I was fired on a Monday.", "acting": "flat, still cannot believe it", "stage": {"place": "bedroom", "time": "night", "light": "spot", "shot": "close", "people": [{"who": "clock", "face": "sad", "does": "tilt"}]}},
+        {"say": "By a phone.", "acting": "dry, disgusted", "stage": {"place": "bedroom", "time": "morning", "shot": "medium", "people": [{"who": "clock", "at": "left", "face": "annoyed", "look": "phone"}, {"who": "phone", "at": "right", "face": "smirk", "does": "bounce"}]}},
+        {"say": "I know one thing. Six o'clock.", "acting": "simply, with dignity", "stage": {"place": "plain", "time": "morning", "shot": "medium", "people": [{"who": "clock", "face": "calm", "does": "nod"}], "then": {"on": "six", "people": [{"who": "clock", "face": "proud"}]}}},
+        {"say": "The night before the big exam, he had one percent. Then he had none.", "acting": "slow, enjoying it", "stage": {"place": "bedroom", "time": "night", "light": "glow", "shot": "close", "people": [{"who": "phone", "face": "sleepy", "does": "tremble"}], "then": {"on": "none", "light": "dark", "people": [{"who": "phone", "on": False}]}}},
+        {"say": "So I did the only thing I know.", "acting": "calm, decided", "stage": {"place": "bedroom", "time": "morning", "light": "dark", "shot": "extreme", "people": [{"who": "clock", "face": "angry", "does": "tremble"}]}},
+    ],
+}
+
+
+def example():
+    return "EXAMPLE OF THE STAGING (parts of a funny story told by an old alarm clock: learn the form, invent something else)\n" + json.dumps(SAMPLE, ensure_ascii=False)
+
+
+def faults(answer):
+    """What is wrong with the players and forms, in words the model can act on. Also where the story stands still."""
+    cast, found = stage.players(answer.get("players"))
+    if not cast:
+        found.append("\"players\" is empty. Name everybody who plays a part, with a type.")
+    shots, changes, same, before, films = [], 0, 0, None, 0
+    scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
+    for number, scene in enumerate(scenes, 1):
+        form, wrong = stage.form(scene.get("stage"), cast, f"Scene {number}")
+        found += wrong[:3]
+        if not form:
+            continue
+        if form.get("film"):
+            films += 1
+            shots.append("film")
+            if before == json.dumps(form):
+                found.append(f"Scene {number}: the same film twice.")
+            before = json.dumps(form)
+            continue
+        if not form["people"] and not form["things"]:
+            found.append(f"Scene {number}: nobody and nothing is in the picture.")
+        shots.append(form["shot"])
+        changes += bool(form.get("then"))
+        look = json.dumps({k: form[k] for k in ("place", "shot", "angle", "light")}) + json.dumps([[p["who"], p.get("face"), p.get("pose")] for p in form["people"]])
+        same = same + 1 if look == before else 0
+        if same:
+            found.append(f"Scene {number}: the same picture as before. Change the shot, the face or who is in it.")
+        before = look
+        then = form.get("then") or {}
+        if then.get("on") and then["on"].lower().strip(".,?…") not in str(scene.get("say") or "").lower():
+            found.append(f"Scene {number}: the change waits for the word {then['on']!r}, which is not in \"say\". Copy a word exactly.")
+    if films > 2:
+        found.append(f"{films} films are too many. The story lives from its characters: keep the best two at most.")
+    if len(scenes) >= 6:
+        if changes < max(len(scenes) // 5, 1):
+            found.append("Almost nothing changes inside the scenes. Give a third of them a \"then\": a face, a pose or a light that changes on a word.")
+        if not {"close", "extreme"} & set(shots):
+            found.append("There is no close-up. Show faces: at the hook, at the turn and at the end.")
+    return found[:12]

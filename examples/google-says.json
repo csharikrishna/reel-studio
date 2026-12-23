@@ -1,0 +1,260 @@
+{
+ "title": "Google says you are dying",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "story:2",
+ "voice_style": "A doctor telling a funny story to a friend at tea, warm, quick, enjoying the jokes",
+ "brand": {
+  "color": "#2FA89A"
+ },
+ "players": {
+  "doc": {
+   "type": "doctor"
+  },
+  "ravi": {
+   "type": "man",
+   "colour": "orange"
+  },
+  "phone": {
+   "type": "phone"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My patient had already died. Online.",
+   "acting": "calm and factual",
+   "strong": "online",
+   "stage": {
+    "place": "clinic",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "scared",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "It began at two in the night, with a small headache.",
+   "acting": "storytelling",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "worried",
+      "pose": "think",
+      "does": "tilt"
+     }
+    ]
+   }
+  },
+  {
+   "say": "A normal man drinks water. Ravi asked his phone.",
+   "acting": "dry",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "medium",
+    "light": "glow",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "worried",
+      "pose": "hold",
+      "holds": "phone",
+      "look": "down"
+     }
+    ],
+    "then": {
+     "on": "phone",
+     "people": [
+      {
+       "who": "ravi",
+       "face": "surprised"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "The phone said: tired eyes? Brain disease.",
+   "acting": "cheerful, like an advert",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "close",
+    "light": "glow",
+    "people": [
+     {
+      "who": "phone",
+      "face": "happy",
+      "does": "talk"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Yawning? Rare brain disease.",
+   "acting": "even more cheerful",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "close",
+    "light": "glow",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "sleepy"
+     }
+    ],
+    "then": {
+     "on": "rare",
+     "people": [
+      {
+       "who": "ravi",
+       "face": "shocked"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "By morning he had nine diseases. Three of them only cows can get.",
+   "acting": "slowly, enjoying it",
+   "strong": "cows",
+   "stage": {
+    "place": "clinic",
+    "time": "morning",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "crying",
+      "at": "left",
+      "pose": "hug",
+      "look": "doc"
+     },
+     {
+      "who": "doc",
+      "face": "annoyed",
+      "at": "right",
+      "pose": "crossed",
+      "look": "ravi"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I checked his eyes. I checked his heart. Then I asked one question.",
+   "acting": "serious, building",
+   "pause": 0.3,
+   "stage": {
+    "place": "clinic",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "doc",
+      "face": "thinking",
+      "does": "nod"
+     }
+    ]
+   }
+  },
+  {
+   "say": "When did you last sleep?",
+   "acting": "very gently",
+   "stage": {
+    "place": "clinic",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "doc",
+      "face": "calm",
+      "at": "left",
+      "look": "ravi"
+     },
+     {
+      "who": "ravi",
+      "face": "surprised",
+      "at": "right",
+      "look": "doc"
+     }
+    ],
+    "then": {
+     "on": "sleep",
+     "people": [
+      {
+       "who": "ravi",
+       "face": "thinking",
+       "pose": "facepalm"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "He said: before I bought the phone.",
+   "acting": "tiny voice, ashamed",
+   "stage": {
+    "place": "clinic",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "worried"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So I wrote my shortest prescription.",
+   "acting": "warm",
+   "stage": {
+    "place": "clinic",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "doc",
+      "face": "proud",
+      "pose": "give",
+      "holds": "letter"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Charge the phone. In another room.",
+   "acting": "slow and kind",
+   "pause": 0.5,
+   "strong": "another",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "wide",
+    "light": "dark",
+    "people": [
+     {
+      "who": "ravi",
+      "face": "asleep",
+      "pose": "sleep",
+      "does": "breathe"
+     }
+    ]
+   }
+  }
+ ]
+}

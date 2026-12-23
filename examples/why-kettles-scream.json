@@ -1,0 +1,227 @@
+{
+ "title": "Why a kettle screams",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "curious",
+ "tempo": "natural",
+ "voice": "story:5",
+ "voice_style": "A dramatic kettle explaining science like a detective, playful, clear",
+ "brand": {
+  "color": "#2A9D8F"
+ },
+ "players": {
+  "kettle": {
+   "type": "kettle",
+   "colour": "teal"
+  },
+  "cup": {
+   "type": "cup",
+   "colour": "orange"
+  },
+  "girl": {
+   "type": "girl"
+  }
+ },
+ "scenes": [
+  {
+   "say": "You think I scream because I am hot.",
+   "acting": "accusing",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "angry",
+      "on": true,
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Wrong. I scream because of a hole.",
+   "acting": "mysterious",
+   "strong": "hole",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "smirk"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Listen. When water boils, it turns into steam.",
+   "acting": "clear, enjoying it",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "calm",
+      "at": "left",
+      "look": "cup"
+     },
+     {
+      "who": "cup",
+      "face": "surprised",
+      "at": "right",
+      "look": "kettle"
+     }
+    ],
+    "then": {
+     "on": "steam",
+     "people": [
+      {
+       "who": "kettle",
+       "face": "proud",
+       "on": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "And steam needs far more room than water. More than a thousand times more.",
+   "acting": "amazed",
+   "strong": "thousand",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "shocked",
+      "on": true,
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So it runs for the only way out. My tiny spout.",
+   "acting": "fast, excited",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "cup",
+      "face": "scared",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The rushing air there starts to swirl, again and again, faster than you can count.",
+   "acting": "spinning the words",
+   "stage": {
+    "place": "plain",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "surprised",
+      "on": true,
+      "does": "look_around"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Your ear has a word for that. A whistle.",
+   "acting": "satisfied",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "girl",
+      "face": "happy",
+      "pose": "point"
+     }
+    ],
+    "then": {
+     "on": "whistle",
+     "people": [
+      {
+       "who": "girl",
+       "face": "laughing",
+       "pose": "cheer"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "A flute does the same. So do your lips.",
+   "acting": "friendly",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "girl",
+      "face": "surprised"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So I am not screaming. I am singing.",
+   "acting": "dignified",
+   "pause": 0.3,
+   "strong": "singing",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "proud",
+      "does": "tilt"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The cup says it is still screaming.",
+   "acting": "small, defeated",
+   "stage": {
+    "place": "kitchen",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "kettle",
+      "face": "annoyed",
+      "at": "left",
+      "look": "cup"
+     },
+     {
+      "who": "cup",
+      "face": "smirk",
+      "at": "right",
+      "look": "kettle"
+     }
+    ]
+   }
+  }
+ ]
+}

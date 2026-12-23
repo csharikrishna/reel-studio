@@ -1,0 +1,227 @@
+{
+ "title": "To the moon without a ticket",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "tender",
+ "tempo": "calm",
+ "voice": "story:0",
+ "voice_style": "A mother telling a bedtime story she has lived herself, soft and smiling",
+ "brand": {
+  "color": "#5C6BC0"
+ },
+ "players": {
+  "kid": {
+   "type": "boy",
+   "colour": "red"
+  },
+  "star": {
+   "type": "astronaut"
+  },
+  "amma": {
+   "type": "woman",
+   "colour": "maroon"
+  },
+  "rocket": {
+   "type": "rocket",
+   "colour": "red"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My son went to the moon on a Tuesday.",
+   "acting": "as if it was nothing",
+   "strong": "moon",
+   "stage": {
+    "place": "moon",
+    "time": "night",
+    "shot": "full",
+    "people": [
+     {
+      "who": "star",
+      "face": "laughing",
+      "pose": "cheer",
+      "does": "jump"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The rocket was a box from the grocery shop.",
+   "acting": "amused",
+   "stage": {
+    "place": "bedroom",
+    "time": "evening",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "kid",
+      "face": "proud",
+      "pose": "hips"
+     }
+    ],
+    "things": [
+     {
+      "what": "box",
+      "at": "right",
+      "size": 1.4
+     }
+    ]
+   }
+  },
+  {
+   "say": "The helmet was my best cooking pot.",
+   "acting": "a small sigh",
+   "stage": {
+    "place": "bedroom",
+    "time": "evening",
+    "shot": "full",
+    "people": [
+     {
+      "who": "kid",
+      "face": "happy",
+      "pose": "hold",
+      "holds": "pot"
+     }
+    ],
+    "then": {
+     "on": "pot",
+     "people": [
+      {
+       "who": "kid",
+       "face": "laughing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Three. Two. One.",
+   "acting": "counting, building",
+   "stage": {
+    "place": "plain",
+    "time": "night",
+    "shot": "full",
+    "light": "spot",
+    "people": [
+     {
+      "who": "rocket",
+      "face": "scared",
+      "on": false,
+      "does": "tremble"
+     }
+    ],
+    "then": {
+     "on": "one",
+     "people": [
+      {
+       "who": "rocket",
+       "face": "happy",
+       "on": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "He told me what he saw there. Dust. Stones. And no one to play with.",
+   "acting": "slower",
+   "pause": 0.3,
+   "stage": {
+    "place": "moon",
+    "time": "night",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "star",
+      "face": "sad",
+      "pose": "sit"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So he waved at the earth.",
+   "acting": "quiet",
+   "stage": {
+    "place": "moon",
+    "time": "night",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "star",
+      "face": "worried",
+      "pose": "wave",
+      "does": "wave",
+      "look": "up"
+     }
+    ]
+   }
+  },
+  {
+   "say": "And I waved back.",
+   "acting": "very soft",
+   "pause": 0.4,
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "amma",
+      "face": "love",
+      "pose": "wave",
+      "does": "wave"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He came home before dinner.",
+   "acting": "warm",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "kid",
+      "face": "happy",
+      "at": "left",
+      "pose": "hug",
+      "look": "amma"
+     },
+     {
+      "who": "amma",
+      "face": "love",
+      "at": "right",
+      "pose": "hug",
+      "look": "kid"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Astronauts always do, he said. If somebody is waiting.",
+   "acting": "close to tears, smiling",
+   "pause": 0.5,
+   "strong": "waiting",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "wide",
+    "light": "dark",
+    "people": [
+     {
+      "who": "kid",
+      "face": "asleep",
+      "pose": "sleep",
+      "does": "breathe"
+     }
+    ]
+   }
+  }
+ ]
+}

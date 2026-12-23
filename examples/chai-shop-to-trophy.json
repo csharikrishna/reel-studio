@@ -1,0 +1,210 @@
+{
+ "title": "The smallest shop on the street",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "upbeat",
+ "tempo": "natural",
+ "voice": "story:2",
+ "voice_style": "A friend who is proud of somebody, lively, honest",
+ "brand": {
+  "name": "Your Business",
+  "contact": "yourwebsite.example",
+  "color": "#E4572E"
+ },
+ "players": {
+  "owner": {
+   "type": "woman",
+   "colour": "orange"
+  },
+  "man": {
+   "type": "man",
+   "colour": "blue"
+  },
+  "cup": {
+   "type": "cup",
+   "colour": "orange"
+  },
+  "trophy": {
+   "type": "trophy"
+  }
+ },
+ "scenes": [
+  {
+   "say": "Her tea was perfect. Nobody knew.",
+   "acting": "short and sad",
+   "stage": {
+    "place": "shop",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "owner",
+      "face": "sad",
+      "pose": "hold",
+      "holds": "cup"
+     }
+    ]
+   }
+  },
+  {
+   "say": "People walked past. Every single day.",
+   "acting": "flat",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "full",
+    "people": [
+     {
+      "who": "man",
+      "face": "calm",
+      "pose": "walk",
+      "look": "left"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So she stopped shouting offers. She told one true story.",
+   "acting": "leaning in",
+   "strong": "true",
+   "stage": {
+    "place": "shop",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "owner",
+      "face": "thinking",
+      "does": "nod"
+     }
+    ]
+   }
+  },
+  {
+   "say": "How she gets up at four, for the first milk.",
+   "acting": "quiet, real",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "owner",
+      "face": "sleepy"
+     }
+    ],
+    "things": [
+     {
+      "what": "kettle",
+      "at": "left",
+      "on": true
+     }
+    ]
+   }
+  },
+  {
+   "say": "One person watched it. Then he came.",
+   "acting": "hopeful",
+   "stage": {
+    "place": "shop",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "man",
+      "face": "happy",
+      "at": "left",
+      "look": "owner",
+      "pose": "wave"
+     },
+     {
+      "who": "owner",
+      "face": "surprised",
+      "at": "right",
+      "look": "man"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then he brought his whole office.",
+   "acting": "laughing",
+   "stage": {
+    "film": "growth_bars",
+    "colour": "orange"
+   }
+  },
+  {
+   "say": "Same tea. Same shop.",
+   "acting": "calm",
+   "stage": {
+    "place": "shop",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "owner",
+      "face": "happy",
+      "pose": "hips"
+     }
+    ],
+    "things": [
+     {
+      "what": "cup",
+      "at": "left",
+      "size": 1.4
+     }
+    ]
+   }
+  },
+  {
+   "say": "The only new thing was that people knew.",
+   "acting": "simple truth",
+   "strong": "knew",
+   "stage": {
+    "place": "shop",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "owner",
+      "face": "happy"
+     }
+    ],
+    "then": {
+     "on": "knew",
+     "people": [
+      {
+       "who": "owner",
+       "face": "laughing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "What is the story behind yours?",
+   "acting": "looking at the viewer, warm",
+   "pause": 0.4,
+   "stage": {
+    "place": "shop",
+    "time": "evening",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "cup",
+      "face": "love",
+      "does": "bounce"
+     }
+    ]
+   }
+  }
+ ],
+ "end": {
+  "say": "Let us tell it.",
+  "title": "Your Business",
+  "button": "yourwebsite.example"
+ }
+}

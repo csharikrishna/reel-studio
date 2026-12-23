@@ -1,0 +1,184 @@
+{
+ "title": "Malli late",
+ "language": "te",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "auto",
+ "voice_style": "A schoolboy making excuses to his friend, fast and cheeky",
+ "brand": {
+  "color": "#F2B544"
+ },
+ "players": {
+  "chintu": {
+   "type": "boy",
+   "colour": "sky"
+  },
+  "teacher": {
+   "type": "woman",
+   "colour": "purple"
+  },
+  "cow": {
+   "type": "cow"
+  }
+ },
+ "scenes": [
+  {
+   "say": "నేను ఈ రోజు కూడా late.",
+   "acting": "guilty but cheerful",
+   "roman": "nenu ee roju kooda late.",
+   "stage": {
+    "film": "school_run",
+    "colour": "sky"
+   }
+  },
+  {
+   "say": "Teacher అడిగింది: ఎందుకు late?",
+   "acting": "strict, slow",
+   "roman": "Teacher adigindi: enduku late?",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "teacher",
+      "face": "angry",
+      "pose": "hips"
+     }
+    ]
+   }
+  },
+  {
+   "say": "నేను చెప్పాను: road మీద ఆవు కూర్చుంది.",
+   "acting": "very innocent",
+   "roman": "nenu cheppanu: road meeda aavu koorchundi.",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "chintu",
+      "face": "worried",
+      "pose": "shrug",
+      "does": "talk"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Teacher నవ్వింది. రోజూ అదే ఆవా?",
+   "acting": "not believing a word",
+   "roman": "Teacher navvindi. roju ade aavaa?",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "teacher",
+      "face": "smirk"
+     }
+    ]
+   }
+  },
+  {
+   "say": "అప్పుడే window బయట ఒక sound వచ్చింది.",
+   "acting": "slow, mysterious",
+   "pause": 0.4,
+   "roman": "appude window bayata oka sound vachindi.",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "teacher",
+      "face": "surprised",
+      "at": "left",
+      "look": "chintu"
+     },
+     {
+      "who": "chintu",
+      "face": "smirk",
+      "at": "right",
+      "look": "camera"
+     }
+    ],
+    "then": {
+     "on": "sound",
+     "people": [
+      {
+       "who": "teacher",
+       "face": "shocked"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "ఆవు. నా bag తో.",
+   "acting": "deadpan",
+   "pause": 0.4,
+   "roman": "aavu. naa bag tho.",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "cow",
+      "face": "proud",
+      "does": "nod"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Teacher ఏమీ మాట్లాడలేదు.",
+   "acting": "quiet, enjoying it",
+   "roman": "Teacher emi maatlaadaledu.",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "close",
+    "people": [
+     {
+      "who": "teacher",
+      "face": "annoyed"
+     }
+    ],
+    "then": {
+     "on": "ఏమీ",
+     "people": [
+      {
+       "who": "teacher",
+       "face": "shocked"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "రేపటి నుంచి ఆవుకి కూడా attendance!",
+   "acting": "triumphant",
+   "pause": 0.3,
+   "roman": "repati nunchi aavuki kooda attendance!",
+   "stage": {
+    "place": "classroom",
+    "time": "morning",
+    "shot": "full",
+    "people": [
+     {
+      "who": "chintu",
+      "face": "laughing",
+      "pose": "cheer",
+      "does": "jump"
+     }
+    ]
+   }
+  }
+ ]
+}

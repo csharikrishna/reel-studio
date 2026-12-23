@@ -1,0 +1,253 @@
+{
+ "title": "The meter is broken",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "story:5",
+ "voice_style": "A tired auto rickshaw telling the truth at last, dry, quick, a little proud",
+ "brand": {
+  "color": "#F2B544"
+ },
+ "players": {
+  "auto": {
+   "type": "auto_rickshaw",
+   "colour": "green"
+  },
+  "driver": {
+   "type": "man",
+   "colour": "cream",
+   "second": "brown"
+  },
+  "lady": {
+   "type": "woman",
+   "colour": "pink"
+  },
+  "officer": {
+   "type": "police"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My meter works perfectly.",
+   "acting": "confessing, flat",
+   "strong": "perfectly",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "auto",
+      "face": "annoyed",
+      "does": "tilt"
+     }
+    ]
+   }
+  },
+  {
+   "say": "In twelve years, nobody has asked me.",
+   "acting": "dry",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "driver",
+      "face": "proud",
+      "at": "left",
+      "pose": "hips"
+     },
+     {
+      "who": "auto",
+      "face": "annoyed",
+      "at": "right",
+      "look": "driver"
+     }
+    ]
+   }
+  },
+  {
+   "say": "They ask him. And he says: madam, meter is broken.",
+   "acting": "imitating him, very innocent",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "driver",
+      "face": "worried",
+      "at": "left",
+      "pose": "shrug",
+      "look": "lady",
+      "does": "talk"
+     },
+     {
+      "who": "lady",
+      "face": "annoyed",
+      "at": "right",
+      "pose": "crossed",
+      "look": "driver"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Broken! I was right there.",
+   "acting": "offended",
+   "strong": "right",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "auto",
+      "face": "surprised"
+     }
+    ],
+    "then": {
+     "on": "right",
+     "people": [
+      {
+       "who": "auto",
+       "face": "angry"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Station to temple. Four kilometres. Two hundred rupees.",
+   "acting": "slow, letting it hurt",
+   "stage": {
+    "film": "night_ride",
+    "colour": "green"
+   }
+  },
+  {
+   "say": "One day, a new passenger sat down.",
+   "acting": "quiet, something is coming",
+   "pause": 0.4,
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "full",
+    "people": [
+     {
+      "who": "officer",
+      "face": "calm",
+      "at": "left",
+      "pose": "stand"
+     },
+     {
+      "who": "driver",
+      "face": "happy",
+      "at": "right",
+      "look": "officer",
+      "pose": "wave"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Sir, he said. Meter is...",
+   "acting": "slowing down",
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "driver",
+      "face": "happy",
+      "does": "talk"
+     }
+    ],
+    "then": {
+     "on": "is",
+     "people": [
+      {
+       "who": "driver",
+       "face": "scared"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Working! It is working, sir! Beautifully!",
+   "acting": "suddenly very loud and fast",
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "driver",
+      "face": "laughing",
+      "at": "left",
+      "pose": "sit",
+      "look": "officer"
+     },
+     {
+      "who": "officer",
+      "face": "thinking",
+      "at": "right",
+      "pose": "crossed",
+      "look": "driver"
+     }
+    ],
+    "then": {
+     "on": "beautifully",
+     "people": [
+      {
+       "who": "driver",
+       "face": "worried",
+       "pose": "pray"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Thirty two rupees.",
+   "acting": "soft, very satisfied",
+   "pause": 0.5,
+   "strong": "two",
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "auto",
+      "face": "smirk",
+      "on": true,
+      "does": "bounce"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I have never felt so repaired.",
+   "acting": "happy sigh",
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "auto",
+      "face": "love",
+      "on": true,
+      "does": "tilt"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,259 @@
+{
+ "title": "The robot who learned to lie",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "curious",
+ "tempo": "natural",
+ "voice": "story:2",
+ "voice_style": "A thoughtful robot who has just understood people, simple and gentle",
+ "brand": {
+  "color": "#57A7D9"
+ },
+ "players": {
+  "robo": {
+   "type": "robot"
+  },
+  "nani": {
+   "type": "grandma"
+  },
+  "girl": {
+   "type": "girl"
+  }
+ },
+ "scenes": [
+  {
+   "say": "I was built to always tell the truth.",
+   "acting": "even, a little proud",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "robo",
+      "face": "proud"
+     }
+    ]
+   }
+  },
+  {
+   "say": "It took one lunch to break me.",
+   "acting": "dry",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "nani",
+      "face": "happy",
+      "at": "left",
+      "pose": "hold",
+      "holds": "plate",
+      "look": "robo"
+     },
+     {
+      "who": "robo",
+      "face": "calm",
+      "at": "right",
+      "look": "nani"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Nani asked: how is my cooking?",
+   "acting": "sweetly",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "nani",
+      "face": "love",
+      "does": "talk"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I measured it. Salt: four times too much.",
+   "acting": "fast and exact",
+   "strong": "four",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "robo",
+      "face": "thinking"
+     }
+    ],
+    "then": {
+     "on": "four",
+     "people": [
+      {
+       "who": "robo",
+       "face": "shocked"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "So I said so.",
+   "acting": "innocent",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "nani",
+      "face": "happy"
+     }
+    ],
+    "then": {
+     "on": "so",
+     "people": [
+      {
+       "who": "nani",
+       "face": "sad",
+       "look": "down"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "The girl pulled me away. She said: she cannot taste salt any more.",
+   "acting": "whispering",
+   "pause": 0.3,
+   "stage": {
+    "place": "kitchen",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "girl",
+      "face": "annoyed",
+      "at": "left",
+      "pose": "hips",
+      "look": "robo"
+     },
+     {
+      "who": "robo",
+      "face": "surprised",
+      "at": "right",
+      "look": "girl"
+     }
+    ]
+   }
+  },
+  {
+   "say": "She cooks because feeding us is how she says I love you.",
+   "acting": "very soft",
+   "strong": "love",
+   "stage": {
+    "place": "kitchen",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "girl",
+      "face": "sad"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I searched all my rules. This was not in them.",
+   "acting": "lost",
+   "pause": 0.3,
+   "stage": {
+    "place": "plain",
+    "time": "night",
+    "shot": "full",
+    "light": "spot",
+    "people": [
+     {
+      "who": "robo",
+      "face": "worried",
+      "does": "look_around"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The next day she asked again.",
+   "acting": "quiet, tense",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "nani",
+      "face": "worried",
+      "pose": "hold",
+      "holds": "plate",
+      "look": "robo",
+      "at": "left"
+     },
+     {
+      "who": "robo",
+      "face": "calm",
+      "at": "right",
+      "look": "nani"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I said: may I have some more?",
+   "acting": "simply, warmly",
+   "pause": 0.6,
+   "strong": "more",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "robo",
+      "face": "love"
+     }
+    ]
+   }
+  },
+  {
+   "say": "It was my first lie. And the truest thing I ever said.",
+   "acting": "slow, at peace",
+   "pause": 0.4,
+   "stage": {
+    "place": "living",
+    "time": "evening",
+    "shot": "wide",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "nani",
+      "face": "laughing",
+      "at": "left",
+      "look": "robo",
+      "pose": "hug"
+     },
+     {
+      "who": "robo",
+      "face": "happy",
+      "at": "right",
+      "look": "nani"
+     }
+    ]
+   }
+  }
+ ]
+}

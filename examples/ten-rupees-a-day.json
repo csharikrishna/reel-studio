@@ -1,0 +1,230 @@
+{
+ "title": "Ten rupees a day",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "warm",
+ "tempo": "natural",
+ "voice": "story:0",
+ "voice_style": "A father's voice remembered by a grown child, plain and warm",
+ "brand": {
+  "color": "#C98A2B"
+ },
+ "players": {
+  "father": {
+   "type": "man",
+   "colour": "cream",
+   "second": "brown"
+  },
+  "girl": {
+   "type": "girl",
+   "colour": "teal"
+  },
+  "pot": {
+   "type": "pot"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My father had a clay pot he never let us touch.",
+   "acting": "quiet, curious",
+   "stage": {
+    "place": "living",
+    "time": "evening",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "pot",
+      "face": "calm"
+     }
+    ],
+    "then": {
+     "on": "never",
+     "people": [
+      {
+       "who": "pot",
+       "face": "smirk"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Every night, one coin. Ten rupees.",
+   "acting": "simple",
+   "strong": "ten",
+   "stage": {
+    "place": "living",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "father",
+      "face": "calm",
+      "pose": "hold",
+      "holds": "coin",
+      "look": "down"
+     }
+    ]
+   }
+  },
+  {
+   "say": "When his shoes broke, I said: take it from the pot.",
+   "acting": "a child's voice",
+   "stage": {
+    "place": "living",
+    "time": "night",
+    "shot": "medium",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "girl",
+      "face": "worried",
+      "at": "left",
+      "pose": "point",
+      "look": "father"
+     },
+     {
+      "who": "father",
+      "face": "calm",
+      "at": "right",
+      "look": "girl"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He smiled. And fixed the shoes with wire.",
+   "acting": "soft",
+   "stage": {
+    "place": "living",
+    "time": "night",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "father",
+      "face": "happy"
+     }
+    ],
+    "then": {
+     "on": "wire",
+     "people": [
+      {
+       "who": "father",
+       "face": "proud"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "I thought he was a miser.",
+   "acting": "ashamed",
+   "pause": 0.3,
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "close",
+    "light": "dark",
+    "people": [
+     {
+      "who": "girl",
+      "face": "annoyed"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Ten rupees a day. For fifteen years.",
+   "acting": "slow, letting it grow",
+   "stage": {
+    "film": "coin_rain"
+   }
+  },
+  {
+   "say": "That is fifty four thousand, seven hundred and fifty rupees.",
+   "acting": "exact, amazed",
+   "strong": "thousand",
+   "stage": {
+    "film": "clay_words",
+    "text": "₹54750"
+   }
+  },
+  {
+   "say": "On my last day of school he broke the pot.",
+   "acting": "holding the breath",
+   "pause": 0.4,
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "father",
+      "face": "proud",
+      "at": "left",
+      "look": "girl"
+     },
+     {
+      "who": "girl",
+      "face": "surprised",
+      "at": "right",
+      "look": "father"
+     }
+    ],
+    "things": [
+     {
+      "what": "money",
+      "at": "front",
+      "size": 1.6
+     }
+    ]
+   }
+  },
+  {
+   "say": "He said: this is your first year of college.",
+   "acting": "trying to stay calm",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "girl",
+      "face": "surprised"
+     }
+    ],
+    "then": {
+     "on": "college",
+     "people": [
+      {
+       "who": "girl",
+       "face": "crying"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "He was still wearing those shoes.",
+   "acting": "almost a whisper",
+   "pause": 0.7,
+   "strong": "shoes",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "shot": "full",
+    "people": [
+     {
+      "who": "father",
+      "face": "love",
+      "pose": "stand"
+     }
+    ]
+   }
+  }
+ ]
+}

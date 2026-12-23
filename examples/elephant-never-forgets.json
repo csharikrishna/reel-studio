@@ -1,0 +1,259 @@
+{
+ "title": "She never forgot him",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "tender",
+ "tempo": "calm",
+ "voice": "story:0",
+ "voice_style": "Remembering something precious, very quiet, close to the listener, with long breaths",
+ "brand": {
+  "color": "#D9A441"
+ },
+ "players": {
+  "appu": {
+   "type": "elephant"
+  },
+  "boy": {
+   "type": "boy",
+   "colour": "yellow"
+  },
+  "old": {
+   "type": "grandpa"
+  }
+ },
+ "scenes": [
+  {
+   "say": "Every evening, he gave her one banana.",
+   "acting": "soft, smiling",
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "boy",
+      "face": "happy",
+      "at": "left",
+      "pose": "give",
+      "look": "appu"
+     },
+     {
+      "who": "appu",
+      "face": "love",
+      "at": "right",
+      "look": "boy"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He was seven. She was already old.",
+   "acting": "quiet",
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "appu",
+      "face": "calm",
+      "does": "breathe"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He told her everything. School. Marbles. His fear of the dark.",
+   "acting": "tender",
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "boy",
+      "face": "talking",
+      "at": "left",
+      "look": "appu",
+      "does": "talk"
+     },
+     {
+      "who": "appu",
+      "face": "thinking",
+      "at": "right",
+      "look": "boy"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Then one day, a bus took him to the city.",
+   "acting": "lower",
+   "stage": {
+    "place": "street",
+    "time": "morning",
+    "shot": "full",
+    "people": [
+     {
+      "who": "boy",
+      "face": "sad",
+      "pose": "wave",
+      "holds": "bag"
+     }
+    ],
+    "then": {
+     "on": "city",
+     "people": [
+      {
+       "who": "boy",
+       "face": "crying"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "She waited that evening. And the next one.",
+   "acting": "very slow",
+   "pause": 0.6,
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "appu",
+      "face": "sad",
+      "does": "breathe"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Fifty years is a lot of evenings.",
+   "acting": "almost a whisper",
+   "strong": "fifty",
+   "stage": {
+    "place": "temple",
+    "time": "night",
+    "shot": "far",
+    "people": [
+     {
+      "who": "appu",
+      "face": "sleepy"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He came back with a stick, and glasses, and no hair.",
+   "acting": "a small smile",
+   "pause": 0.5,
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "full",
+    "people": [
+     {
+      "who": "old",
+      "face": "worried"
+     }
+    ]
+   }
+  },
+  {
+   "say": "He thought: she will not know me.",
+   "acting": "afraid",
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "old",
+      "face": "sad",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "She looked at him for a long time.",
+   "acting": "holding the breath",
+   "pause": 0.4,
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "appu",
+      "face": "thinking"
+     }
+    ],
+    "then": {
+     "on": "long",
+     "people": [
+      {
+       "who": "appu",
+       "face": "surprised"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "And then she held out her trunk. For the banana.",
+   "acting": "breaking into a smile",
+   "strong": "banana",
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "old",
+      "face": "crying",
+      "at": "left",
+      "look": "appu",
+      "pose": "give"
+     },
+     {
+      "who": "appu",
+      "face": "love",
+      "at": "right",
+      "look": "old"
+     }
+    ],
+    "then": {
+     "on": "banana",
+     "people": [
+      {
+       "who": "old",
+       "face": "laughing",
+       "pose": "hug"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "He was fifty years late. She was only hungry.",
+   "acting": "warm, a little laugh inside",
+   "pause": 0.5,
+   "stage": {
+    "place": "temple",
+    "time": "evening",
+    "shot": "close",
+    "people": [
+     {
+      "who": "appu",
+      "face": "happy",
+      "does": "tilt"
+     }
+    ]
+   }
+  }
+ ]
+}

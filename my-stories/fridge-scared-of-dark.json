@@ -1,0 +1,371 @@
+{
+ "title": "Scared of the dark",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "story:5",
+ "captions": "auto",
+ "voice_style": "A big friendly fridge whispering his secret like a shy friend, warm and lightly funny",
+ "brand": {
+  "color": "#F2B544"
+ },
+ "players": {
+  "fridge": {
+   "type": "fridge",
+   "colour": "cream"
+  },
+  "maya": {
+   "type": "girl",
+   "colour": "yellow"
+  },
+  "cat": {
+   "type": "cat",
+   "colour": "orange"
+  }
+ },
+ "scenes": [
+  {
+   "say": "They think I hum all night because I'm old.",
+   "strong": "old",
+   "acting": "dry, a little offended, keeping a secret",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "spot",
+    "shot": "medium",
+    "angle": "eye",
+    "people": [
+     {
+      "who": "fridge",
+      "face": "annoyed",
+      "on": false,
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I'm not old. I'm scared of the dark.",
+   "strong": "scared",
+   "acting": "honest, embarrassed, quieter on the last words",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "lamp",
+    "shot": "full",
+    "people": [
+     {
+      "who": "fridge",
+      "face": "worried",
+      "on": false,
+      "does": "nod"
+     }
+    ],
+    "then": {
+     "on": "scared",
+     "people": [
+      {
+       "who": "fridge",
+       "face": "scared",
+       "does": "tremble"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "All day, the kitchen is bright and loud.",
+   "strong": "bright",
+   "acting": "happy, relieved, smiling",
+   "stage": {
+    "place": "kitchen",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "happy",
+      "look": "maya"
+     },
+     {
+      "who": "maya",
+      "at": "right",
+      "pose": "wave",
+      "face": "laughing",
+      "look": "fridge",
+      "does": "bounce"
+     }
+    ]
+   }
+  },
+  {
+   "say": "She opens me ten times for one mango.",
+   "strong": "mango",
+   "acting": "fond, amused",
+   "stage": {
+    "place": "kitchen",
+    "time": "day",
+    "light": "natural",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "laughing",
+      "look": "maya"
+     },
+     {
+      "who": "maya",
+      "at": "right",
+      "pose": "hold",
+      "holds": "mango",
+      "face": "happy",
+      "look": "camera"
+     }
+    ],
+    "then": {
+     "on": "mango",
+     "people": [
+      {
+       "who": "maya",
+       "pose": "cheer",
+       "face": "laughing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Then midnight hits. Everyone goes to sleep.",
+   "strong": "sleep",
+   "acting": "slower, uneasy",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "dark",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "worried",
+      "look": "cat"
+     },
+     {
+      "who": "cat",
+      "at": "right",
+      "face": "asleep",
+      "does": "breathe"
+     }
+    ]
+   }
+  },
+  {
+   "say": "The door clicks shut. And everything goes black.",
+   "strong": "black",
+   "acting": "whispering, tense, wide-eyed",
+   "pause": 0.4,
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "dark",
+    "shot": "medium",
+    "angle": "high",
+    "people": [
+     {
+      "who": "fridge",
+      "face": "shocked",
+      "on": false,
+      "does": "tremble"
+     }
+    ],
+    "then": {
+     "on": "black",
+     "people": [
+      {
+       "who": "fridge",
+       "face": "crying"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "So I hum loud enough to wake the cat.",
+   "strong": "cat",
+   "acting": "proud of this terrible plan, playful",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "lamp",
+    "shot": "full",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "angry",
+      "on": false,
+      "does": "tremble"
+     },
+     {
+      "who": "cat",
+      "at": "right",
+      "face": "shocked",
+      "look": "fridge",
+      "does": "jump"
+     }
+    ],
+    "then": {
+     "on": "cat",
+     "people": [
+      {
+       "who": "cat",
+       "face": "annoyed"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Last night, the little girl finally heard me.",
+   "strong": "heard",
+   "acting": "soft, hopeful",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "glow",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "surprised",
+      "on": false,
+      "look": "maya"
+     },
+     {
+      "who": "maya",
+      "at": "right",
+      "pose": "hold",
+      "holds": "diya",
+      "face": "worried",
+      "look": "fridge"
+     }
+    ]
+   }
+  },
+  {
+   "say": "She didn't take milk. She didn't take a mango.",
+   "strong": "mango",
+   "acting": "surprised, tender",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "glow",
+    "shot": "medium",
+    "focus": "maya",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "thinking",
+      "look": "maya"
+     },
+     {
+      "who": "maya",
+      "at": "right",
+      "pose": "hold",
+      "holds": "diya",
+      "face": "calm",
+      "look": "fridge"
+     }
+    ],
+    "then": {
+     "on": "mango",
+     "people": [
+      {
+       "who": "maya",
+       "face": "happy"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "She just left a glowing lamp right beside me.",
+   "strong": "lamp",
+   "acting": "warm, melted, grateful",
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "lamp",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "fridge",
+      "at": "left",
+      "face": "love",
+      "look": "maya"
+     },
+     {
+      "who": "maya",
+      "at": "right",
+      "pose": "give",
+      "face": "happy",
+      "look": "fridge"
+     }
+    ],
+    "things": [
+     {
+      "what": "lamp",
+      "at": "front",
+      "on": true
+     }
+    ]
+   }
+  },
+  {
+   "say": "I still hum a little. Just to say thanks.",
+   "strong": "thanks",
+   "acting": "very warm, smiling quietly on the last word",
+   "pause": 0.5,
+   "stage": {
+    "place": "kitchen",
+    "time": "night",
+    "light": "lamp",
+    "shot": "medium",
+    "angle": "low",
+    "people": [
+     {
+      "who": "fridge",
+      "face": "calm",
+      "on": false,
+      "does": "breathe"
+     }
+    ],
+    "things": [
+     {
+      "what": "lamp",
+      "at": "right",
+      "on": true
+     }
+    ],
+    "then": {
+     "on": "thanks",
+     "people": [
+      {
+       "who": "fridge",
+       "face": "laughing",
+       "look": "camera"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "end": {}
+}

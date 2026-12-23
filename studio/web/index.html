@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reel Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5a3c'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Anek;src:url(/fonts/AnekLatin-ExtraBold.ttf);font-weight:800}
+@font-face{font-family:Anek;src:url(/fonts/AnekLatin-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Anek;src:url(/fonts/AnekTelugu-ExtraBold.ttf);font-weight:800;unicode-range:U+0C00-0C7F}
+@font-face{font-family:Anek;src:url(/fonts/AnekDevanagari-ExtraBold.ttf);font-weight:800;unicode-range:U+0900-097F}
+@font-face{font-family:Anek;src:url(/fonts/AnekTamil-ExtraBold.ttf);font-weight:800;unicode-range:U+0B80-0BFF}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171314);--ink:light-dark(#1d1516,#f6eeec);--soft:light-dark(#6d5f5e,#b3a5a2);--line:light-dark(#e6dedc,#3a3031);--field:light-dark(#f7f3f2,#231d1e);--stage:light-dark(#ff5a3c,#c23a20);--deep:light-dark(#7d1f0d,#5c170a);--go:light-dark(#1d1516,#f6eeec);--on-go:light-dark(#fff,#1d1516);--bad:light-dark(#b3211a,#ff9a8c)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Nirmala UI","Noto Sans Telugu","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+h1,h2,button,.big{font-family:Anek,system-ui,"Nirmala UI",sans-serif}
+h1{font:800 40px/1 Anek,system-ui,sans-serif;margin:0}
+h2{font:800 22px/1.2 Anek,system-ui,sans-serif;margin:0 0 10px}
+p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;background:var(--field)}
+button:hover{filter:brightness(.95)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--stage);outline-offset:2px}
+input,textarea,select{width:100%;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px}
+textarea{resize:none;display:block;field-sizing:content;min-height:70px}
+label{display:block;font-size:14px;color:var(--soft)}
+label>*{margin-top:4px;color:var(--ink)}
+#make{height:100%;overflow:auto;padding:32px max(24px,4vw) 0;display:flex;flex-direction:column;gap:26px}
+#make>header{display:flex;justify-content:space-between;align-items:end;gap:16px}
+.sub{color:var(--soft)}
+#scenes{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+#scenes li{display:grid;grid-template-columns:84px minmax(0,1fr) 44px;gap:12px;align-items:stretch}
+.pic{position:relative;border-radius:12px;background:var(--field) center/cover;border:1px dashed var(--line);min-height:104px;display:grid;place-items:center;font-size:13px;color:var(--soft);text-align:center;overflow:hidden;cursor:pointer;padding:4px}
+.pic.full{border:0}
+.pic input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pic:focus-within{outline:3px solid var(--stage)}
+.side{display:grid;gap:4px;align-content:center}
+.side button{min-height:32px;padding:0;background:none;color:var(--soft);font-size:18px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:20px;text-align:center;position:relative}
+.drop.over{border-color:var(--stage);background:var(--field)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{font:800 20px/1.3 Anek,system-ui,sans-serif;cursor:pointer;min-height:32px}
+details>div{margin-top:12px}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:auto min(-24px,-4vw) 0;padding:14px max(24px,4vw) 18px;display:grid;gap:8px}
+#go{width:100%;min-height:58px;font-size:21px;font-weight:800;background:var(--go);color:var(--on-go)}
+.error{color:var(--bad);white-space:pre-line;overflow-wrap:anywhere}
+.two{display:flex;gap:10px;flex-wrap:wrap}
+#stage{background:var(--stage);height:100%;overflow:auto;padding:28px max(20px,3vw);display:flex;flex-direction:column;gap:18px;color:#fff}
+#stage button{background:#fff;color:#1d1516}
+#stage .quiet{background:#0002;color:#fff}
+.screen{flex:1 0 auto;display:grid;place-items:center;min-height:430px}
+video{display:block;max-width:100%;max-height:min(68vh,760px);border-radius:22px;background:#000;box-shadow:0 18px 0 -8px var(--deep)}
+.wait{width:min(330px,82%);aspect-ratio:9/16;max-height:68vh;border-radius:22px;background:var(--deep);box-shadow:0 18px 0 -8px #0003;display:flex;flex-direction:column;justify-content:end;padding:24px;gap:14px}
+.wait .big{font-size:34px;font-weight:800;line-height:1.02}
+.track{height:10px;border-radius:9px;background:#fff3;overflow:hidden}
+.track i{display:block;height:100%;background:#fff;border-radius:9px;transition:width .4s}
+#name{font:800 26px/1.1 Anek,system-ui,"Nirmala UI",sans-serif}
+#notes{font-size:14px;padding:0;margin:0;list-style:none;display:grid;gap:4px}
+#shelf{display:flex;flex:none;gap:10px;overflow-x:auto;padding-bottom:6px}
+#shelf button{flex:0 0 82px;height:132px;padding:0;border-radius:12px;background:var(--deep) center/cover;color:#fff;font-size:13px;line-height:1.2;overflow:hidden}
+#shelf button[aria-pressed=true]{outline:3px solid #fff;outline-offset:-3px}
+.offer{background:var(--deep);border-radius:16px;padding:16px;display:grid;gap:10px}
+dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(560px,92vw);padding:26px}
+dialog::backdrop{background:#000a}
+dialog form{display:grid;gap:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--field);border-radius:14px;padding:4px}
+.tabs button,.pick button{background:none;border-radius:10px}
+.tabs button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 4px #0002}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--field);border-radius:14px;padding:4px;margin-top:12px}
+.pick button{padding:6px 8px;font-size:15px;line-height:1.2}
+#idea{min-height:132px;font-size:19px;line-height:1.45}
+#thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#thumbs button{width:74px;height:98px;padding:0;background:var(--field) center/cover;position:relative;overflow:hidden}
+#thumbs button::after{content:"×";position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:12px;background:#000a;color:#fff;line-height:24px;font-size:16px}
+a{color:inherit}
+.need button{background:var(--go);color:var(--on-go)}
+.need{background:var(--field);border-radius:16px;padding:16px;display:grid;gap:10px}
+.more{grid-column:1/-1;border:0;padding:0}
+.more summary{font:600 14px/1.4 system-ui,sans-serif;color:var(--soft);min-height:28px}
+.more>div{display:grid;gap:10px;margin-top:6px}
+.pic.old::after{content:"New picture next time";position:absolute;inset:0;background:#000a;color:#fff;display:grid;place-items:center;padding:6px}
+.check{display:flex;align-items:center;gap:10px;color:var(--ink);min-height:32px;font-size:15px}
+.check input{flex:none;width:20px;min-height:20px;margin:0;accent-color:var(--stage)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 14px;border-radius:99px;font-size:15px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--go);color:var(--on-go)}
+#stories{display:grid;gap:10px}
+#stories button{text-align:left;display:grid;gap:6px;padding:14px 16px;border-radius:16px;font-weight:400;line-height:1.4;font-size:15px}
+#stories button b{font-size:18px;line-height:1.25}
+#stories button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--stage)}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;width:100%;align-self:start}
+#board figure{margin:0;display:grid;gap:6px;align-content:start;font-size:14px;line-height:1.35}
+#board figure div{aspect-ratio:9/16;border-radius:14px;background:var(--deep) center/cover}
+#wish-box{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#wish-box input{background:#fff;color:#1d1516;border:0}
+[hidden]{display:none!important}
+@media(max-width:860px){html,body{height:auto}body{display:block}#make,#stage{height:auto;overflow:visible}#stage{min-height:60vh}h1{font-size:34px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="make">
+  <header><h1>Reel Studio</h1><button id="open-settings" type="button">Settings</button></header>
+  <div class="tabs" id="tabs"><button type="button" id="tab-idea" aria-pressed="true">From an idea</button><button type="button" id="tab-scenes" aria-pressed="false">Scene by scene</button></div>
+
+  <div id="panel-idea" style="display:grid;gap:20px">
+    <div class="need" id="need" hidden><h2 style="margin:0">Connect the director</h2><p>A language model plans your reels. Gemini and NVIDIA both give free keys.</p><div class="two"><button id="need-go" type="button">Add a key</button><button id="no-key" type="button" style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--line)">Go without a key</button></div></div>
+    <section><p style="margin-bottom:8px" id="genre-label">What kind of video? Pick up to three, or none and be surprised.</p><div class="chips" id="genres" role="group" aria-labelledby="genre-label"></div></section>
+    <section><label style="font-size:16px">What is it about? Add the facts it may use.<textarea id="idea" maxlength="4000" placeholder="A fridge that knows too much. Or your shop, your town, a question you always had. Leave it empty for a free choice."></textarea></label>
+      <div style="margin-top:10px"><button id="invent" type="button">Give me story ideas</button></div></section>
+    <section id="stories" hidden aria-label="Story ideas"></section>
+    <section>
+      <div class="drop" id="idea-drop"><input id="idea-files" type="file" multiple accept="image/*" aria-label="Add real photos"><b>Add real photos</b><p class="sub">Optional. Your product, place or people.</p></div>
+      <div id="thumbs"></div>
+      <div class="pick" id="use" hidden><button type="button" value="auto" aria-pressed="true">Mix both</button><button type="button" value="as_is" aria-pressed="false">Keep photos as they are</button><button type="button" value="new_scenes" aria-pressed="false">Put them in new scenes</button></div>
+      <p class="sub" id="use-note" hidden style="margin-top:8px"></p>
+    </section>
+  </div>
+
+  <section id="panel-scenes" hidden>
+    <div class="two" id="editing" hidden style="align-items:center;margin-bottom:14px"><b id="editing-name" style="flex:1"></b><button id="leave" type="button">Start a new one</button></div>
+    <label style="margin-bottom:16px">Headline on the first scene<input id="headline" maxlength="60" placeholder="Light that feels like home"></label>
+    <ul id="scenes"></ul>
+    <div class="drop" id="drop" style="margin-top:12px"><input id="files" type="file" multiple accept="image/*,video/mp4,video/quicktime" aria-label="Add photos or clips"><b>Drop photos or clips here</b><p class="sub">or click to choose. Each one becomes a scene.</p></div>
+    <div class="two" style="margin-top:12px"><button id="add" type="button">Add a scene without a photo</button></div>
+  </section>
+
+  <section>
+    <div class="row">
+      <label>Language<select id="language"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select></label>
+      <label class="for-idea">Pictures<select id="world"><option value="auto">Studio decides</option><option value="3d">3D clay studio</option><option value="pictures">Realistic pictures</option></select></label>
+      <label class="for-idea" id="mix-box">Way of speaking<select id="mix"><option value="everyday">Everyday mix</option><option value="english">More English</option><option value="pure">Pure language</option></select></label>
+      <label>Pace<select id="tempo"><option value="">Director decides</option><option value="calm">Calm, room to feel</option><option value="natural">Natural</option><option value="brisk">Lively</option></select></label>
+      <label class="for-idea">Length<select id="seconds"><option value="0" selected>Director decides</option><option value="15">About 15 seconds</option><option value="30">About 30 seconds</option><option value="45">About 45 seconds</option><option value="60">About 60 seconds</option><option value="75">About 75 seconds</option><option value="90">About 90 seconds</option></select></label>
+      <label>Voice<select id="voice"></select></label>
+      <label>Shape<select id="shape"><option value="9:16">Reel, 9:16</option><option value="4:5">Feed, 4:5</option><option value="1:1">Square, 1:1</option><option value="16:9">YouTube, 16:9</option></select></label>
+      <label>Look<select id="look"><option value="auto">Director chooses</option><option value="warm">Warm, soft changes</option><option value="clean">Clean, smooth slides</option><option value="bold">Bold, fast cuts</option></select></label>
+      <label>Music<select id="music"><option value="auto">Director chooses</option><option value="warm">Warm</option><option value="upbeat">Upbeat</option><option value="tender">Tender piano</option><option value="calm">Calm</option><option value="tense">Tense</option><option value="playful">Playful</option><option value="curious">Curious</option><option value="none">No music</option></select></label>
+      <label>Captions<select id="captions"><option value="auto">To match the look</option><option value="pop">Coloured word</option><option value="box">Word in a box</option><option value="clean">Plain</option><option value="none">No captions</option></select></label>
+      <label id="letters-box">Caption letters<select id="letters"><option value="spoken">Native script</option><option value="roman">English letters</option></select></label>
+      <label class="for-scenes" id="visuals-box">Movement<select id="visuals"><option value="auto">AI clips when possible</option><option value="photo">Camera moves (fast)</option></select></label>
+    </div>
+  </section>
+
+  <details class="for-idea">
+    <summary>More direction</summary>
+    <div class="row">
+      <label style="grid-column:1/-1">Style, mood or story<textarea id="wish" maxlength="1000" placeholder="Monsoon evening, handheld, quiet. Start with a question."></textarea></label>
+      <label style="grid-column:1/-1">A video whose style and pace you like<span class="two" style="flex-wrap:nowrap"><input id="reference" type="file" accept="video/*"><button id="no-reference" type="button" hidden>Remove</button></span></label>
+    </div>
+  </details>
+
+  <details id="brand">
+    <summary>Closing card</summary>
+    <div class="row">
+      <label class="for-idea" style="grid-column:1/-1">Show it<select id="card"><option value="auto">Only when the video is about my business</option><option value="yes">Always</option><option value="no">Never</option></select></label>
+      <label>Business name<input id="b-name" maxlength="40"></label>
+      <label>Tagline<input id="b-tagline" maxlength="70"></label>
+      <label>Phone or website<input id="b-contact" maxlength="60"></label>
+      <label class="for-scenes">Spoken closing line<input id="closing" maxlength="200"></label>
+      <label>Logo<span class="two" style="flex-wrap:nowrap"><input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp"><button id="no-logo" type="button" hidden>Remove</button></span></label>
+      <label>Colour<span class="two" style="flex-wrap:nowrap"><input id="b-color" type="color" value="#f0a23c"><button id="auto-color" type="button">From photos</button></span></label>
+    </div>
+  </details>
+
+  <div class="bar"><p class="error" id="error" role="alert" hidden></p><label class="check"><input type="checkbox" id="hold">Show me the pictures before making the video</label><button id="go" type="button">Create reel</button><p class="sub" id="cost" hidden></p></div>
+</main>
+
+<aside id="stage">
+  <div class="screen" id="screen"></div>
+  <div><p id="name"></p><ul id="notes"></ul></div>
+  <div class="two" id="actions" hidden><button id="download" type="button">Download</button><button id="finish" type="button" hidden>Make the video</button><button class="quiet" id="edit" type="button">Edit scenes</button><button class="quiet" id="caption" type="button">Copy caption</button><button class="quiet" id="undo" type="button">Undo change</button><button class="quiet" id="folder" type="button">Open folder</button><button class="quiet" id="remove" type="button">Delete</button></div>
+  <form id="wish-box" hidden><input id="change" maxlength="2000" aria-label="What should be different?" placeholder="What should be different?"><button type="submit">Change it</button></form>
+  <div class="offer" id="offer" hidden><p><b class="big" id="offer-title">Your graphics card can make AI video</b></p><p id="offer-text"></p><div><button id="install" type="button">Add AI video</button></div></div>
+  <div id="shelf" aria-label="Your videos"></div>
+</aside>
+
+<dialog id="settings"><form method="dialog">
+  <h2>Settings</h2>
+  <label>Gemini key<span class="two" style="flex-wrap:nowrap"><input id="k-gemini" type="password" autocomplete="off"><button type="button" data-test="gemini">Test</button></span></label>
+  <p class="sub">Directs your videos and gives the most natural voices. Free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. On the free tier, Google may use what you send to improve its products.</p>
+  <label>NVIDIA key<span class="two" style="flex-wrap:nowrap"><input id="k-nvidia" type="password" autocomplete="off"><button type="button" data-test="nvidia">Test</button></span></label>
+  <p class="sub">Creates pictures from words and can direct too. Free for trying things out at <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a>.</p>
+  <label>Most to spend on one video, in US dollars<input id="s-budget" type="number" min="0" max="50" step="0.5"></label>
+  <p class="sub">0 keeps everything free. Above 0, Gemini may create pictures (about $0.05 each) and real moving clips (about $0.35 each), look up facts for science, tech and AI stories, and stops at this amount. It needs billing on your Google account.</p>
+  <label class="check"><input type="checkbox" id="s-review">Let the director check created pictures and replace bad ones</label>
+  <label class="check"><input type="checkbox" id="s-scene_sounds">Quiet natural sounds of moving clips under the voice</label>
+  <div id="s-ai"><label>AI video on this computer<select id="s-goal"><option value="balanced">Balanced</option><option value="best">Best quality, slow</option><option value="fast">Fast, lower resolution</option></select></label>
+  <p class="sub" id="s-advice" style="margin-top:6px"></p>
+  <label class="check" id="s-h3" style="margin-top:6px" hidden><input type="checkbox" id="s-accept"><span>Use MiniMax H3, the best free model. I have read and accept its <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE" target="_blank" rel="noopener">licence</a>: not for use in the US, EU, UK or South Korea, and commercial use has conditions.</span></label></div>
+  <div><label>3D studio<select id="s-stage_quality"><option value="auto">Quality fits this computer</option><option value="draft">Draft, very fast</option><option value="good">Good</option><option value="high">High</option><option value="best">Best, slow</option></select></label>
+  <p class="sub" style="margin-top:6px">Clay figures built and filmed on this computer with Blender. Free, no key for the pictures, works without an AI graphics card.</p><button type="button" id="s-3d" style="margin-top:8px">Install the 3D studio (330 MB)</button></div>
+  <div id="s-light"><b>AI pictures on this computer</b><p class="sub" id="s-light-note" style="margin-top:4px"></p><div class="two" style="margin-top:8px"><button type="button" id="s-light-go">Add AI pictures (5.5 GB)</button><button type="button" id="s-light-clips">Add short moving clips (8 GB)</button></div></div>
+  <details><summary>More services and choices</summary><div style="display:grid;gap:14px">
+    <div class="row">
+      <label>Directing<select id="s-brain"><option value="auto">Automatic</option><option value="gemini">Gemini first</option><option value="nvidia">NVIDIA first</option><option value="ollama">Ollama first</option></select></label>
+      <label>Pictures<select id="s-pictures"><option value="auto">Automatic</option><option value="local">This computer first</option><option value="nvidia">NVIDIA first</option><option value="gemini">Gemini first (paid)</option><option value="stock">Stock footage</option></select></label>
+      <label>Moving clips<select id="s-clips"><option value="auto">Automatic</option><option value="local">This computer</option><option value="gemini">Gemini (paid)</option><option value="off">Off, camera moves only</option></select></label>
+    </div>
+    <label>AI video model on this computer<select id="s-model"></select></label><p class="sub" id="s-model-note"></p>
+    <label>Sarvam key, for more Indian voices<input id="k-sarvam" type="password" autocomplete="off"></label>
+    <label>Pexels key, for stock footage<input id="k-pexels" type="password" autocomplete="off"></label>
+    <div class="row"><label>Your own voice server<input id="s-speech_url" placeholder="http://127.0.0.1:8080"></label><label>Its voice<input id="s-speech_voice" placeholder="Ahana"></label><label>Its key<input id="k-speech" type="password" autocomplete="off"></label></div>
+    <div class="row"><label>Another language model<input id="s-writer_url" placeholder="https://address/v1"></label><label>Model name<input id="s-writer_model"></label><label>Its key<input id="k-writer" type="password" autocomplete="off"></label></div>
+  </div></details>
+  <p class="sub">Keys are stored only in settings.json on this computer.</p>
+  <div><button type="button" id="s-all">Save and test everything</button></div>
+  <ul id="s-results" hidden style="list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px"></ul>
+  <p id="s-said" role="status" hidden></p>
+  <p class="error" id="s-error" role="alert" hidden></p>
+  <div class="two"><button value="cancel">Close</button><button id="s-save" type="button" style="background:var(--go);color:var(--on-go)">Save</button></div>
+</form></dialog>
+
+<dialog id="manual"><form method="dialog">
+  <h2>Go without a key</h2>
+  <p>Fill in your idea first. Then copy the instructions, paste them into any chat assistant such as Gemini, and bring its answer back.</p>
+  <p id="m-photos" hidden>Attach your photos there too, in the same order as here.</p>
+  <div><button id="m-copy" type="button">Copy the instructions</button></div>
+  <label>The complete answer<textarea id="m-answer" style="max-height:38vh;overflow:auto"></textarea></label>
+  <p class="error" id="m-error" role="alert" hidden></p>
+  <div class="two"><button value="cancel">Close</button><button id="m-go" type="button" style="background:var(--go);color:var(--on-go)">Create reel</button></div>
+</form></dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id), make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const closings={en:'Call us today.',te:'ఒక్క call చేయండి.',hi:'बस एक call कीजिए।',ta:'ஒரு call பண்ணுங்க.'}, isClip=f=>/\.(mp4|mov|webm|mkv|m4v)$/i.test(f);
+let state=null, scenes=[], base={}, project=null, current=null, following=null, watch=null, color='', logo=null, shownKey='', boardNotes=[], filled=false, mode='idea', photos=[], use='auto', genres=[], stories=[], story=null, reference=null, recorder=null;
+
+async function call(path,data){
+  const reply=await fetch(path,data===undefined?{}:{method:'POST',headers:{'X-Studio':'1','Content-Type':'application/json'},body:JSON.stringify(data)});
+  const answer=await reply.json(); if(!reply.ok) throw Error(answer.error||'Something went wrong.'); return answer;
+}
+async function upload(file,name){
+  const reply=await fetch('/api/upload?name='+encodeURIComponent(name||file.name),{method:'POST',headers:{'X-Studio':'1'},body:file});
+  const answer=await reply.json(); if(!reply.ok) throw Error(answer.error); return 'upload:'+answer.file;
+}
+function fail(message){$('error').textContent=message||'';$('error').hidden=!message}
+const fetchState=async()=>{state=await call('/api/state');stage()};
+
+/* ---- the two ways to start */
+function tab(name){
+  mode=name; holding(); const idea=name==='idea';
+  $('tab-idea').ariaPressed=String(idea); $('tab-scenes').ariaPressed=String(!idea);
+  $('panel-idea').hidden=!idea; $('panel-idea').style.display=idea?'grid':'none'; $('panel-scenes').hidden=idea;
+  document.querySelectorAll('.for-idea').forEach(e=>e.hidden=!idea); document.querySelectorAll('.for-scenes').forEach(e=>e.hidden=idea); speech();
+  for(const id of ['look','music']){const auto=$(id).options[0]; auto.hidden=auto.disabled=!idea; if(!idea&&$(id).value==='auto')$(id).value='warm'; if(idea&&!project)$(id).value='auto'}
+  $('go').textContent=idea?'Create reel':project?'Update this video':'Make video'; fail();
+}
+const speech=()=>{const en=$('language').value==='en';$('mix-box').hidden=en||mode!=='idea';$('letters-box').hidden=en;$('letters').options[0].textContent={te:'Telugu script',hi:'Hindi script',ta:'Tamil script'}[$('language').value]||''};
+function drawThumbs(){
+  $('thumbs').replaceChildren(...photos.map((p,i)=>{const b=make('button',{type:'button',ariaLabel:'Remove photo '+(i+1)});b.style.backgroundImage='url("'+p.view+'")';b.onclick=()=>{photos.splice(i,1);drawThumbs()};return b}));
+  $('use').hidden=!photos.length; if(!state) return;
+  const can=state.abilities.from_photos.length; $('use').querySelectorAll('button').forEach(b=>{b.ariaPressed=String(b.value===(can?use:'as_is'));b.disabled=!can&&b.value!=='as_is'});
+  $('use-note').hidden=!photos.length||!!can; $('use-note').textContent='New scenes around a real photo need AI video on this computer, or a Gemini budget in Settings.';
+}
+async function addPhotos(files){
+  fail();
+  for(const f of files){ if(photos.length>=12){fail('Use up to 12 photos.');break} const p={view:URL.createObjectURL(f),busy:true}; photos.push(p); drawThumbs();
+    try{p.file=await upload(f);p.busy=false}catch(e){photos.splice(photos.indexOf(p),1);fail(e.message)} drawThumbs() }
+}
+const wishes=()=>({idea:$('idea').value,language:$('language').value,seconds:+$('seconds').value,shape:$('shape').value,voice:$('voice').value,look:$('look').value,music:$('music').value,tempo:$('tempo').value,world:$('world').value,mix:$('mix').value,captions:$('captions').value,letters:$('letters').value,wish:$('wish').value,genres,concept:story,closing:{yes:true,no:false}[$('card').value]??null,
+  use:state.abilities.from_photos.length?use:'as_is',photos:photos.map(p=>p.file),reference:reference?.file,hold:$('hold').checked&&!$('hold').parentElement.hidden,brand:brand(),logo:(logo||'').startsWith('upload:')?logo:null});
+const needSubject=()=>{if(!$('idea').value.trim()&&!photos.length&&!story&&!genres.some(g=>g!=='business')) throw Error('Pick a kind of video, or say what it is about.')};
+function drawGenres(){$('genres').replaceChildren(...state.genres.map(g=>{const b=make('button',{type:'button',textContent:g.name,ariaPressed:String(genres.includes(g.id))});b.onclick=()=>{genres=genres.includes(g.id)?genres.filter(x=>x!==g.id):[...genres,g.id].slice(-3);drawGenres()};return b}))}
+function drawStories(){
+  $('stories').hidden=!stories.length;
+  $('stories').replaceChildren(...stories.map(s=>{const b=make('button',{type:'button',ariaPressed:String(s===story)},make('b',{textContent:s.hook}),make('span',{textContent:s.plot}),make('span',{className:'sub',textContent:s.genre.map(g=>state.genres.find(x=>x.id===g)?.name).filter(Boolean).join(' + ')+(s===story?'. Chosen, press Create reel.':'')}));b.onclick=()=>{story=s===story?null:s;drawStories()};return b}));
+}
+async function createReel(text){
+  if(!text&&!state.directors.length){openSettings();throw Error('Add a Gemini or NVIDIA key first.')}
+  if(photos.some(p=>p.busy)||reference?.busy) throw Error('A file is still loading. Try again in a moment.');
+  needSubject();
+  const answer=await call('/api/create',{...wishes(),answer:text||null});
+  watch=answer.job; following=null;
+}
+
+/* ---- scenes */
+function drawScenes(){
+  $('scenes').replaceChildren(...scenes.map((s,i)=>{
+    const pick=make('input',{type:'file',accept:'image/*,video/mp4,video/quicktime',ariaLabel:'Choose a photo for scene '+(i+1)});
+    pick.onchange=()=>pick.files[0]&&setPhoto(s,pick.files[0]);
+    const pic=make('div',{className:'pic'+(s.view||s.media?' full':'')+(s.stale?' old':'')},s.view?'':s.media?(s.busy?'Loading':'Clip'):s.picture?'Will be created':'Add photo',pick);
+    if(s.view) pic.style.backgroundImage='url("'+s.view+'")';
+    const field=(key,limit,hint,label)=>{const t=make('textarea',{value:s[key]||'',maxLength:limit,placeholder:hint});t.setAttribute('aria-label',label+', scene '+(i+1));t.oninput=()=>{s[key]=t.value;if(key==='picture')s.stale=!!s.view};return t};
+    const real=s.media||s.references?.length;
+    const again=make('button',{type:'button',textContent:'New version of this picture',hidden:!(s.picture&&s.view)});again.onclick=()=>{s.take=(s.take||1)+1;s.stale=true;drawScenes()};
+    const rec=make('button',{type:'button',textContent:s.recording?'Remove my recording':recorder?.scene===s?'Stop recording':'Record this line myself'});rec.onclick=()=>s.recording?(s.recording=null,drawScenes()):record(s);
+    const choose=(label,box,key,list,empty)=>{const e=make('select',{});if(empty)e.append(new Option('None',''));list.forEach(v=>e.append(new Option(v.replace(/_/g,' '),v)));e.value=box[key]||(empty?'':list[0]);e.onchange=()=>{box[key]=e.value;s.stale=true};return make('label',{textContent:label},e)};
+    const words3d=()=>{const t=make('input',{value:s.stage.text||'',maxLength:40,placeholder:'English letters or digits'});t.oninput=()=>{s.stage.text=t.value;s.stale=true};return make('label',{textContent:'Words in the film'},t)};
+    const set=state?.stage, set3d=s.stage?.film&&set?make('div',{className:'row'},choose('Film',s.stage,'film',Object.keys(set.films)),choose('Colour',s.stage,'colour',set.colours,true),...(set.films[s.stage.film]?[words3d()]:[])):s.stage&&set?make('div',{className:'row'},choose('Place',s.stage,'place',set.places),choose('Time',s.stage,'time',set.times),choose('Light',s.stage,'light',set.lights),choose('Camera',s.stage,'shot',set.shots),
+      ...(s.stage.people||[]).flatMap(p=>[choose(p.who+': face',p,'face',set.faces,true),...(set.people.includes((base.players?.[p.who]?.type)||p.who)?[choose(p.who+': pose',p,'pose',set.poses,true)]:[]),choose(p.who+': movement',p,'does',set.moves,true)])):null;
+    const more=set3d?make('details',{className:'more',open:!!s.open},make('summary',{textContent:'3D scene, own voice'}),make('div',{},set3d,make('div',{className:'two'},rec))):make('details',{className:'more',open:!!s.open},make('summary',{textContent:'Picture, movement, own voice'}),make('div',{},
+      make('label',{textContent:real?'New setting for this photo (empty shows the photo as it is)':'What the picture shows'},field('picture',1150,'Close-up of an old brass coffee filter, one drop about to fall, morning light from the left','Picture')),
+      make('label',{textContent:'What moves'},field('motion',580,'Steam curls up slowly. The camera pushes in.','Movement')),make('div',{className:'two'},again,rec)));
+    more.ontoggle=()=>{s.open=more.open};
+    const move=(by,mark,name)=>{const b=make('button',{type:'button',textContent:mark,ariaLabel:name,disabled:i+by<0||i+by>=scenes.length});b.onclick=()=>{[scenes[i],scenes[i+by]]=[scenes[i+by],scenes[i]];drawScenes()};return b};
+    const drop=make('button',{type:'button',textContent:'×',ariaLabel:'Remove scene '+(i+1)});drop.onclick=()=>{scenes.splice(i,1);drawScenes()};
+    return make('li',{},pic,field('say',320,'What should the voice say in scene '+(i+1)+'?','Line'),make('div',{className:'side'},move(-1,'↑','Move up'),drop,move(1,'↓','Move down')),more);
+  }));
+}
+async function setPhoto(s,file){
+  fail(); s.busy=true; s.media='…'; s.references=null; s.picture=''; s.stale=false; s.view=file.type.startsWith('image/')?URL.createObjectURL(file):''; drawScenes();
+  try{s.media=await upload(file)}catch(e){s.media=null;s.view='';fail(e.message)}
+  s.busy=false; drawScenes();
+}
+async function addFiles(files){
+  for(const file of files){ let s=scenes.find(x=>!x.media&&!x.picture&&!x.references?.length); if(!s){s={say:''};scenes.push(s)} await setPhoto(s,file) }
+}
+async function record(s){
+  if(recorder){recorder.stop();return}
+  if(!(s.say||'').trim()){fail('Write the line first, so its words can be shown on screen.');return}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}), parts=[]; recorder=new MediaRecorder(stream); recorder.scene=s;
+    recorder.ondataavailable=e=>parts.push(e.data);
+    recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const kind=recorder.mimeType;recorder=null;try{s.recording=await upload(new Blob(parts),'voice.'+(kind.includes('mp4')?'m4a':kind.includes('ogg')?'ogg':'webm'))}catch(e){fail(e.message)}drawScenes()};
+    recorder.start(); fail(); drawScenes();
+  }catch(e){recorder=null;fail('The microphone could not be used. Allow it in the browser and try again.')}
+}
+function voices(keep){
+  const list=state.voices[$('language').value], groups={}; list.forEach(v=>(groups[v.maker]??=[]).push(v));
+  $('voice').replaceChildren(new Option('Best female voice','auto'),new Option('Best male voice','auto-male'),...Object.entries(groups).map(([maker,all])=>{const g=make('optgroup',{label:maker[0].toUpperCase()+maker.slice(1)});g.append(...all.map(v=>new Option(v.name,v.id)));return g}),new Option('No voice, music only','none'));
+  if(keep&&[...$('voice').options].some(o=>o.value===keep)) $('voice').value=keep;
+}
+const brand=()=>({name:$('b-name').value.trim(),tagline:$('b-tagline').value.trim(),contact:$('b-contact').value.trim(),color});
+function holding(){ // the 3D studio can show its pictures first without any picture service
+  const w=$('world').value, real=photos.length||reference, threeD=mode==='scenes'?scenes.some(s=>s.stage):w==='3d'||(w==='auto'&&!real&&!state?.abilities.stock);
+  $('hold').parentElement.hidden=!(state?.abilities.pictures.length||threeD);
+}
+function plan(){
+  const list=scenes.filter(s=>s.media||s.references?.length||(s.picture||'').trim()||(s.say||'').trim());
+  if(!list.length) throw Error('Add at least one photo or one line first.');
+  if(list.some(s=>s.busy)) throw Error('A photo is still loading. Try again in a moment.');
+  if(recorder) throw Error('Stop the recording first.');
+  const out=list.map(s=>{
+    const picture=(s.picture||'').trim(), real=s.references?.length?s.references:s.media?[s.media]:[], change=real.length&&picture&&!isClip(real[0]);
+    const kept={...(s.keep||{})}; if(kept.say!==(s.say||'').trim()) delete kept.roman;
+    return {...kept,say:(s.say||'').trim(),motion:(s.motion||'').trim(),picture:real.length&&!change?'':picture,media:real.length&&!change?real[0]:null,references:change?real:[],take:s.take||1,recording:s.recording||null,...(s.stage?{stage:s.stage,media:null,references:[],picture:''}:{stage:null})};
+  });
+  out.forEach((s,i)=>{if(!i) s.title=$('headline').value.trim()});
+  const b=brand(), end=b.name||b.contact||$('closing').value.trim();
+  return {...base,title:$('headline').value.trim()||b.name||out[0].say.slice(0,60)||'My video',language:$('language').value,shape:$('shape').value,look:$('look').value,music:$('music').value,voice:$('voice').value,visuals:$('visuals').value,tempo:$('tempo').value||'natural',captions:$('captions').value,letters:$('letters').value,
+    brand:{...b,logo},scenes:out,...(end?{end:{...(base.end||{}),title:b.name,say:$('closing').value.trim(),...(b.contact?{button:b.contact}:{})}}:{end:{}})};
+}
+function load({plan:raw,story},id){
+  project=id; base=Object.fromEntries(Object.entries(raw).filter(([k])=>['idea','post','style','voice_style','end','mix','cast','players'].includes(k)));
+  scenes=raw.scenes.map((s,i)=>{const file=story[i]?.file||s.media||s.references?.[0]; return {say:s.say||'',media:s.media||null,references:s.references||null,picture:s.picture||'',motion:s.motion||'',take:s.take||1,recording:s.recording||null,stage:s.stage?structuredClone(s.stage):null,keep:{...s,title:i?s.title||'':''},view:file&&!isClip(file)?'/files/'+id+'/'+file:''}});
+  tab('scenes'); const b=raw.brand||{}; $('headline').value=raw.scenes[0].title||''; $('language').value=raw.language||'en'; voices(raw.voice); speech(); $('captions').value=raw.captions||'auto'; $('tempo').value=raw.tempo||'natural'; $('letters').value=raw.letters||'spoken';
+  for(const k of ['shape','look','visuals']) if(raw[k]) $(k).value=raw[k]==='ai'?'auto':raw[k];
+  if([...$('music').options].some(o=>o.value===raw.music)) $('music').value=raw.music;
+  $('b-name').value=b.name||''; $('b-tagline').value=b.tagline||''; $('b-contact').value=b.contact||''; color=b.color||''; if(color) $('b-color').value=color; logo=b.logo||null; $('no-logo').hidden=!logo;
+  $('closing').value=raw.end?.say||''; $('editing').hidden=false; $('editing-name').textContent=raw.title||''; drawScenes(); $('make').scrollTo({top:0,behavior:'smooth'}); if(innerWidth<861)$('make').scrollIntoView({behavior:'smooth'});
+}
+function fresh(){project=null;base={};scenes=[{say:''}];$('headline').value='';$('editing').hidden=true;if((logo||'').startsWith('media/')){logo=null;$('no-logo').hidden=true}drawScenes()}
+
+/* ---- the right side */
+function stage(){
+  if(watch){const j=state.jobs.find(x=>x.id===watch); if(j&&j.project){following=current=j.project;watch=null} else if(!j||['failed','stopped'].includes(j.state)) watch=null}
+  const active=state.jobs.find(j=>j.state==='running')||state.jobs.find(j=>j.state==='waiting');
+  const failed=[...state.jobs].reverse().find(j=>j.state==='failed');
+  if(following){const mine=state.jobs.filter(x=>x.project===following); if(!mine.some(j=>['waiting','running'].includes(j.state))) {if(mine.at(-1)?.state==='done')current=following; following=null}}
+  if(!current||!state.videos.some(v=>v.id===current)) current=(state.videos.find(v=>v.ready)||{}).id||null;
+  const video=state.videos.find(v=>v.id===current), drawn=video&&video.story&&(!video.ready||video.story>video.version+5);
+  const waiting=active&&(watch||following===active.project||active.kind==='setup'||!video||!(video.ready||drawn)||active.project===current);
+  const key=waiting?'wait':drawn?'board'+video.id+video.story:video&&video.ready?video.id+video.version:'none';
+  if(key!==shownKey){
+    shownKey=key; boardNotes=[]; $('undo').hidden=$('caption').hidden=true;
+    if(key==='wait'){const stop=make('button',{type:'button',id:'stop',textContent:'Stop'});stop.onclick=()=>call('/api/cancel',{id:stop.dataset.id});$('screen').replaceChildren(make('div',{className:'wait'},make('p',{className:'big',id:'w-title'}),make('p',{id:'w-text'}),make('div',{className:'track'},make('i',{id:'w-bar'})),stop))}
+    else if(key==='none') $('screen').replaceChildren(make('div',{className:'wait'},make('p',{className:'big',textContent:'Your video appears here'}),make('p',{textContent:'Pick a kind of video, describe an idea, or both.'})));
+    else{
+      const id=video.id;
+      if(!drawn) $('screen').replaceChildren(make('video',{src:'/files/'+id+'/video.mp4?v='+video.version,poster:'/files/'+id+'/cover.jpg?v='+video.version,controls:true,playsInline:true}));
+      call('/api/plan/'+id).then(full=>{
+        if(shownKey!==key) return; boardNotes=drawn?full.notes:[];
+        if(drawn) $('screen').replaceChildren(make('div',{id:'board'},...full.plan.scenes.map((s,i)=>{const f=full.story[i]?.file, box=make('div'); if(f&&!isClip(f)) box.style.backgroundImage='url("/files/'+id+'/'+f+'?v='+video.story+'")'; return make('figure',{},box,make('figcaption',{textContent:(i+1)+'. '+(s.say||s.title||'')}))})));
+        const post=full.plan.post||{}, text=[post.caption,(post.hashtags||[]).map(t=>'#'+t).join(' ')].filter(Boolean).join('\n\n');
+        $('caption').hidden=!text; $('caption').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('caption').textContent='Copied'}catch{prompt('Copy the caption:',text)}setTimeout(()=>$('caption').textContent='Copy caption',1500)};
+        $('undo').hidden=!full.can_undo; stage();
+      }).catch(()=>{});
+    }
+  }
+  if(waiting){$('w-title').textContent=active.label;$('w-text').textContent=active.text;$('w-bar').style.width=Math.max(3,active.part*100)+'%';$('stop').dataset.id=active.id}
+  const show=!waiting&&video&&(video.ready||drawn);
+  $('actions').hidden=!show; $('wish-box').hidden=!show||!state.directors.length; $('download').hidden=!!drawn; $('finish').hidden=!drawn; $('name').textContent=show?video.title:'';
+  const lines=show&&drawn?[...boardNotes]:show&&video.result?[...video.result.problems,...video.result.notes]:[];
+  if(show&&!drawn&&video.result?.spent_usd) lines.push('About $'+video.result.spent_usd.toFixed(2)+' of paid Gemini work.');
+  if(!waiting&&failed&&failed===state.jobs.at(-1)) lines.unshift(failed.label+': '+failed.error);
+  if(active&&!waiting) lines.unshift(active.label+': '+active.text+' ('+Math.round(active.part*100)+'%)');
+  $('notes').replaceChildren(...lines.map(t=>make('li',{textContent:t})));
+  const aiJob=state.jobs.find(j=>j.kind==='ai'&&['waiting','running'].includes(j.state));
+  $('offer').hidden=!(state.computer.ai_possible&&!state.installed.ai)||!!aiJob;
+  $('offer-text').textContent=(state.computer.gpu?.name||'')+' can create pictures and real motion here, free and private. The one-time download is large: keep '+state.computer.ai_space_gb+' GB free and allow an hour or more. Your videos keep working meanwhile.';
+  $('need').hidden=!!state.directors.length; $('cost').hidden=!(state.settings.budget>0&&state.settings.saved.includes('gemini_key')); $('cost').textContent='May use up to $'+(+state.settings.budget).toFixed(2)+' of paid Gemini work.';
+  holding();
+  const shelf=state.videos.filter(v=>v.ready), mark=JSON.stringify([shelf.map(v=>[v.id,v.version]),current]);
+  if($('shelf').dataset.mark!==mark){$('shelf').dataset.mark=mark;$('shelf').replaceChildren(...(shelf.length>1||drawn?shelf:[]).map(v=>{const b=make('button',{type:'button',title:v.title,ariaLabel:v.title,ariaPressed:String(v.id===current)});b.style.backgroundImage='url("/files/'+v.id+'/cover.jpg?v='+v.version+'")';b.onclick=()=>{current=v.id;following=null;stage()};return b}))}
+}
+async function refresh(){
+  try{
+    state=await call('/api/state');
+    if(!filled){filled=true;voices();drawGenres();speech();drawThumbs();const b=state.settings.brand||{};$('b-name').value=b.name||'';$('b-tagline').value=b.tagline||'';$('b-contact').value=b.contact||'';color=b.color||'';if(color)$('b-color').value=color;$('closing').value=closings.en;}
+    stage();
+  }catch(e){if(state){$('notes').replaceChildren(make('li',{textContent:'The studio is closed. Start it again to continue.'}))}}
+  setTimeout(refresh,state&&state.jobs.some(j=>['running','waiting'].includes(j.state))?700:2500);
+}
+
+$('tab-idea').onclick=()=>tab('idea'); $('tab-scenes').onclick=()=>tab('scenes'); $('leave').onclick=()=>{fresh();tab('idea')};
+$('idea-files').onchange=e=>{addPhotos([...e.target.files]);e.target.value=''}; $('files').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+for(const id of ['drop','idea-drop']) for(const [n,on] of [['dragenter',1],['dragover',1],['dragleave',0],['drop',0]]) $(id).addEventListener(n,()=>$(id).classList.toggle('over',!!on));
+$('use').onclick=e=>{const b=e.target.closest('button');if(b){use=b.value;drawThumbs()}};
+$('reference').onchange=async()=>{const f=$('reference').files[0];if(!f)return;fail();reference={busy:true};try{reference={file:await upload(f)};$('no-reference').hidden=false}catch(e){reference=null;$('reference').value='';fail(e.message)}};
+$('no-reference').onclick=()=>{reference=null;$('reference').value='';$('no-reference').hidden=true};
+$('add').onclick=()=>{scenes.push({say:''});drawScenes()};
+$('invent').onclick=async()=>{const b=$('invent');fail();b.disabled=true;b.textContent='Inventing stories, about a minute';try{if(!state.directors.length){openSettings();throw Error('Add a Gemini or NVIDIA key first.')}if(photos.some(p=>p.busy))throw Error('A photo is still loading. Try again in a moment.');needSubject();story=null;stories=(await call('/api/ideas',wishes())).ideas;drawStories();$('stories').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){fail(e.message)}b.disabled=false;b.textContent=stories.length?'Give me other ideas':'Give me story ideas'};
+$('language').onchange=()=>{stories=[];story=null;drawStories();const v=$('voice').value;voices(v);speech();if(!$('closing').value||Object.values(closings).includes($('closing').value))$('closing').value=closings[$('language').value]};
+$('b-color').oninput=()=>{color=$('b-color').value;$('auto-color').textContent='From photos'};
+$('auto-color').onclick=()=>{color='';$('auto-color').textContent='Automatic'};
+$('b-logo').onchange=async()=>{const f=$('b-logo').files[0];if(f)try{logo=await upload(f);$('no-logo').hidden=false}catch(e){fail(e.message)}};
+$('no-logo').onclick=()=>{logo=null;$('b-logo').value='';$('no-logo').hidden=true};
+$('go').onclick=async()=>{
+  fail(); $('go').disabled=true;
+  try{
+    if(mode==='idea') await createReel();
+    else{const answer=await call('/api/save',{plan:plan(),project,hold:$('hold').checked&&!$('hold').parentElement.hidden}); following=current=answer.project; if(project)tab('scenes'); fresh(); $('go').textContent='Make video'}
+    await fetchState(); if(innerWidth<861)$('stage').scrollIntoView({behavior:'smooth'});
+  }catch(e){fail(e.message)} $('go').disabled=false;
+};
+const act=(id,work)=>{$(id).onclick=async()=>{try{fail();await work();await fetchState()}catch(e){fail(e.message);$('error').scrollIntoView({block:'nearest'})}}};
+act('finish',async()=>{const a=await call('/api/again',{project:current});following=a.project});
+act('undo',async()=>{const a=await call('/api/undo',{project:current});following=a.project;if(project===current)fresh()});
+$('wish-box').onsubmit=async e=>{e.preventDefault();const wish=$('change').value.trim();if(!wish)return;try{const a=await call('/api/change',{project:current,wish,hold:!$('finish').hidden});following=a.project;$('change').value='';if(project===current){fresh();tab('idea')}await fetchState()}catch(x){fail(x.message)}};
+$('download').onclick=()=>{location.href='/files/'+current+'/video.mp4?download'};
+$('edit').onclick=async()=>{try{load(await call('/api/plan/'+current),current)}catch(e){fail(e.message)}};
+$('folder').onclick=()=>call('/api/open',{project:current}).catch(e=>fail(e.message));
+let sure=0;$('remove').onclick=async()=>{if(!sure){$('remove').textContent='Delete for good?';sure=setTimeout(()=>{sure=0;$('remove').textContent='Delete'},3000);return}clearTimeout(sure);sure=0;$('remove').textContent='Delete';try{await call('/api/delete',{project:current});if(project===current)fresh();current=null;await fetchState()}catch(e){fail(e.message)}};
+for(const [id,clips] of [['s-light-go',false],['s-light-clips',true]]) $(id).onclick=async()=>{try{await call('/api/install-light',{clips});$('settings').close();fetchState()}catch(e){say(e.message,true)}};
+$('s-3d').onclick=async()=>{try{await call('/api/install-3d',{});$('settings').close();fetchState()}catch(e){say(e.message,true)}};
+$('install').onclick=async()=>{await call('/api/install-ai',{});fetchState()};
+
+$('no-key').onclick=()=>{try{needSubject()}catch(e){fail(e.message);return}fail();$('m-photos').hidden=!photos.length;$('m-error').hidden=true;$('manual').showModal()};
+$('m-copy').onclick=async()=>{const b=$('m-copy');try{const {text}=await call('/api/request',wishes());await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy the instructions',1800)}catch(e){$('m-error').textContent=e.message;$('m-error').hidden=false}};
+$('m-go').onclick=async()=>{try{if(!$('m-answer').value.includes('{'))throw Error('Paste the complete answer first.');await createReel($('m-answer').value);$('m-answer').value='';$('manual').close();await fetchState()}catch(e){$('m-error').textContent=e.message;$('m-error').hidden=false}};
+
+/* ---- settings */
+const secrets=['gemini','nvidia','sarvam','pexels','speech','writer'], plain=['speech_url','speech_voice','writer_url','writer_model','brain','pictures','clips','budget','stage_quality'];
+const say=(text,bad)=>{$('s-said').hidden=!text||bad;$('s-error').hidden=!text||!bad;$(bad?'s-error':'s-said').textContent=text||''};
+function openSettings(){
+  const s=state.settings; $('s-model').replaceChildren(new Option('Automatic'+(state.computer.ai_pick?' ('+state.models.find(m=>m.id===state.computer.ai_pick).name+')':''),'auto'),...state.models.map(m=>new Option(m.name+(m.fits?'':' (too heavy for this computer)'),m.id)));
+  if(![...$('s-model').options].some(o=>o.value===s.ai_model))$('s-model').append(new Option(s.ai_model,s.ai_model)); $('s-model').value=s.ai_model;
+  plain.forEach(k=>$('s-'+k).value=s[k]); $('s-review').checked=s.review; $('s-scene_sounds').checked=s.scene_sounds; $('s-goal').value=s.ai_goal; $('s-accept').checked=s.accept_h3; $('s-ai').hidden=!state.computer.ai_possible; $('s-advice').textContent=state.computer.ai_advice; $('s-h3').hidden=s.ai_goal!=='best'||!state.models.some(m=>m.terms&&m.fits); $('s-3d').hidden=state.installed.stage; $('s-light').hidden=!state.computer.light_possible||state.installed.ai; $('s-light-note').textContent=state.installed.light?(state.installed.light_clips?'Pictures and short clips are made here with free models.':'Pictures are made here with a free model. Clips are slow on small graphics cards: try one before you rely on them.'):state.computer.light_advice; $('s-light-go').hidden=state.installed.light; $('s-light-clips').hidden=!state.installed.light||state.installed.light_clips; secrets.forEach(k=>{$('k-'+k).value='';$('k-'+k).placeholder=s.saved.includes(k+'_key')?'Saved':''}); note(); say(''); $('s-results').hidden=true; $('settings').showModal();
+}
+const note=()=>{const m=state.models.find(m=>m.id===$('s-model').value);$('s-model-note').textContent=m?m.note+' Licence: '+m.license+'. Download: about '+m.download+' GB.':state.computer.ai_advice};
+$('open-settings').onclick=$('need-go').onclick=openSettings; $('s-model').onchange=note; $('s-goal').onchange=()=>{$('s-h3').hidden=$('s-goal').value!=='best'||!state.models.some(m=>m.terms&&m.fits)};
+document.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{const n=b.dataset.test;if(!$('k-'+n).value&&!state.settings.saved.includes(n+'_key')){say('Paste the key first.',true);return}b.disabled=true;say('Testing');try{say((await call('/api/test-key',{name:n,key:$('k-'+n).value})).text)}catch(e){say(e.message,true)}b.disabled=false});
+async function keep(){
+  const d={ai_model:$('s-model').value,review:$('s-review').checked,scene_sounds:$('s-scene_sounds').checked,ai_goal:$('s-goal').value,accept_h3:$('s-accept').checked}; plain.forEach(k=>d[k]=$('s-'+k).value); secrets.forEach(k=>{if($('k-'+k).value)d[k+'_key']=$('k-'+k).value});
+  await call('/api/settings',d);await fetchState();voices($('voice').value);drawThumbs();
+}
+$('s-save').onclick=async()=>{try{await keep();$('settings').close()}catch(e){say(e.message,true)}};
+$('s-all').onclick=async()=>{const b=$('s-all');b.disabled=true;b.textContent='Testing, up to a minute';say('');$('s-results').hidden=true;
+  try{await keep();const {results}=await call('/api/selftest',{});$('s-results').replaceChildren(...results.map(r=>make('li',{},make('b',{textContent:(r.ok?'Works':r.ok===null?'Skipped':'Failed')+'  '}),r.name+': '+r.text)));$('s-results').hidden=false;$('s-results').scrollIntoView({block:'nearest'})}catch(e){say(e.message,true)}
+  b.disabled=false;b.textContent='Save and test everything'};
+$('world').onchange=holding;
+scenes=[{say:''}];drawScenes();tab('idea');refresh();
+}
+</script>
+</body>
+</html>

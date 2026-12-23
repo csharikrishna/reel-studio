@@ -1,0 +1,430 @@
+{
+ "title": "Two umbrellas",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "tender",
+ "tempo": "calm",
+ "voice": "story:0",
+ "captions": "auto",
+ "voice_style": "A grown-up granddaughter remembering her grandfather, close and quiet, smiling through it",
+ "brand": {
+  "color": "#F4B860"
+ },
+ "players": {
+  "thatha": {
+   "type": "grandpa"
+  },
+  "me": {
+   "type": "girl",
+   "colour": "pink"
+  },
+  "young": {
+   "type": "man",
+   "colour": "cream",
+   "second": "brown"
+  },
+  "her": {
+   "type": "woman",
+   "colour": "red",
+   "second": "gold",
+   "extras": [
+    "bindi"
+   ]
+  },
+  "kid": {
+   "type": "boy",
+   "colour": "green"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My grandfather always carries two umbrellas.",
+   "strong": "two",
+   "acting": "warm, a little puzzled",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "blue",
+      "face": "happy",
+      "does": "breathe"
+     }
+    ],
+    "things": [
+     {
+      "what": "umbrella",
+      "colour": "red",
+      "at": "right"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Even when the sun is out.",
+   "strong": "sun",
+   "acting": "smiling",
+   "stage": {
+    "place": "park",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "left",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "blue",
+      "face": "proud"
+     },
+     {
+      "who": "me",
+      "at": "right",
+      "pose": "shrug",
+      "face": "thinking",
+      "look": "thatha"
+     }
+    ]
+   }
+  },
+  {
+   "say": "One is new. One is older than my mother.",
+   "strong": "older",
+   "acting": "simply, a small smile on the last words",
+   "stage": {
+    "place": "plain",
+    "time": "morning",
+    "shot": "wide",
+    "people": [],
+    "things": [
+     {
+      "what": "umbrella",
+      "colour": "blue",
+      "at": "front"
+     },
+     {
+      "what": "umbrella",
+      "colour": "maroon",
+      "at": "front"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I asked him: why do you keep that old thing?",
+   "strong": "old",
+   "acting": "curious, careful",
+   "stage": {
+    "place": "living",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "left",
+      "pose": "sit",
+      "face": "calm"
+     },
+     {
+      "who": "me",
+      "at": "right",
+      "pose": "sit_think",
+      "face": "thinking",
+      "look": "thatha",
+      "does": "tilt"
+     }
+    ],
+    "then": {
+     "on": "old",
+     "people": [
+      {
+       "who": "thatha",
+       "look": "me",
+       "face": "surprised"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "He didn't answer for a while.",
+   "strong": "while",
+   "acting": "quiet",
+   "stage": {
+    "place": "living",
+    "time": "evening",
+    "shot": "close",
+    "focus": "thatha",
+    "people": [
+     {
+      "who": "thatha",
+      "pose": "sit",
+      "face": "thinking",
+      "look": "down"
+     }
+    ],
+    "then": {
+     "on": "while",
+     "people": [
+      {
+       "who": "thatha",
+       "face": "love",
+       "look": "right"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "Then he said: it was raining. I was young. I had nothing.",
+   "strong": "nothing",
+   "acting": "softer, as he says it",
+   "pause": 0.4,
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "weather": "rain",
+    "shot": "full",
+    "people": [
+     {
+      "who": "young",
+      "pose": "crossed",
+      "face": "sad",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "And a girl I had never seen before said: come under.",
+   "strong": "under",
+   "acting": "wonder, slowly",
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "weather": "rain",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "young",
+      "at": "left",
+      "pose": "stand",
+      "face": "surprised",
+      "look": "her"
+     },
+     {
+      "who": "her",
+      "at": "right",
+      "pose": "give",
+      "holds": "umbrella",
+      "holds_colour": "red",
+      "face": "happy",
+      "look": "young"
+     }
+    ],
+    "then": {
+     "on": "under",
+     "people": [
+      {
+       "who": "young",
+       "face": "love"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "She stayed for fifty years.",
+   "strong": "fifty",
+   "acting": "very soft, no drama",
+   "pause": 0.3,
+   "stage": {
+    "place": "bedroom",
+    "time": "evening",
+    "light": "lamp",
+    "shot": "close",
+    "people": [
+     {
+      "who": "thatha",
+      "pose": "sit",
+      "face": "love",
+      "look": "up"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Yesterday, it rained again.",
+   "strong": "again",
+   "acting": "a new breath",
+   "pause": 0.6,
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "weather": "rain",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "kid",
+      "pose": "hide",
+      "face": "crying"
+     }
+    ]
+   }
+  },
+  {
+   "say": "A little boy was standing there, all alone.",
+   "strong": "alone",
+   "acting": "tender",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "weather": "rain",
+    "shot": "close",
+    "people": [
+     {
+      "who": "kid",
+      "pose": "stand",
+      "face": "sad",
+      "look": "down",
+      "does": "tremble"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So my grandfather opened the old umbrella.",
+   "strong": "old",
+   "acting": "quiet joy",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "weather": "rain",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "left",
+      "pose": "give",
+      "holds": "umbrella",
+      "holds_colour": "red",
+      "face": "happy",
+      "look": "kid"
+     },
+     {
+      "who": "kid",
+      "at": "right",
+      "pose": "stand",
+      "face": "sad",
+      "look": "thatha"
+     }
+    ],
+    "then": {
+     "on": "old",
+     "people": [
+      {
+       "who": "kid",
+       "face": "surprised"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "say": "It leaks. They both got wet. And he laughed like I had never heard him laugh.",
+   "strong": "laughed",
+   "acting": "dry on the first two words, then laughing a little",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "weather": "rain",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "left",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "red",
+      "face": "laughing",
+      "does": "laugh"
+     },
+     {
+      "who": "kid",
+      "at": "right",
+      "pose": "cheer",
+      "face": "laughing",
+      "does": "jump"
+     }
+    ]
+   }
+  },
+  {
+   "say": "My grandfather always carries two umbrellas.",
+   "strong": "always",
+   "acting": "the same words, now understanding",
+   "pause": 1.0,
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "red",
+      "face": "love"
+     }
+    ]
+   }
+  },
+  {
+   "say": "Someone is always standing in the rain.",
+   "strong": "Someone",
+   "acting": "almost a whisper, warm",
+   "pause": 0.6,
+   "stage": {
+    "place": "street",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "left",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "red",
+      "face": "happy",
+      "look": "me"
+     },
+     {
+      "who": "me",
+      "at": "right",
+      "pose": "stand",
+      "holds": "umbrella",
+      "holds_colour": "blue",
+      "face": "happy",
+      "look": "thatha"
+     }
+    ],
+    "then": {
+     "on": "rain",
+     "people": [
+      {
+       "who": "me",
+       "face": "love",
+       "look": "camera"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "end": {}
+}
