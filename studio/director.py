@@ -8,7 +8,7 @@ import re
 import cv2
 import numpy as np
 
-from . import brains, everyday, stage, stage_guide, stories, voice
+from . import brains, builder, everyday, stage, stage_guide, stories, voice
 from .common import StudioError
 from .motion import load_photo
 from .plan import CAMERAS, EFFECTS, LANGUAGES, LOOKS, MUSIC, TEMPO
@@ -118,15 +118,15 @@ picture: "A beautiful cup of coffee on a table, high quality, 4k, realistic" (no
 motion: "The cup spins, a man walks in and drinks it, then the shop appears" (three actions, new people, a change of place)"""
 
 
-def _for_stage():
+def _for_stage(text=""):
     """The same instructions for the 3D studio: forms instead of picture descriptions."""
     head, rest = SYSTEM.split("THE PICTURES (\"picture\")", 1)
     tail = rest[rest.index("VOICE STYLE (\"voice_style\")"):]
     head = head.replace("an image model paints your pictures, a video model animates them, captions", "a 3D studio builds and films your scenes, captions")
     lines = [line for line in head.split("\n") if not line.startswith(("- \"cast\":", "- \"shot\":", "- Do not put real, named"))]
-    system = "\n".join(lines) + stage_guide.manual() + "\n\n" + tail
+    system = "\n".join(lines) + stage_guide.manual(text) + "\n\n" + tail
     top, scenes = SHAPE.split("  \"scenes\": [\n", 1)
-    shape = top.replace("  \"cast\": \"\",\n", "  \"players\": {\"short name\": {\"type\": \"...\"}},\n").replace("  \"style\": \"...\",\n", "") + "  \"scenes\": [\n" + stage_guide.FORM + "\n" + scenes[scenes.index("  ],"):]
+    shape = top.replace("  \"cast\": \"\",\n", "  \"players\": {\"short name\": {\"type\": \"...\"}},\n  \"sets\": {\"place\": {\"wall\": \"...\"}},\n  \"wishes\": [],\n").replace("  \"style\": \"...\",\n", "") + "  \"scenes\": [\n" + stage_guide.FORM + "\n" + scenes[scenes.index("  ],"):]
     return system, shape
 
 
@@ -137,7 +137,19 @@ def small(image, side=768):
 
 
 def system_for(c):
-    return _for_stage()[0] if c["world"] == "3d" else SYSTEM
+    return _for_stage(_subject(c))[0] if c["world"] == "3d" else SYSTEM
+
+
+def _subject(c):
+    """What the story is about, in words: with it the studio offers the fitting things of a large library first."""
+    return f"{c['idea'][:600]} {(c.get('concept') or {}).get('plot', '')}"
+
+
+def _wishes(answer, c, tell=lambda t: None, cancelled=lambda: False):
+    """In a 3D story: find or build what is missing, before anything is checked."""
+    if c["world"] == "3d":
+        c.setdefault("granted", []).extend(n for n in builder.grant(answer, lambda text, part=0: tell(text), cancelled, may_build=c.get("built", 0) < 1) if n not in c.get("granted", []))
+        c["built"] = c.get("built", 0) + 1
 
 
 LONGEST, MOST = 90, 24  # seconds and scenes
@@ -187,12 +199,13 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     tell("Writing the story")
     answer, who = brains.ask(system_for(context), request, images, tell, cancelled)
     _settle_length(answer, context)
+    _wishes(answer, context, tell, cancelled)
     answer, _ = _repair(answer, request, context, images, tell, cancelled)
     answer = polish(answer, context, tell, cancelled)
     left = problems(answer, context)
     if context["auto"]:
         notes.append(f"The director chose about {context['seconds']} seconds for this story.")
-    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + _claims(answer) + _remarks(left)
+    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + context.get("granted", []) + _claims(answer) + _remarks(left)
 
 
 def _claims(answer):
@@ -269,7 +282,7 @@ def _remarks(found):
     return remarks
 
 
-def accept(prepared, text, photos=()):
+def accept(prepared, text, photos=(), tell=lambda t: None, cancelled=lambda: False):
     """Use an answer that came from somewhere else: a chat window or a coding assistant."""
     context = prepared[0]
     answer = _tidy(brains.parse(text, "The answer"))
@@ -278,7 +291,8 @@ def accept(prepared, text, photos=()):
     staged = any(isinstance(s, dict) and isinstance(s.get("stage"), dict) for s in answer["scenes"])
     context["world"] = "3d" if staged else "pictures"  # the answer decides, whatever was chosen in the app
     _settle_length(answer, context)
-    return _plan(answer, context, photos), _remarks(problems(answer, context))
+    _wishes(answer, context, tell, cancelled)
+    return _plan(answer, context, photos), context.get("granted", []) + _remarks(problems(answer, context))
 
 
 def _brief(c):
@@ -434,6 +448,7 @@ def _repair(answer, request, c, images, tell, cancelled):
     try:
         better = _tidy(brains.ask(system_for(c), ask, images, tell, cancelled)[0])
         _settle_length(better, c)
+        _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
         if len(remaining) < len(wrong):
             answer, wrong = better, remaining
@@ -532,11 +547,13 @@ def _plan(answer, c, photos):
         "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300)}, "mix": c["mix"],
         "cast": _cut(answer.get("cast"), 400), "language": c["language"],
         "look": _pick(answer.get("look"), LOOKS, "warm"), "music": _pick(answer.get("music"), MUSIC, stories.GENRES[genres[-1]][2] if genres else "warm"),
-        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}),
+        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
         "style": _cut(answer.get("style"), 680), "scenes": scenes,
         "end": {"say": _cut(end.get("say"), 190), "title": brand.get("name", ""), "button": brand.get("contact") or _cut(end.get("button"), 40)} if isinstance(end, dict) else {},
         "post": {"caption": str(post.get("caption") or "").strip()[:2000], "hashtags": [t for t in tags if t][:15]} if isinstance(post, dict) else {},
     }
+    if c["world"] == "3d":
+        stage.vary(plan)
     return plan
 
 
@@ -593,7 +610,7 @@ def change(plan, wish, can_change=True, only=None, tell=lambda t: None, cancelle
                           "picture": s.get("picture", ""), "motion": s.get("motion", ""), "camera": s.get("camera", "auto"), "search": s.get("search", ""), "sound": s.get("sound", ""), "cast": bool(s.get("cast")), "pause": s.get("pause", 0), "effect": s.get("effect", ""), "acting": s.get("acting", ""), "roman": s.get("roman", ""), "strong": s.get("strong", "")} for n, s in enumerate(plan["scenes"], 1)]
     staged = any(s.get("stage") for s in plan["scenes"])
     if staged:
-        compact["players"] = plan.get("players") or {}
+        compact["players"], compact["sets"] = plan.get("players") or {}, plan.get("sets") or {}
         compact.pop("cast"), compact.pop("style")
         for small_scene, s in zip(compact["scenes"], plan["scenes"]):
             for key in ("picture", "motion", "search", "cast", "shows"):
@@ -605,14 +622,17 @@ def change(plan, wish, can_change=True, only=None, tell=lambda t: None, cancelle
     idea = plan.get("idea") or {}
     request = f"{CHANGE}\n\nORIGINAL BRIEF\n{idea.get('text', '')}\n\nPLAN\n{json.dumps(compact, ensure_ascii=False)}\n\nCHANGE\n{wish}{where}\n\n{everyday.rules(language, mix)}\n\nThe language stays {LANGUAGES[language]} unless the change says otherwise; then also return \"language\": \"en\", \"te\", \"hi\" or \"ta\".\nAnswer with the complete plan as one JSON object in the same form."
     tell("Planning the change")
-    answer, who = brains.ask(_for_stage()[0] if staged else SYSTEM, request, (), tell, cancelled)
+    answer, who = brains.ask(_for_stage(f"{wish} {(plan.get('idea') or {}).get('text', '')[:400]}")[0] if staged else SYSTEM, request, (), tell, cancelled)
     answer = _tidy(answer)
+    granted = builder.grant(answer, lambda text, part=0: tell(text), cancelled) if staged else []
     cast = stage.players({**(plan.get("players") or {}), **(answer.get("players") if isinstance(answer.get("players"), dict) else {})})[0] if staged else None
     if not isinstance(answer.get("scenes"), list) or not answer["scenes"]:
         raise StudioError("The language model did not return a usable plan. Try again in other words.")
-    fresh, notes = json.loads(json.dumps(plan)), [f"Changed by {who}."]
+    fresh, notes = json.loads(json.dumps(plan)), [f"Changed by {who}.", *granted]
     if staged:
         fresh["players"] = cast
+        if isinstance(answer.get("sets"), dict):
+            fresh["sets"] = stage.sets(answer["sets"])[0]
     count = len(plan["scenes"])
     found = [s for s in answer["scenes"][:MOST] if isinstance(s, dict)]
     if only:  # nothing outside this scene may change, whatever the model sent back

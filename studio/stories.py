@@ -128,8 +128,8 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
     if context.get("world") == "3d":
         from . import stage
         stage.refresh()
-        parts.append("HOW IT WILL BE SHOWN\nClay figures in a 3D studio. Only stories that can be told with these: people (" + stage.about(stage.PEOPLE) + "); objects and animals that can have a face and tell the story (" + stage.about(stage.ALIVE)
-                     + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds, nothing that is not in these lists. At least two of the stories are told by an object.")
+        parts.append("HOW IT WILL BE SHOWN\nClay figures in a 3D studio. Only stories that can be told with these: people (" + stage.about(stage.PEOPLE) + "); objects and animals that can have a face and tell the story (" + stage.about(stage.ALIVE, context["idea"])
+                     + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds. One or two other objects or places can be built if the story lives from them: describe them in the plot. At least two of the stories are told by an object.")
     parts.append(everyday.rules(language, context["mix"]))
     tell("Inventing stories")
     answer, _ = brains.ask(system, "\n\n".join(parts), images, tell, cancelled, need="concepts")

@@ -250,7 +250,8 @@ def find(text, kinds=("thing", "person", "place", "pose", "move", "film"), most=
             near = _same.get(w, set())
             points += 3 if w in called else 1.8 if near & called else 1 if w in told else 0.5 if near & told else 0
         if points:
-            out.append((round(points / max(len(wanted), 1), 2), name, kind, about))
+            points = points / max(len(wanted), 1) + 0.2 * len(set(words(text)) & COLOURS & (called | set(words(about))))   # a red truck before a green one
+            out.append((round(points, 2), name, kind, about))
     return sorted(out, key=lambda o: (-o[0], o[1]))[:most]
 
 

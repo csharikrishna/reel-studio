@@ -15,25 +15,30 @@ def _films():
 {lines}"""
 
 
-def manual():
+def manual(text=""):
+    """`text` is the idea: with a large library, the lists show first what fits it."""
     stage.refresh()
     return f"""THE STAGE ("players" and "stage")
-The pictures come from a 3D studio with clay figures. You do not describe a picture, you fill in a form, and everything in it is built, lit, filmed and animated exactly so. Only the words below exist. Nothing else can be shown, so choose a story that can be told with them.
+The pictures come from a 3D studio with clay figures. You do not describe a picture, you fill in a form, and everything in it is built, lit, filmed and animated exactly so. Only the words below exist, and what you wish for.
+
+"wishes": the studio can build new things. When the story really needs an object or a place that is not in the lists, use a short new English name for it in the forms (small letters and _), and describe it here: [{{"name": "pressure_cooker", "kind": "thing", "about": "an old steel pressure cooker with a black handle and a red whistle", "height": 1.0}}]. "kind" is thing or place, "height" compares with a child of 2.7. At most 2 in a video, best the one thing the story is about; it can also be a player with a face. No new people, poses or movements. Otherwise leave "wishes" empty.
 
 "players": everybody who plays a part, 1 to 4, each with a short name and a look. They look the same in every scene.
 - People: {'; '.join(f'{k} ({v})' for k, v in stage.PEOPLE.items())}.
-- Objects and animals with a face that can play a part, also as the narrator: {stage.about(stage.ALIVE)}. An object with feelings is often funnier and more touching than a person: it sees everything and can do almost nothing.
+- Objects and animals with a face that can play a part, also as the narrator: {stage.about(stage.ALIVE, text)}. An object with feelings is often funnier and more touching than a person: it sees everything and can do almost nothing.
 - Looks, all optional: "skin" ({_list(stage.SKINS)}), "hair" ({_list(stage.HAIRS)}), "hair_style" ({_list(stage.STYLES)}), "clothes" ({_list(stage.CLOTHES)}), "colour" and "second" for clothes or object ({_list(stage.COLOURS)}), "extras" ({_list(stage.EXTRAS)}).
 
 "stage", one form for each scene:
 - "place": {'; '.join(f'{k} ({v})' for k, v in stage.PLACES.items())}. "time": {_list(stage.TIMES)}. "weather": {_list(stage.WEATHER)}.
 - "light": {'; '.join(f'{k} ({v})' for k, v in stage.LIGHTS.items())}. Light is feeling: dark and glow for fear and closeness, spot for loneliness or a big entrance.
 - "shot": far, wide, full (one whole figure), medium, close (a face), extreme (the eyes). "angle": {_list(stage.ANGLES)}. "focus": the name of the one the camera is on. Change the size from scene to scene. A face in close-up is the strongest picture you have: use it for the hook, the turn and the end.
+- "sets", once for the whole video, beside "players": how your places look: {{"bedroom": {{"wall": "teal", "floor": "tiles", "rug": "maroon", "mirror": true, "decor": "diwali"}}}}. "wall" and "rug": a colour; "floor": {_list(stage.FLOORS)}; "mirror" turns the room round; "decor": {'; '.join(f'{k} ({v})' for k, v in stage.DECOR.items())}. The name "all" is for every place. Let the home fit the people: a poor home, a grandmother's old house and a new flat do not look the same. Use "decor" only when the story happens at that time.
 - "people": who is in the picture, at most {stage.MOST}, better 1 or 2:
   "who": a player. "at": {_list(stage.SPOTS)}. "face": {_list(stage.FACES)}. "look": {_list(stage.LOOKS)}, or the name of somebody or something in the picture (they then turn to each other).
-  For persons also "pose": {stage.about(stage.POSES)}; and "holds": {_list(stage.HELD)}.
+  For persons also "pose": {stage.about(stage.POSES)}; and "holds": {_list(stage.offer(stage.HELD, text))}.
+  "enters" and "leaves": walk or run. They really come in from the side, or go out at the end of the scene. It takes long to render, so use it at most twice in a video, for the moment that matters: somebody arrives, somebody goes. Only with a pose on two feet, in a wide or full shot; "leaves" not together with "then".
   "does", a small movement during the scene: {stage.about(stage.MOVES)}.
-- "things": up to 4 objects without a part: "what": {_list(stage.THINGS)}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2).
+- "things": up to 4 objects without a part: "what": {_list(stage.offer(stage.THINGS, text))}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2).
 - "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds" or "on", "things" with a new "on". Use it in a third to half of all scenes.{_films()}
 
 STAGING WELL
@@ -70,7 +75,7 @@ def faults(answer):
     cast, found = stage.players(answer.get("players"))
     if not cast:
         found.append("\"players\" is empty. Name everybody who plays a part, with a type.")
-    shots, changes, same, before, films = [], 0, 0, None, 0
+    shots, changes, same, before, films, walks = [], 0, 0, None, 0, 0
     scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
     for number, scene in enumerate(scenes, 1):
         form, wrong = stage.form(scene.get("stage"), cast, f"Scene {number}")
@@ -87,6 +92,7 @@ def faults(answer):
         if not form["people"] and not form["things"]:
             found.append(f"Scene {number}: nobody and nothing is in the picture.")
         shots.append(form["shot"])
+        walks += sum(bool(p.get("enters")) + bool(p.get("leaves")) for p in form["people"])
         changes += bool(form.get("then"))
         look = json.dumps({k: form[k] for k in ("place", "shot", "angle", "light")}) + json.dumps([[p["who"], p.get("face"), p.get("pose")] for p in form["people"]])
         same = same + 1 if look == before else 0
@@ -98,6 +104,8 @@ def faults(answer):
             found.append(f"Scene {number}: the change waits for the word {then['on']!r}, which is not in \"say\". Copy a word exactly.")
     if films > 2:
         found.append(f"{films} films are too many. The story lives from its characters: keep the best two at most.")
+    if walks > 3:
+        found.append(f"{walks} times somebody walks in or out. Each one takes minutes to render: keep the two that matter.")
     if len(scenes) >= 6:
         if changes < max(len(scenes) // 5, 1):
             found.append("Almost nothing changes inside the scenes. Give a third of them a \"then\": a face, a pose or a light that changes on a word.")

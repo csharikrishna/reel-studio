@@ -85,7 +85,7 @@ def from_idea(options, tell, cancelled=lambda: False):
     prepared, photos = _prepare(options, tell)
     searched = False if options.get("answer") else _facts(prepared[0], tell, cancelled)
     if options.get("answer"):
-        plan, notes = director.accept(prepared, options["answer"], photos)
+        plan, notes = director.accept(prepared, options["answer"], photos, lambda text: tell(text, 0.05), cancelled)
     else:
         plan, notes = director.direct(prepared, photos, lambda text: tell(text, 0.05), cancelled)
     plan.update(shape=options.get("shape") or "9:16", brand={k: v for k, v in (options.get("brand") or {}).items() if v})
