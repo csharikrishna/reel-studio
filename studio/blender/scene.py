@@ -553,7 +553,9 @@ class Scene:
             result["actors"].append(self._act(folder, f"a{number}", samples, actor, actor.form))
             for wish, leaving in (("enters", False), ("leaves", True)):
                 if actor.form.get(wish):
-                    result["actors"][-1][wish] = self._walk(folder, f"a{number}-{wish}", samples, actor, actor.form, actor.form[wish], leaving, tell)
+                    walked = self._walk(folder, f"a{number}-{wish}", samples, actor, actor.form, actor.form[wish], leaving, tell)
+                    if walked:
+                        result["actors"][-1][wish] = walked
             tell()
         then = self.form.get("then")
         if then:
@@ -597,6 +599,10 @@ class Scene:
             spot = self.area(corners, 0.03)
             return spot and [max(spot[0] - 0.04, 0), min(spot[1] + 0.22, 1), max(spot[2] - 0.07, 0), min(spot[3] + 0.03, 1)]
         area = around(here)
+        if area is None:
+            for p, hidden in shown.items():
+                p.hide_render = hidden
+            return None
         self._shoot(folder / f"{name}-bare.png", samples, area)
         out = {"bare": {"file": f"{name}-bare.png", "at": [round(area[0] * self.width), round((1 - area[3]) * self.height)]}, "steps": [], "rate": RATE, "leaving": leaving}
         for p, hidden in shown.items():

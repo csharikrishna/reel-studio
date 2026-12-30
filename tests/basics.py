@@ -96,4 +96,14 @@ check("walking in", not faults and form["people"][0]["enters"] == "walk" and len
 _, faults = stage.form({"shot": "close", "people": [{"who": "a", "enters": "walk"}]}, people)
 check("no walking in a close-up", bool(faults))
 
+# OpenRouter preset uses a valid rolling-alias ID (with leading ~).
+index_html = (ROOT / "studio" / "web" / "index.html").read_text(encoding="utf-8")
+check("OpenRouter preset uses ~google/gemini-helium-latest", "'~google/gemini-helium-latest'" in index_html)
+
+# Generated part files escape tricky licence strings cleanly.
+import ast  # noqa: E402
+bad_lic = library._doc_safe('CC0\n"""bad\\path\\')
+part_src = library.PART.format(title="test", licence=bad_lic, name="test_box", about="a test", height=1.0, extra="", file="test.glb", clay=True, turn="", widest="")
+check("generated part escapes licence text", bool(ast.parse(part_src)))
+
 sys.exit(1 if wrong else 0)

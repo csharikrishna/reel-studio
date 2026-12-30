@@ -159,6 +159,11 @@ def told(result):
     return text
 
 
+def _doc_safe(text):
+    """Keep user-supplied licence/title text safe inside generated Python docstrings and string literals."""
+    return re.sub(r"[\r\n\t]+", " ", str(text)).replace("\\", "/").replace('"""', "'").replace('"', "'").strip()
+
+
 PART = '''"""{title}: an imported 3D model. Licence: {licence}. See assets/3d/{name}/SOURCE.json."""
 from blender.model import load_asset
 
@@ -257,7 +262,9 @@ def bring(folder, tell=lambda text, part=0: None, cancelled=lambda: False, licen
                 extra.append(f"HAND = {round(min(0.62 / max(tall, wide), 1.6), 2)}")
             article = "an" if job["title"][0] in "aeiou" else "a"
             named = job["title"] if job["title"].isascii() else job["id"].replace("_", " ")
-            (HOME / f"{job['id']}.py").write_text(PART.format(title=named, licence=job["licence"].replace('"', "'"), name=job["id"], about=f"{article} {named}"[:150], height=round(tall, 3), extra="\n".join(extra) + ("\n" if extra else ""), file=job["file"].split("/", 1)[1],
+            safe_title = _doc_safe(named)
+            safe_licence = _doc_safe(job["licence"])
+            (HOME / f"{job['id']}.py").write_text(PART.format(title=safe_title, licence=safe_licence, name=job["id"], about=f"{article} {safe_title}"[:150], height=round(tall, 3), extra="\n".join(extra) + ("\n" if extra else ""), file=job["file"].split("/", 1)[1],
                                                                    clay=clay, turn=f", turn_z={round(turn * 3.14159 / 180, 4)}" if turn else "", widest=""), encoding="utf-8")
             added[job["id"]] = {"face": bool(face), "height": round(tall, 2)}
         _, bad = parts.load()

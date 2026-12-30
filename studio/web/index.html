@@ -472,7 +472,7 @@ function openSettings(){
 }
 const note=()=>{const m=state.models.find(m=>m.id===$('s-model').value);$('s-model-note').textContent=m?m.note+' Licence: '+m.license+'. Download: about '+m.download+' GB.':state.computer.ai_advice};
 $('open-settings').onclick=$('need-go').onclick=openSettings; $('s-model').onchange=note; $('s-goal').onchange=()=>{$('s-h3').hidden=$('s-goal').value!=='best'||!state.models.some(m=>m.terms&&m.fits)};
-$('s-openrouter').onclick=()=>{$('s-writer_url').value='https://openrouter.ai/api/v1';if(!$('s-writer_model').value)$('s-writer_model').value='google/gemini-helium-latest';$('k-writer').focus();say('OpenRouter preset filled. Paste your OpenRouter key and press Save.');};
+$('s-openrouter').onclick=()=>{$('s-writer_url').value='https://openrouter.ai/api/v1';if(!$('s-writer_model').value)$('s-writer_model').value='~google/gemini-helium-latest';$('k-writer').focus();say('OpenRouter preset filled. Paste your OpenRouter key and press Save.');};
 document.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{const n=b.dataset.test;if(!$('k-'+n).value&&!state.settings.saved.includes(n+'_key')){say('Paste the key first.',true);return}b.disabled=true;say('Testing');try{say((await call('/api/test-key',{name:n,key:$('k-'+n).value})).text)}catch(e){say(e.message,true)}b.disabled=false});
 async function keep(){
   const d={ai_model:$('s-model').value,review:$('s-review').checked,scene_sounds:$('s-scene_sounds').checked,build_parts:$('s-build_parts').checked,ai_goal:$('s-goal').value,accept_h3:$('s-accept').checked}; plain.forEach(k=>d[k]=$('s-'+k).value); secrets.forEach(k=>{if($('k-'+k).value)d[k+'_key']=$('k-'+k).value});

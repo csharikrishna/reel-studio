@@ -226,13 +226,17 @@ SPOTS = [(-0.215, 0), (0.215, 0), (0, -0.262), (-0.13, -0.262), (0.13, -0.262), 
 
 def find_face(meshes, height, wide):
     """Where a face fits best: {"at", "out", "size"}, or None. It wants a large, even place in the upper part of the front."""
-    front, best = Surface(meshes), None
+    front, best, sizes = Surface(meshes), None, []
+    for f in (1.25, 1.1, 0.95, 0.8, 0.68, 0.56, 0.46, 0.38, 0.32):
+        size = wide * f
+        if not 0.16 <= size or 0.48 * size > height * 0.62:
+            continue
+        size = round(min(size, max(1.1, 0.42 * height)), 4)
+        if size not in sizes:
+            sizes.append(size)
     for k in range(5, 20):
         z = height * k / 20
-        for size in (wide * f for f in (1.25, 1.1, 0.95, 0.8, 0.68, 0.56, 0.46)):
-            if not 0.16 <= size or 0.48 * size > height * 0.62:
-                continue
-            size = min(size, max(1.1, 0.42 * height))
+        for size in sizes:
             depths = [front.at(x * size, z + h * size) for x, h in SPOTS]
             if None in depths or max(depths) - min(depths) > 0.34 * size:
                 continue
@@ -240,7 +244,7 @@ def find_face(meshes, height, wide):
             if any(y is None or abs(y - d) > 0.13 * size for y, d in near):  # an edge runs through an eye or the mouth
                 continue
             even = 1 - (max(depths) - min(depths)) / (0.34 * size)
-            score = size * (0.75 + 0.5 * z / height) * (0.6 + 0.4 * even)
+            score = size * (0.55 + 0.9 * z / height) * (0.5 + 0.5 * even)
             if best is None or score > best[0]:
                 best = (score, {"at": round(z, 3), "out": round(-min(depths[:3]), 3), "size": round(size, 3)})
     return best[1] if best else None
