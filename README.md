@@ -7,7 +7,12 @@ Script, voice, 3D characters, expressive lighting, animated poses, word-timed ca
 ![3D Clay Studio](https://img.shields.io/badge/3D_Studio-Blender_5_Clay_Animation-orange)
 ![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20TE%20%7C%20HI%20%7C%20TA-blue)
 ![Offline Ready](https://img.shields.io/badge/Offline-No_API_Key_Required-green)
+![License](https://img.shields.io/badge/License-MIT_%2F_GPL--3.0_(Blender)-lightgrey)
 ![Contributions Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen)
+
+<p align="center">
+  <img src="docs/screenshots/demo-reel.gif" alt="Reel Studio 3D clay animation preview" width="280">
+</p>
 
 ---
 
@@ -126,6 +131,9 @@ A 3D video is just a declarative JSON plan — no Blender GUI or manual keyframi
 ```
 
 - **Same character, every scene:** Deterministic 3D clay assets ensure perfect character consistency.
+- **Built-in foley & SFX:** Procedural clay pops, jumps/boings, switch clicks, glowing sparkles, and gentle rain ambience trigger automatically on `then`, `does: "jump"`, `light: "glow"`, and `weather: "rain"` (toggle via `scene_sounds`).
+- **External 3D asset import:** [`parts/_mesh.py`](parts/_mesh.py) loads `.glb`, `.gltf`, `.obj`, `.fbx`, and OpenUSD (`.usd`/`.usda`/`.usdc`) models with an optional `clay_look=True` shader preset.
+- **One-click OpenRouter & optional local Indic Parler-TTS:** Use the OpenRouter preset in Settings for script directing, or run [`scripts/indic_parler_server.py`](scripts/indic_parler_server.py) for expressive offline EN/HI/TE/TA voices with acting prompts.
 - **Check before you render:** `check-plan --look` detects cut-off faces, bad framing, and invalid words in seconds.
 - **Incremental caching:** Editing one scene only re-renders that scene.
 - **Zero keys needed for 3D:** Built-in offline storyteller voices and music work out of the box.
@@ -206,8 +214,8 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request —
 
 ## License & Attribution
 
-See [LICENSES.md](LICENSES.md) for full details.
+See [LICENSE](LICENSE) and [LICENSES.md](LICENSES.md) for full details.
 
-- Reel Studio's core code, sample photos, and generated music are open to use, modify, share, and sell without warranty.
+- Reel Studio's core code, sample photos, and generated music/SFX are licensed under the **MIT License**.
 - Files in `studio/blender/` and `parts/` use Blender's Python API (`bpy`) and should be redistributed under **GPL 3.0** or a compatible license. Rendered videos belong entirely to you.
-- Bundled fonts (Anek family) are under the SIL Open Font License ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)), and `photo-enlarger.onnx` (Real-ESRGAN) is BSD 3-Clause ([`assets/models/photo-enlarger-LICENSE.txt`](assets/models/photo-enlarger-LICENSE.txt)).
+- Bundled fonts (Anek family) are under the SIL Open Font License ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)), `photo-enlarger.onnx` (Real-ESRGAN) is BSD 3-Clause ([`assets/models/photo-enlarger-LICENSE.txt`](assets/models/photo-enlarger-LICENSE.txt)), and the 4 CC0 3D models in `assets/3d/` are from [Poly Haven](https://polyhaven.com).

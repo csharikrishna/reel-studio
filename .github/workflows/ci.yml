@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile Python modules (syntax check)
+        run: python -m compileall -q studio parts scripts
+
+      - name: Validate story JSON plans
+        run: |
+          python - <<'EOF'
+          import json, pathlib, sys
+          bad = []
+          for folder in ("examples", "my-stories"):
+              p = pathlib.Path(folder)
+              if not p.is_dir():
+                  continue
+              for f in sorted(p.glob("*.json")):
+                  try:
+                      data = json.loads(f.read_text(encoding="utf-8"))
+                      assert isinstance(data.get("scenes"), list) and len(data["scenes"]) > 0, "missing scenes list"
+                  except Exception as exc:
+                      bad.append(f"{f}: {exc}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("All story JSON plans are valid.")
+          EOF
+
+      - name: Validate parts metadata headers (AST, no Blender needed)
+        run: |
+          python - <<'EOF'
+          import ast, pathlib, re, sys
+          needs = {"thing": ("build",), "person": (), "place": ("build",), "pose": ("hands",), "move": (), "film": ("build",)}
+          bad = []
+          for f in sorted(pathlib.Path("parts").glob("*.py")):
+              if f.name.startswith("_"):
+                  continue
+              if not re.fullmatch(r"[a-z][a-z0-9_]{1,23}", f.stem):
+                  bad.append(f"{f}: invalid part filename")
+                  continue
+              try:
+                  tree = ast.parse(f.read_text(encoding="utf-8-sig"))
+                  facts, funcs = {}, {}
+                  for node in tree.body:
+                      if isinstance(node, ast.FunctionDef):
+                          funcs[node.name] = len(node.args.args)
+                      elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id.isupper():
+                          try:
+                              facts[node.targets[0].id] = ast.literal_eval(node.value)
+                          except ValueError:
+                              facts[node.targets[0].id] = None
+                  kind = facts.get("KIND")
+                  assert kind in needs, f"invalid KIND={kind!r}"
+                  for fn in needs[kind]:
+                      assert fn in funcs, f"missing function {fn}()"
+                  about = facts.get("ABOUT")
+                  assert isinstance(about, str) and 3 <= len(about) <= 160, "ABOUT must be 3..160 chars"
+              except Exception as exc:
+                  bad.append(f"{f}: {exc}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("All parts headers are valid.")
+          EOF

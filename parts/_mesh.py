@@ -1,4 +1,4 @@
-"""Reusable loader for external CC0 / generated 3D meshes (.glb, .gltf, .obj, .fbx) inside Reel Studio parts.
+"""Reusable loader for external CC0 / generated 3D meshes (.glb, .gltf, .obj, .fbx, .usd, .usda, .usdc) inside Reel Studio parts.
 
 Prefixed with '_' so studio/parts.py ignores it during part discovery.
 Place downloaded assets under assets/3d/<folder>/ and call load_asset(...) from any parts/<name>.py file."""
@@ -13,10 +13,12 @@ from blender.kit import clay
 ASSETS_3D = Path(__file__).resolve().parent.parent / "assets" / "3d"
 
 
-def load_asset(rel_path, height=1.0, turn_z=0.0, tint=None, clay_look=False, rough=0.65, bump=0.06, keep=None, drop=None):
-    """Import a .glb/.gltf/.obj/.fbx file, normalize it (bottom at z=0, centered at x=y=0, scaled to `height`).
+def load_asset(rel_path, height=1.0, turn_z=0.0, tint=None, clay_look=False, rough=0.68, bump=0.10, keep=None, drop=None):
+    """Import a .glb/.gltf/.obj/.fbx/.usd/.usda/.usdc file, normalize it (bottom at z=0, centered at x=y=0, scaled to `height`).
 
-    `keep`: optional iterable of name substrings to keep (e.g. `("vintage_suitcase_01",)`).
+    `clay_look=True` applies a soft matte clay finish (clamps roughness/metallic and adds subtle procedural bump)
+    so external assets blend cohesively with Reel Studio's handmade clay figures.
+    `keep`: optional iterable of name substrings to keep (e.g. `("vintage_suitcase_02",)`).
     `drop`: optional iterable of name substrings to remove (e.g. `("chain",)`).
     Returns the list of imported mesh objects. Removes any stray lights/cameras carried by the asset."""
     path = Path(rel_path)
@@ -33,8 +35,10 @@ def load_asset(rel_path, height=1.0, turn_z=0.0, tint=None, clay_look=False, rou
         bpy.ops.wm.obj_import(filepath=str(path))
     elif suffix == ".fbx":
         bpy.ops.import_scene.fbx(filepath=str(path))
+    elif suffix in (".usd", ".usda", ".usdc"):
+        bpy.ops.wm.usd_import(filepath=str(path))
     else:
-        raise ValueError(f"Unsupported 3D file format: {suffix} (use .glb, .gltf, .obj, or .fbx)")
+        raise ValueError(f"Unsupported 3D file format: {suffix} (use .glb, .gltf, .obj, .fbx, .usd, .usda, or .usdc)")
 
     added = [o for o in bpy.data.objects if o not in before]
     # Drop stray cameras/lights bundled inside third-party files
@@ -102,12 +106,27 @@ def load_asset(rel_path, height=1.0, turn_z=0.0, tint=None, clay_look=False, rou
             m.data.materials.append(mat)
     elif clay_look:
         for m in meshes:
+            if not m.data.materials:
+                m.data.materials.append(clay((0.72, 0.68, 0.62), rough=rough, bump=bump, scale=14))
+                continue
             for mat in m.data.materials:
                 if mat and mat.use_nodes:
-                    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+                    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+                    bsdf = nodes.get("Principled BSDF")
                     if bsdf:
                         bsdf.inputs["Roughness"].default_value = max(bsdf.inputs["Roughness"].default_value, rough)
-                        bsdf.inputs["Metallic"].default_value = min(bsdf.inputs["Metallic"].default_value, 0.35)
+                        bsdf.inputs["Metallic"].default_value = min(bsdf.inputs["Metallic"].default_value, 0.15)
+                        if bump and not bsdf.inputs["Normal"].is_linked:
+                            tc = nodes.new("ShaderNodeTexCoord")
+                            noise = nodes.new("ShaderNodeTexNoise")
+                            noise.inputs["Scale"].default_value = 18
+                            noise.inputs["Detail"].default_value = 5
+                            bd = nodes.new("ShaderNodeBump")
+                            bd.inputs["Strength"].default_value = bump
+                            bd.inputs["Distance"].default_value = 0.015
+                            links.new(tc.outputs["Object"], noise.inputs["Vector"])
+                            links.new(noise.outputs["Fac"], bd.inputs["Height"])
+                            links.new(bd.outputs["Normal"], bsdf.inputs["Normal"])
 
     # Keep all imported objects linked into the active scene collection
     for m in meshes:

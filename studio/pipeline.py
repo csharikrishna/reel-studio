@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-from . import ai, brains, cloud, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, stage, stock, voice
+from . import ai, brains, cloud, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
 from .common import FPS, RATE, SHAPES, Cancelled, StudioError, fingerprint, run_ffmpeg, settings, write_json
 
 GOES_ON = re.compile(r"^(and|but|so|because|then|or|కానీ|అందుకే|మరి|అప్పుడు|और|लेकिन|इसलिए|फिर|पर|ஆனா|அதனால|அப்புறம்)\b", re.I)  # this line continues the last one
@@ -469,6 +469,8 @@ def _sound(plan, timeline, total, beat, cache, clips):
     places = []
     if settings()["scene_sounds"]:
         for scene in timeline:
+            if scene.get("stage"):
+                places.extend(sfx.cues_for_scene(scene))
             if scene["sound"] and scene["index"] in clips:
                 heard = render.scene_sound(clips[scene["index"]], min(scene["length"] + 0.15, total - scene["start"]))
                 if heard is not None:

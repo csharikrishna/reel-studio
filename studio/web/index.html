@@ -207,6 +207,7 @@ a{color:inherit}
     <label>Pexels key, for stock footage<input id="k-pexels" type="password" autocomplete="off"></label>
     <div class="row"><label>Your own voice server<input id="s-speech_url" placeholder="http://127.0.0.1:8080"></label><label>Its voice<input id="s-speech_voice" placeholder="Ahana"></label><label>Its key<input id="k-speech" type="password" autocomplete="off"></label></div>
     <div class="row"><label>Another language model<input id="s-writer_url" placeholder="https://address/v1"></label><label>Model name<input id="s-writer_model"></label><label>Its key<input id="k-writer" type="password" autocomplete="off"></label></div>
+    <div><button type="button" id="s-openrouter">Use OpenRouter preset</button> <span class="sub">Fills OpenRouter URL &amp; suggested model; just paste your key above.</span></div>
   </div></details>
   <p class="sub">Keys are stored only in settings.json on this computer.</p>
   <div><button type="button" id="s-all">Save and test everything</button></div>
@@ -456,6 +457,7 @@ function openSettings(){
 }
 const note=()=>{const m=state.models.find(m=>m.id===$('s-model').value);$('s-model-note').textContent=m?m.note+' Licence: '+m.license+'. Download: about '+m.download+' GB.':state.computer.ai_advice};
 $('open-settings').onclick=$('need-go').onclick=openSettings; $('s-model').onchange=note; $('s-goal').onchange=()=>{$('s-h3').hidden=$('s-goal').value!=='best'||!state.models.some(m=>m.terms&&m.fits)};
+$('s-openrouter').onclick=()=>{$('s-writer_url').value='https://openrouter.ai/api/v1';if(!$('s-writer_model').value)$('s-writer_model').value='google/gemini-2.5-flash';$('k-writer').focus();say('OpenRouter preset filled. Paste your OpenRouter key and press Save.');};
 document.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{const n=b.dataset.test;if(!$('k-'+n).value&&!state.settings.saved.includes(n+'_key')){say('Paste the key first.',true);return}b.disabled=true;say('Testing');try{say((await call('/api/test-key',{name:n,key:$('k-'+n).value})).text)}catch(e){say(e.message,true)}b.disabled=false});
 async function keep(){
   const d={ai_model:$('s-model').value,review:$('s-review').checked,scene_sounds:$('s-scene_sounds').checked,ai_goal:$('s-goal').value,accept_h3:$('s-accept').checked}; plain.forEach(k=>d[k]=$('s-'+k).value); secrets.forEach(k=>{if($('k-'+k).value)d[k+'_key']=$('k-'+k).value});

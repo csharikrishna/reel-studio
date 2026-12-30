@@ -1,0 +1,44 @@
+Reel Studio Licensing
+======================
+
+1. Core Studio (MIT License)
+----------------------------
+Unless otherwise noted below or in LICENSES.md, Reel Studio's own source code
+(outside `studio/blender/` and `parts/`), sample photos, documentation, and
+generated music/SFX are licensed under the MIT License:
+
+Copyright (c) Reel Studio contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. Blender Interface Files (`studio/blender/` and `parts/`) — GPL-3.0
+---------------------------------------------------------------------
+Files in `studio/blender/` and `parts/` use Blender's Python API (`bpy`).
+When redistributing those files or derivative works of them, distribute them
+under the GNU General Public License v3.0 (GPL-3.0) or a compatible license.
+Videos and images rendered using Reel Studio belong entirely to you.
+
+3. Bundled Third-Party Assets
+------------------------------
+- `assets/fonts/` (Anek family): SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
+- `assets/models/photo-enlarger.onnx` (Real-ESRGAN): BSD 3-Clause (`assets/models/photo-enlarger-LICENSE.txt`)
+- `assets/3d/` (`brass_diya_lantern`, `Lantern_01`, `vintage_suitcase`, `rubber_duck_toy`):
+  CC0 1.0 Universal (Public Domain) from Poly Haven (https://polyhaven.com)
+
+See LICENSES.md for downloaded runtime components and optional AI models.

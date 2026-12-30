@@ -1,6 +1,6 @@
 # External & Generated 3D Assets Guide
 
-Reel Studio builds procedural clay figures by default, **and** supports importing any real `.glb`, `.gltf`, `.obj`, or `.fbx` 3D model into `parts/` using [`parts/_mesh.py`](../parts/_mesh.py).
+Reel Studio builds procedural clay figures by default, **and** supports importing any real `.glb`, `.gltf`, `.obj`, `.fbx`, or OpenUSD (`.usd`, `.usda`, `.usdc`) 3D model into `parts/` using [`parts/_mesh.py`](../parts/_mesh.py).
 
 ![CC0 3D Parts Showcase](screenshots/cc0-parts.jpg)
 

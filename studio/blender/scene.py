@@ -377,7 +377,8 @@ class Scene:
                     size, middle = max(half * 5.0, whole * 1.35), actor.home.z + actor.tall() * 0.42 if whole else spot.z - half * 0.95
                 elif shot == "close":
                     round_ = 0 if actor.person or whole else min(2.04 * things.ROUND.get(actor.thing.name, 0) * actor.size / ratio, actor.tall())  # the whole head of a large one
-                    size, middle = max(half * 3.15, whole, round_), actor.home.z + actor.tall() * 0.45 if whole else spot.z - half * 0.40
+                    wide_face = 0 if actor.person or whole else max(actor.thing.face_size * actor.size * 1.48 / ratio, actor.wide() * 0.92 / ratio) if actor.thing.face else 0
+                    size, middle = max(half * 3.15, whole, round_, wide_face), actor.home.z + actor.tall() * 0.45 if whole else spot.z - half * 0.40
                 else:
                     size, middle = max(half * 1.75, narrow), spot.z - half * 0.05
         elif shot in ("close", "extreme", "medium") and len(self.actors) > 1:  # together: all faces

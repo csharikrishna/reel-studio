@@ -1,0 +1,27 @@
+name: Bug Report
+description: Report a problem running Reel Studio, rendering 3D scenes, or generating audio/video.
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command run
+      placeholder: cmd /c STUDIO.bat make my-stories/demo.json
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware summary (`STUDIO.bat check`)
+      description: Paste OS, GPU/VRAM, and RAM. (Do not paste any API keys!)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log tail
+      description: Paste the relevant error from `runtime/blender.log`, `runtime/ai.log`, or `runtime/services.log`. Never paste API keys.
+      render: text

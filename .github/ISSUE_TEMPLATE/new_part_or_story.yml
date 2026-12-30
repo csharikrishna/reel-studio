@@ -1,0 +1,29 @@
+name: New 3D Part or Story Idea
+description: Suggest or contribute a new 3D character, prop, place, pose, film, or example story.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - 3D Prop / Thing
+        - 3D Character / Person
+        - 3D Place
+        - Pose / Move / Film
+        - Example Story Plan
+        - Documentation / Feature
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What should it look like / what happens in the story?
+    validations:
+      required: true
+  - type: textarea
+    id: license
+    attributes:
+      label: Source & License (if using external 3D assets)
+      placeholder: Original procedural Blender clay / CC0 Poly Haven / etc.
