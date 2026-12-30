@@ -29,14 +29,22 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 
 ### Built-in 3D Characters, Props, Places & Films
 
-21 drop-in clay parts in [`parts/`](parts/) (auto-discovered, one Python file each):
+25 drop-in 3D parts in [`parts/`](parts/) (21 procedural clay parts + 4 real CC0 glTF 3D models via [`parts/_mesh.py`](parts/_mesh.py)):
 
 <p align="center">
   <img src="parts/overview.jpg" alt="Reel Studio 3D parts overview" width="760">
 </p>
 
+#### Real CC0 3D Props (Poly Haven, via `parts/_mesh.py`)
+
+Drop any `.glb`, `.gltf`, `.obj`, or `.fbx` model (from Poly Haven, Quaternius, Kenney, Poly Pizza, or Hugging Face TRELLIS/Hunyuan3D Spaces) into `assets/3d/` and wrap it in 10 lines of Python — see [`docs/3D-ASSETS.md`](docs/3D-ASSETS.md).
+
+<p align="center">
+  <img src="docs/screenshots/cc0-parts.jpg" alt="CC0 imported 3D parts: brass_diya, lantern, suitcase, rubber_duck" width="760">
+</p>
+
 - **6 base people + 3 roles:** girl, boy, woman, man, grandma, grandpa + astronaut, doctor, police
-- **40+ objects & living characters:** fridge, cat, dog, robot, alarm clock, phone, kettle, trophy, rocket, cow, elephant, auto rickshaw, mango, diya, lamp, cake, umbrella, and more
+- **44+ objects & living characters:** fridge, cat, dog, robot, alarm clock, phone, kettle, trophy, rocket, cow, elephant, auto rickshaw, mango, diya, lamp, cake, umbrella, **`brass_diya`**, **`lantern`**, **`suitcase`**, **`rubber_duck`**, and more
 - **14 places:** bedroom, living room, kitchen, classroom, office, street, shop, rooftop, park, plain, beach, clinic, moon, temple
 - **5 animated procedural films:** `clay_words`, `coin_rain`, `growth_bars`, `night_ride`, `school_run`
 
@@ -156,6 +164,7 @@ Native scripts and Romanized captions (`letters: "roman"`) are both supported us
 | Guide | What it covers |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Pipeline diagram, directory layout, CLI reference, logs & troubleshooting |
+| [`docs/3D-ASSETS.md`](docs/3D-ASSETS.md) | Importing `.glb`/`.gltf`/`.obj`/`.fbx` CC0 & AI-generated 3D assets + OpenRouter setup |
 | [`3D-GUIDE.md`](3D-GUIDE.md) | Complete manual for writing 3D stories and building new Blender parts |
 | [`AGENTS.md`](AGENTS.md) | Command and plan schema reference for coding assistants |
 | [`GET-STARTED.md`](GET-STARTED.md) | End-to-end prompt for creating your first original 3D reel |
