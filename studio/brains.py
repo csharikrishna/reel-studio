@@ -13,8 +13,8 @@ GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
 NVIDIA = "https://integrate.api.nvidia.com/v1"
 OLLAMA = "http://127.0.0.1:11434/v1"
 
-# Best first. Names change often, so each list is compared with what the service offers today.
-GEMINI_MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+# Ordered by latency, free-tier reliability, and JSON quality. Names change often, so each list is compared with what the service offers today.
+GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-lite-latest")
 NVIDIA_MODELS = ("moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b", "deepseek-ai/deepseek-v4.1-flash", "nvidia/nemotron-3-ultra-550b-a55b")
 SEES = re.compile(r"gemini|kimi-k3|glm-5|minimax-m3|-vl|vision|gemma-?[34]|qwen3\.?\d*-?(vl|omni)|gpt-[45]|claude|llava|pixtral", re.I)
 
@@ -112,9 +112,11 @@ def _chat(brain, model, system, user, images, cancelled, patient):
         for label, data in images:
             content += [{"type": "text", "text": label}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(data).decode()}}]
     payload = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}], "max_tokens": 32000, "response_format": {"type": "json_object"}}
+    timeout = 180 if patient or brain.name == "Ollama" else 60
+    attempts = 3 if patient else 2
     for option in ("response_format", "max_tokens", None):  # some models do not know an option: leave it out and ask again
         try:
-            reply = call(f"{brain.url}/chat/completions", payload, brain.headers(), brain.name, timeout=240, gap=brain.gap, attempts=3, cancelled=cancelled, patient=patient)
+            reply = call(f"{brain.url}/chat/completions", payload, brain.headers(), brain.name, timeout=timeout, gap=brain.gap, attempts=attempts, cancelled=cancelled, patient=patient)
             break
         except ServiceError as exc:
             if exc.kind != "other" or option is None:
