@@ -373,6 +373,7 @@ THINGS = {
 }
 ROUND = {"candle": 0.30, "cup": 0.225, "tiffin": 0.27, "plant": 0.33, "cake": 0.54, "pot": 0.44, "mango": 0.26, "balloon": 0.42, "bulb": 0.26}  # round bodies: their radius at the face
 PLAY_SIZE = {"phone": 1.7, "clock": 1.6, "cup": 2.6, "mango": 1.9, "bulb": 1.7, "candle": 1.25, "laptop": 1.5, "book": 1.6, "coin": 2.6, "tiffin": 1.5, "camera": 2.0, "bag": 1.3, "pot": 1.4, "gift": 1.3, "box": 1.3}  # small things are larger when they play a part
+FIT = set()   # their face follows the real surface, whatever its shape
 LIT = {"robot", "phone", "tv", "laptop"}  # as a character: switched on unless the form says otherwise
 BURNING = {"candle", "diya"}              # as an object: the same
 FLOOR = {"chair", "table", "tree", "washer", "dog", "tv"}  # never put on a table
@@ -401,6 +402,17 @@ class Thing:
                 if name == "dog":  # the mouth lies on the snout
                     plain = surface
                     surface = lambda x, h, plain=plain: min(plain(x, h), -0.52 - 0.136 * math.sqrt(max(1 - (x / 0.187) ** 2 - ((h + 0.17) / 0.133) ** 2, 0.0)) if abs(x) < 0.187 and abs(h + 0.17) < 0.133 else 0)
+            elif name in FIT:
+                from .model import Surface
+                front, seen = Surface(inside - before), {}
+
+                def surface(x, h, z=z, o=out, size=size):
+                    key = (round(x, 4), round(h, 4))
+                    if key not in seen:  # the nearest of a few places around it, so that nothing sinks into a dent
+                        near = [front.at(x + dx * size, z + h + dz * size) for dx, dz in ((0, 0), (0.05, 0), (-0.05, 0), (0, 0.05), (0, -0.05))]
+                        near = [y for y in near if y is not None and y < -o + 0.45 * size]
+                        seen[key] = min(near) if near else -o
+                    return seen[key]
             elif bend:
                 surface = lambda x, h, r=bend, o=out: -math.sqrt(max(r * r - x * x, 0.002)) - (o - r)
             else:

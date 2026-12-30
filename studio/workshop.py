@@ -61,10 +61,10 @@ def parts_command(options, tell):
         print(f"Written: {path}\nChange it, then run: parts {options.name} --check")
         return 0
     good, bad = parts.load()
-    if options.name and options.name not in good and f"{options.name}.py" not in bad:
+    if options.name and options.name not in good and not any(n.rsplit("/", 1)[-1] == f"{options.name}.py" for n in bad):
         raise StudioError(f"parts/{options.name}.py does not exist. New ones begin with: parts {options.name} --new thing")
     wanted = {n: f for n, f in good.items() if options.name in (None, n)}
-    faults = {n: w for n, w in bad.items() if options.name in (None, n[:-3])}
+    faults = {n: w for n, w in bad.items() if options.name in (None, n.rsplit("/", 1)[-1][:-3])}
     if not options.check and not options.look:
         for kind in parts.NEEDS:
             for name, facts in wanted.items():
@@ -85,6 +85,27 @@ def parts_command(options, tell):
             sheet = _sheet([pictures[n] for n in sorted(pictures)], [list(views)[n - 1] for n in sorted(pictures)], LOOKS / f"{name}.jpg")
             print(f"Pictures: {sheet}" if sheet else f"No pictures of {name}: {next(iter(failed.values()), '')}")
     return 1 if faults or any(result.values()) else 0
+
+
+def import_command(options, tell):
+    from . import library
+    result = library.bring(options.folder, tell, licence=options.licence.strip(), source=options.source.strip(), faces=not options.no_faces, clay=not options.original_colours, turn=options.turn, height=options.height, only=options.only)
+    for name, facts in result["added"].items():
+        print(f"ADDED   {name:24} height {facts['height']}{', can have a face and tell a story' if facts['face'] else ''}")
+    for name, why in result["skipped"].items():
+        print(f"SKIPPED {name}: {why}")
+    print(f"{len(result['added'])} models added, {len(result['skipped'])} left out." + (" Look at one with: parts NAME --look" if result["added"] else ""))
+    return 0 if result["added"] or all(w.startswith("already") for w in result["skipped"].values()) else 1
+
+
+def find_command(options, tell):
+    from . import library
+    found = library.find(" ".join(options.words), most=20)
+    for points, name, kind, about in found:
+        print(f"{points:4}  {kind:7} {name:22} {about}")
+    if not found:
+        print("Nothing fits. Import models with: import FOLDER, or write a part with: parts NAME --new thing")
+    return 0 if found else 1
 
 
 def _copied(path, plan):

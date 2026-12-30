@@ -353,7 +353,7 @@ def _source(one=None, used=None):
             seen[name] = helpers[name].read_text(encoding="utf-8-sig")
         for folder in {ROOT / "assets" / "3d" / m for m in re.findall(r"[\"']([\w.-]+)/[^\"'\n]+\.(?:glb|gltf|obj|fbx|usd|usda|usdc)[\"']", text)}:  # and the models they load
             seen[folder.name] = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.rglob("*")) if p.is_file()]
-    return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py"))]
+    return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py", "model.py"))]
 
 
 def stills(forms, cast, size, folder, tell=lambda text, part=0: None, cancelled=lambda: False, short=360, samples=12):
@@ -401,6 +401,24 @@ def dry_run(checks, folder, tell=lambda text, part=0: None, cancelled=lambda: Fa
     return {c["id"]: found.get(c["id"], [f"Blender stopped here. {_last_words()}"]) for c in checks}
 
 
+def measure(jobs, tell=lambda text, part=0: None, cancelled=lambda: False):
+    """Size of downloaded models and where a face fits: {id: {"size", "faces", "face"}}."""
+    if not installed():
+        install(tell, cancelled)
+    folder, found, waiting = RUNTIME / "looks", {}, list(jobs)
+    folder.mkdir(parents=True, exist_ok=True)
+    while waiting:
+        before = len(found)
+        for news in _run([], {}, 432, 768, 1, "CPU", folder, cancelled, measure=waiting):
+            if "measured" in news:
+                found[news.pop("measured")] = news
+                tell(f"Measuring the models ({len(found)} of {len(jobs)})", 0.1 + 0.85 * len(found) / len(jobs))
+        waiting = [j for j in waiting if j["id"] not in found]
+        if waiting and len(found) == before:  # this one brings Blender down: leave it out and go on
+            found[waiting.pop(0)["id"]] = {"failed_because": _last_words() or "Blender stopped"}
+    return found
+
+
 def _last_words():
     try:
         lines = [line for line in LOG.read_text(encoding="utf-8", errors="replace").splitlines() if "Error" in line or "error" in line]
@@ -409,10 +427,10 @@ def _last_words():
         return ""
 
 
-def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None):
+def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None, measure=None):
     """Start Blender once for all scenes and pass on what it says."""
     job = cache / "stage-job.json"
-    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
+    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "measure": measure, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
     with open(LOG, "wb") as log:
         process = subprocess.Popen([str(python()), str(ROOT / "studio" / "blender" / "worker.py"), str(job)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, env=_environment(), **quiet_window())
         lines, ended = [], threading.Event()

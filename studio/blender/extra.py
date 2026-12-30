@@ -39,6 +39,8 @@ def load(listed):
         if kind == "thing":
             face = getattr(module, "FACE", None)
             things.THINGS[name] = (module.build, module.HEIGHT, (face["at"], face["out"], face["size"]) if face else None)
+            if face and face.get("fit"):
+                things.FIT.add(name)
             if face and face.get("round"):
                 things.ROUND[name] = face["round"]
             if getattr(module, "HAND", None):

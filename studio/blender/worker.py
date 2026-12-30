@@ -49,6 +49,14 @@ def main():
     from blender import extra, scene as scenes
     job = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     extra.load(job.get("parts") or {})
+    if job.get("measure"):
+        from blender import model
+        for one in job["measure"]:
+            try:
+                say(measured=one["id"], **model.measure(one["file"], one["height"], one["widest"]))
+            except Exception as fault:
+                say(measured=one["id"], failed_because=f"{type(fault).__name__}: {str(fault)[:200]}")
+        return
     if job.get("check"):
         from blender import check
         for one in job["check"]:

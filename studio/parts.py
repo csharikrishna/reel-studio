@@ -1,5 +1,7 @@
 """New characters, objects, places, poses, movements and films for the 3D studio, one file each in the folder `parts`.
 
+Subfolders: `library` for imported models, `built` for what the studio built for a story, others as you like.
+
 The head of a part is plain data, so this file can read it without running it and without Blender. Everything that
 builds something runs later, inside Blender (studio/blender/extra.py). A faulty part is left out and explained."""
 import ast
@@ -53,7 +55,7 @@ def _read(path, taken):
         if not _number(facts.get("HEIGHT"), 0.05, 12):
             fault = "HEIGHT must be its height, 0.05 to 12. A child is 2.7 high."
         elif face is not None and not (isinstance(face, dict) and all(_number(face.get(k), -5, 12) for k in ("at", "out", "size"))):
-            fault = 'FACE must be {"at": height of the face, "out": how far in front of the middle, "size": 0.3 to 1.2}, with "round": radius for a round body.'
+            fault = 'FACE must be {"at": height of the face, "out": how far in front of the middle, "size": 0.3 to 1.2}, with "round": radius for a round body, or "fit": True for any other shape.'
         elif facts.get("ALIVE") and not face:
             fault = "ALIVE needs a FACE."
         elif functions["build"] != 2:
@@ -80,7 +82,7 @@ def _read(path, taken):
     elif kind == "film":
         if not _number(facts.get("SECONDS"), 1, 8):
             fault = "SECONDS must be 1 to 8."
-        elif facts.get("PLACE", "plain") not in stage.CORE["PLACES"] and facts.get("PLACE") is not None and not (HOME / f"{facts['PLACE']}.py").is_file():
+        elif facts.get("PLACE", "plain") not in stage.CORE["PLACES"] and facts.get("PLACE") is not None and not any(p.stem == facts["PLACE"] for p in files()):
             fault = f"PLACE {facts['PLACE']!r} does not exist."
         elif functions["build"] != 3:
             fault = "build needs three arguments: build(text, colour, frames)."
@@ -88,21 +90,25 @@ def _read(path, taken):
 
 
 def files():
-    return sorted(p for p in HOME.glob("*.py") if not p.name.startswith("_")) if HOME.is_dir() else []
+    """All part files: those in the folder itself, and those in its subfolders (library, built, packs)."""
+    if not HOME.is_dir():
+        return []
+    found = [*HOME.glob("*.py"), *HOME.glob("*/*.py")]
+    return sorted((p for p in found if not p.name.startswith("_") and not p.parent.name.startswith("_")), key=lambda p: (len(p.parts), str(p)))
 
 
 def load():
     """All parts: ({name: facts}, {file name: fault}). Reads again only when a file changed."""
     from . import stage
     found = files()
-    mark = [(p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in found]
+    mark = [(str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in found]
     if mark != _kept[0]:
         taken = {*stage.CORE["PEOPLE"], *stage.CORE["THINGS"], *stage.CORE["PLACES"], *stage.CORE["POSES"], *stage.CORE["MOVES"], *stage.LOOKS, "left", "right", "center", "none"}
         good, bad = {}, {}
         for path in found:
-            facts, fault = _read(path, taken)
+            facts, fault = _read(path, taken) if path.stem not in good else (None, f"there are two files with this name: {good[path.stem]['FILE'].relative_to(HOME)} is used.")
             if fault:
-                bad[path.name] = fault
+                bad[path.relative_to(HOME).as_posix()] = fault
             else:
                 good[path.stem] = facts
         _kept[:] = [mark, good, bad]

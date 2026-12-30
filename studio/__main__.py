@@ -85,6 +85,17 @@ def main():
     partser.add_argument("--new", metavar="KIND", help="write a small working file to start from: thing, person, place, pose, move or film")
     partser.add_argument("--check", action="store_true", help="build it in Blender without rendering and measure it, a few seconds each")
     partser.add_argument("--look", action="store_true", help="also take small pictures of it: runtime/looks/NAME.jpg")
+    bringer = commands.add_parser("import", help="bring a folder of downloaded 3D models into the studio, each with a face where one fits")
+    bringer.add_argument("folder", type=Path, help="a folder (with subfolders) or one .glb, .gltf, .fbx, .obj or .usd file")
+    bringer.add_argument("--licence", default="", help="the licence of these models, when no licence file lies next to them, for example CC0")
+    bringer.add_argument("--source", default="", help="where they come from, for example the web page; it is kept with the models")
+    bringer.add_argument("--only", default="", help="only models with one of these words in their name")
+    bringer.add_argument("--no-faces", action="store_true", help="do not look for a place for eyes and a mouth")
+    bringer.add_argument("--original-colours", action="store_true", help="keep the shiny look of the model instead of clay")
+    bringer.add_argument("--turn", type=float, default=0, help="degrees to turn them, when they do not look at the viewer: 90, 180 or 270")
+    bringer.add_argument("--height", type=float, default=0, help="height for all of them; a child is 2.7 high. Without it the studio guesses from the name")
+    finder = commands.add_parser("find", help="search everything the 3D studio has, for example: find small car")
+    finder.add_argument("words", nargs="+")
     looker = commands.add_parser("check-plan", help="check a 3D plan without rendering: words, rules, and whether every face is in the picture")
     looker.add_argument("plan", type=Path)
     looker.add_argument("--look", action="store_true", help="also take a small picture of every scene: runtime/looks/PLAN.jpg")
@@ -182,9 +193,9 @@ def main():
             from . import create
             print(create.request_text(wanted))
             return 0
-    if options.command in ("parts", "check-plan"):
+    if options.command in ("parts", "check-plan", "import", "find"):
         from . import workshop
-        return workshop.parts_command(options, printer()) if options.command == "parts" else workshop.plan_command(options, printer())
+        return {"parts": workshop.parts_command, "check-plan": workshop.plan_command, "import": workshop.import_command, "find": workshop.find_command}[options.command](options, printer())
     install.base(printer())
     if options.command == "setup":
         if options.stage:
