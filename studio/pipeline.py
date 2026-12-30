@@ -131,6 +131,10 @@ def make(folder, tell=None, cancelled=None):
         "video": str(output), "cover": str(cover), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
         "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began), "check": facts, "problems": problems, "notes": notes,
     }
+    raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    if raw.get("series"):
+        from . import series
+        series.remember(raw["series"], raw)
     progress.say("Done", 1)
     return result
 

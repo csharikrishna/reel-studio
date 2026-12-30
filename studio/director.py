@@ -8,7 +8,7 @@ import re
 import cv2
 import numpy as np
 
-from . import brains, builder, everyday, stage, stage_guide, stories, voice
+from . import brains, builder, everyday, packs, series as serial, stage, stage_guide, stories, voice
 from .common import StudioError
 from .motion import load_photo
 from .plan import CAMERAS, EFFECTS, LANGUAGES, LOOKS, MUSIC, TEMPO
@@ -142,12 +142,14 @@ def system_for(c):
 
 def _subject(c):
     """What the story is about, in words: with it the studio offers the fitting things of a large library first."""
-    return f"{c['idea'][:600]} {(c.get('concept') or {}).get('plot', '')}"
+    return f"{c['idea'][:600]} {(c.get('concept') or {}).get('plot', '')} {packs.words(c['pack']) if c.get('pack') else ''}"
 
 
 def _wishes(answer, c, tell=lambda t: None, cancelled=lambda: False):
     """In a 3D story: find or build what is missing, before anything is checked."""
     if c["world"] == "3d":
+        if c.get("series"):
+            serial.dress(c["series"], answer)
         c.setdefault("granted", []).extend(n for n in builder.grant(answer, lambda text, part=0: tell(text), cancelled, may_build=c.get("built", 0) < 1) if n not in c.get("granted", []))
         c["built"] = c.get("built", 0) + 1
 
@@ -160,16 +162,17 @@ def scene_count(seconds, photos=0, keep_photos=False):
     return max(count, min(photos, 12)) if keep_photos else count
 
 
-def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", can_create=True, can_change=True, wish="", study=None, mix="everyday", genres=(), closing=None, concept=None, tempo=None, world=None):
+def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", can_create=True, can_change=True, wish="", study=None, mix="everyday", genres=(), closing=None, concept=None, tempo=None, world=None, pack=None, series=None):
     """Everything the director needs to know. Returns (context, request, photos and frames to look at).
 
     `photos` are files; `use` is as_is, new_scenes or auto. `study` describes a reference video. `genres` are names
     from stories.GENRES, `concept` is a story idea that was already chosen, `closing` says whether a card with the
-    brand ends the video (None: only for business). With seconds=0 the director decides how long the story needs."""
+    brand ends the video (None: only for business). `pack` is a trade from the folder packs, `series` a name from my-series.
+    With seconds=0 the director decides how long the story needs."""
     genres = stories.clean(genres)
     auto, seconds = not seconds, seconds or (30 if genres == ["business"] else 45)
     idea = re.sub(r"[ \t]+", " ", idea or "").strip()[:4000]
-    if not idea and not photos and not concept and not [g for g in genres if g != "business"]:
+    if not idea and not photos and not concept and not pack and not series and not [g for g in genres if g != "business"]:
         raise StudioError("Say in a few words what the video is about, choose a genre, or add photos.")
     brand = {k: v for k, v in (brand or {}).items() if v and k in ("name", "tagline", "contact")}
     count = scene_count(seconds, len(photos), use == "as_is")
@@ -177,7 +180,7 @@ def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", c
         count = max(3, min(MOST - 2, round((seconds - 2) / min(max(study["cuts"], 2.2), 6))))
         count = max(count, min(len(photos), 12)) if use == "as_is" else count
     context = {"language": language, "mix": mix, "auto": auto, "photos": len(photos), "count": count, "seconds": seconds, "use": use, "can_create": can_create, "can_change": can_change,
-               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm", "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study}
+               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm", "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study, "pack": pack or None, "series": series or None}
     images = [(f"Photo {n}", small(load_photo(p))) for n, p in enumerate(photos[:12], 1)]
     if study:
         images += [(f"Reference video, frame {n} of {len(study['frames'])}", small(f, 512)) for n, f in enumerate(study["frames"], 1)]
@@ -304,6 +307,10 @@ def _brief(c):
     parts.append("BRAND\n" + ("\n".join(f"{k}: {v}" for k, v in brand.items()) if brand else "No brand name was given. Do not make one up."))
     if wish:
         parts.append(f"WISHES FOR STYLE\n{wish[:1000]}")
+    if c.get("series"):
+        parts.append(serial.brief(c["series"]))
+    if c.get("pack"):
+        parts.append(packs.brief(c["pack"]))
     if c["concept"]:
         parts.append(stories.brief(c["concept"]))
     else:
@@ -544,7 +551,7 @@ def _plan(answer, c, photos):
         end = None  # a story ends with its last line
     tags = [re.sub(r"[#\s]", "", str(t)) for t in post.get("hashtags") or []] if isinstance(post, dict) else []
     plan = {
-        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300)}, "mix": c["mix"],
+        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300), **({"joke": _cut(answer.get("joke"), 200)} if c.get("series") and answer.get("joke") else {})}, "mix": c["mix"],
         "cast": _cut(answer.get("cast"), 400), "language": c["language"],
         "look": _pick(answer.get("look"), LOOKS, "warm"), "music": _pick(answer.get("music"), MUSIC, stories.GENRES[genres[-1]][2] if genres else "warm"),
         "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
@@ -554,6 +561,8 @@ def _plan(answer, c, photos):
     }
     if c["world"] == "3d":
         stage.vary(plan)
+        if c.get("series"):
+            plan["series"] = serial.name_of(c["series"])
     return plan
 
 

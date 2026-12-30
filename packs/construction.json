@@ -1,0 +1,41 @@
+{
+ "name": "Construction and steel",
+ "for": "steel and TMT dealers, ready mix concrete, cement, builders, hardware shops",
+ "people": [
+  "builder",
+  "engineer",
+  "man",
+  "woman",
+  "grandpa",
+  "boy"
+ ],
+ "things": [
+  "steel_bar",
+  "tmt_bundle",
+  "cement_bag",
+  "concrete_mixer",
+  "truck_red",
+  "bulb",
+  "umbrella"
+ ],
+ "places": [
+  "construction_site",
+  "steel_yard",
+  "street",
+  "indian_home",
+  "rooftop"
+ ],
+ "ideas": [
+  "A steel bar explains why nobody will ever see it again, and why it is proud of that.",
+  "A cement bag is afraid of one drop of rain.",
+  "A concrete mixer cannot stop turning, not even at the wedding of its owner.",
+  "A house remembers the day when somebody saved a little money on the pillars.",
+  "Grandfather knocks on every wall before he buys. One day a wall knocks back."
+ ],
+ "ask": [
+  "Which products and brands do you really sell?",
+  "Which grades or sizes?",
+  "Where do you deliver, and how fast?"
+ ],
+ "rules": "No earthquake-proof, lifetime or strongest claims. Grades, tests, certificates, prices and delivery times only when the brief gives them. Prices of steel change every day: never write one unless it is given, with its date. People on a site wear a helmet."
+}

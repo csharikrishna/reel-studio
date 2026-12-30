@@ -6,7 +6,7 @@ import math
 import random
 
 from . import kit, things
-from .kit import ball, box, clay, glow, ring, rod, tube, turned
+from .kit import ball, box, clay, glow, rod, tube, turned
 from .people import COLOURS
 
 
@@ -161,7 +161,7 @@ def eid(time, inside):
     y, z = _hang(inside, 4.2)
     shine = glow((1.0, 0.72, 0.30), 3.5)
     tube([(0.95 + 0.50 * math.cos(a), y, 3.40 + 0.50 * math.sin(a)) for a in (k * 0.38 + 0.95 for k in range(12))], 0.10, shine, [0.15, 0.5, 0.8, 1, 1.15, 1.2, 1.2, 1.15, 1, 0.8, 0.5, 0.15])
-    for n, (x, h, c) in enumerate(((-1.12, 0.75, "teal"), (-0.35, 0.35, "gold"), (2.1, 0.8, "teal"), (-2.0, 0.4, "gold"), (3.0, 0.6, "purple"))):
+    for x, h, c in ((-1.12, 0.75, "teal"), (-0.35, 0.35, "gold"), (2.1, 0.8, "teal"), (-2.0, 0.4, "gold"), (3.0, 0.6, "purple")):
         tube([(x, y, 5.2), (x, y, z - h + 0.3)], 0.012, kit.ink())
         turned([(0, -0.34), (0.16, -0.30), (0.24, 0), (0.16, 0.26), (0.05, 0.36), (0, 0.38)], clay(COLOURS[c], 0.3, 0.03, metal=0.6), (x, y, z - h))
         ball(0.17, (x, y - 0.13, z - h), glow((1, 0.66, 0.28), 6), (0.8, 0.6, 1.1), detail=18)

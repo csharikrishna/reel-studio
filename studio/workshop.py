@@ -4,8 +4,8 @@ import json
 import cv2
 import numpy as np
 
-from . import enlarge, parts, plan as plans, stage, stage_guide
-from .common import ROOT, RUNTIME, SHAPES, StudioError
+from . import builder, enlarge, library, parts, plan as plans, stage, stage_guide
+from .common import PROJECTS, ROOT, RUNTIME, SHAPES, StudioError
 
 LOOKS = RUNTIME / "looks"
 
@@ -88,7 +88,6 @@ def parts_command(options, tell):
 
 
 def import_command(options, tell):
-    from . import library
     result = library.bring(options.folder, tell, licence=options.licence.strip(), source=options.source.strip(), faces=not options.no_faces, clay=not options.original_colours, turn=options.turn, height=options.height, only=options.only)
     for name, facts in result["added"].items():
         print(f"ADDED   {name:24} height {facts['height']}{', can have a face and tell a story' if facts['face'] else ''}")
@@ -98,8 +97,65 @@ def import_command(options, tell):
     return 0 if result["added"] or all(w.startswith("already") for w in result["skipped"].values()) else 1
 
 
+def build_command(options, tell):
+    from . import brains
+    name = builder.name_of(options.name)
+    if not name:
+        raise StudioError("Give it a short English name, for example samosa_cart.")
+    if options.request:
+        print(builder.request(name, options.about or name.replace("_", " "), options.kind, options.height))
+        return 0
+    if options.recipe:
+        try:
+            answer = brains.parse(options.recipe.read_text(encoding="utf-8-sig"), "The recipe")
+        except OSError as exc:
+            raise StudioError(f"{options.recipe} cannot be read.") from exc
+        faults = builder.make(name, options.kind, answer, tell)
+        for fault in faults:
+            print(f"FAULTY  {fault}")
+        if faults:
+            return 1
+    else:
+        builder.build(name, options.about or name.replace("_", " "), options.kind, options.height, tell)
+    print(f"Built: parts/built/{name}.py. Look at it with: parts {name} --look")
+    return 0
+
+
+def series_command(options, tell):
+    from . import series
+    if options.video:
+        if not options.name:
+            raise StudioError("Give the series a name: series raju-and-the-fridge --from FOLDER")
+        path = options.video.resolve()
+        for file in (path, path / "plan.json", PROJECTS / options.video / "plan.json"):
+            if file.is_file():
+                break
+        else:
+            raise StudioError(f"There is no video in {options.video}.")
+        file = series.start(options.name, json.loads(file.read_text(encoding="utf-8")), options.about)
+        print(f"Started: {file}\nWrite in \"is\" how each character is. The next episode: create \"what happens\" --series {file.stem}")
+        return 0
+    if options.name:
+        print(series.brief(options.name))
+        return 0
+    known = series.names()
+    for name, title in known.items():
+        print(f"{name:28} {title}, {len(series.load(name).get('episodes') or [])} episodes")
+    if not known:
+        print("No series yet. Start one with the characters of a finished 3D video: series NAME --from FOLDER")
+    return 0
+
+
+def packs_command(options, tell):
+    from . import packs
+    for name, pack in packs.load().items():
+        print(f"{name:14} {pack['name']}: {pack.get('for', '')}\n" + "".join(f"               ask first: {q}\n" for q in pack.get("ask", [])))
+    for fault in packs.faults():
+        print(f"FAULTY  {fault}")
+    return 1 if packs.faults() else 0
+
+
 def find_command(options, tell):
-    from . import library
     found = library.find(" ".join(options.words), most=20)
     for points, name, kind, about in found:
         print(f"{points:4}  {kind:7} {name:22} {about}")
@@ -131,6 +187,12 @@ def plan_command(options, tell):
         raise StudioError(f"{path} was not found.") from exc
     except ValueError as exc:
         raise StudioError(f"{path.name} is not valid JSON: {exc}") from exc
+    missing = builder.wishes(raw)
+    for name, wish in missing.items():
+        near = [n for _, n, _, _ in library.find(f"{name} {wish['about']}", (wish["kind"],), 3)]
+        print(f"MISSING {name}: {wish['about']}. " + (f"The studio has: {', '.join(near)}. " if near else "") + f"To build it: build {name} \"{wish['about']}\" --kind {wish['kind']} --request")
+    if missing:
+        return 1
     plan = plans.check(raw, path.parent)
     staged = {n: s["stage"] for n, s in enumerate(plan["scenes"], 1) if s["stage"]}
     if not staged:

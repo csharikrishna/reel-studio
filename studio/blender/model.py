@@ -236,8 +236,8 @@ def find_face(meshes, height, wide):
             depths = [front.at(x * size, z + h * size) for x, h in SPOTS]
             if None in depths or max(depths) - min(depths) > 0.34 * size:
                 continue
-            steps = [abs(front.at(x * size + 0.05 * size, z + h * size) - d) if front.at(x * size + 0.05 * size, z + h * size) is not None else 1 for (x, h), d in zip(SPOTS, depths)]
-            if max(steps) > 0.13 * size:  # an edge runs through the face
+            near = [(front.at((x + dx) * size, z + (h + dz) * size), d) for (x, h), d in zip(SPOTS[:5], depths) for dx, dz in ((0.055, 0), (-0.055, 0), (0, 0.055), (0, -0.055))]
+            if any(y is None or abs(y - d) > 0.13 * size for y, d in near):  # an edge runs through an eye or the mouth
                 continue
             even = 1 - (max(depths) - min(depths)) / (0.34 * size)
             score = size * (0.75 + 0.5 * z / height) * (0.6 + 0.4 * even)

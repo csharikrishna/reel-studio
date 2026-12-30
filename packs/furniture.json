@@ -1,0 +1,42 @@
+{
+ "name": "Furniture and home",
+ "for": "furniture showrooms, carpenters, interiors, bathroom and kitchen dealers, gifts and decoration",
+ "people": [
+  "carpenter",
+  "man",
+  "woman",
+  "grandma",
+  "grandpa",
+  "girl",
+  "teen_girl"
+ ],
+ "things": [
+  "sofa",
+  "armchair",
+  "wardrobe",
+  "lamp",
+  "chair",
+  "table",
+  "wall_clock",
+  "plant"
+ ],
+ "places": [
+  "showroom",
+  "living",
+  "bedroom",
+  "indian_home"
+ ],
+ "ideas": [
+  "A sofa has heard every family secret and is now to be exchanged.",
+  "A wardrobe is full, and she has nothing to wear.",
+  "Grandfather's armchair goes to the new flat. Grandfather does not.",
+  "A carpenter builds a table for four. They are two. He says nothing.",
+  "The show chair on which nobody may sit has one wish."
+ ],
+ "ask": [
+  "Which pieces or rooms is it about?",
+  "Material and who makes it",
+  "Showroom address, delivery, guarantee"
+ ],
+ "rules": "Wood kinds, guarantee, discounts, prices and delivery times only when the brief gives them. No \"lifetime\". Never call something hand made or solid wood unless it is said."
+}

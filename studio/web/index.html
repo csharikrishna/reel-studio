@@ -113,6 +113,8 @@ a{color:inherit}
     <section><p style="margin-bottom:8px" id="genre-label">What kind of video? Pick up to three, or none and be surprised.</p><div class="chips" id="genres" role="group" aria-labelledby="genre-label"></div></section>
     <section><label style="font-size:16px">What is it about? Add the facts it may use.<textarea id="idea" maxlength="4000" placeholder="A fridge that knows too much. Or your shop, your town, a question you always had. Leave it empty for a free choice."></textarea></label>
       <div style="margin-top:10px"><button id="invent" type="button">Give me story ideas</button></div></section>
+    <section><div class="row"><label>For a business<select id="pack"><option value="">No, just a story</option></select></label>
+      <label>Regular characters<select id="series"><option value="">New characters</option></select></label></div><p class="sub" id="series-note" hidden style="margin-top:8px"></p></section>
     <section id="stories" hidden aria-label="Story ideas"></section>
     <section>
       <div class="drop" id="idea-drop"><input id="idea-files" type="file" multiple accept="image/*" aria-label="Add real photos"><b>Add real photos</b><p class="sub">Optional. Your product, place or people.</p></div>
@@ -174,7 +176,7 @@ a{color:inherit}
 <aside id="stage">
   <div class="screen" id="screen"></div>
   <div><p id="name"></p><ul id="notes"></ul></div>
-  <div class="two" id="actions" hidden><button id="download" type="button">Download</button><button id="finish" type="button" hidden>Make the video</button><button class="quiet" id="edit" type="button">Edit scenes</button><button class="quiet" id="caption" type="button">Copy caption</button><button class="quiet" id="undo" type="button">Undo change</button><button class="quiet" id="folder" type="button">Open folder</button><button class="quiet" id="remove" type="button">Delete</button></div>
+  <div class="two" id="actions" hidden><button id="download" type="button">Download</button><button id="finish" type="button" hidden>Make the video</button><button class="quiet" id="edit" type="button">Edit scenes</button><button class="quiet" id="caption" type="button">Copy caption</button><button class="quiet" id="undo" type="button">Undo change</button><button class="quiet" id="keep" type="button" hidden>Keep these characters</button><button class="quiet" id="folder" type="button">Open folder</button><button class="quiet" id="remove" type="button">Delete</button></div>
   <form id="wish-box" hidden><input id="change" maxlength="2000" aria-label="What should be different?" placeholder="What should be different?"><button type="submit">Change it</button></form>
   <div class="offer" id="offer" hidden><p><b class="big" id="offer-title">Your graphics card can make AI video</b></p><p id="offer-text"></p><div><button id="install" type="button">Add AI video</button></div></div>
   <div id="shelf" aria-label="Your videos"></div>
@@ -194,7 +196,11 @@ a{color:inherit}
   <p class="sub" id="s-advice" style="margin-top:6px"></p>
   <label class="check" id="s-h3" style="margin-top:6px" hidden><input type="checkbox" id="s-accept"><span>Use MiniMax H3, the best free model. I have read and accept its <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE" target="_blank" rel="noopener">licence</a>: not for use in the US, EU, UK or South Korea, and commercial use has conditions.</span></label></div>
   <div><label>3D studio<select id="s-stage_quality"><option value="auto">Quality fits this computer</option><option value="draft">Draft, very fast</option><option value="good">Good</option><option value="high">High</option><option value="best">Best, slow</option></select></label>
-  <p class="sub" style="margin-top:6px">Clay figures built and filmed on this computer with Blender. Free, no key for the pictures, works without an AI graphics card.</p><button type="button" id="s-3d" style="margin-top:8px">Install the 3D studio (330 MB)</button></div>
+  <p class="sub" style="margin-top:6px">Clay figures built and filmed on this computer with Blender. Free, no key for the pictures, works without an AI graphics card.</p><button type="button" id="s-3d" style="margin-top:8px">Install the 3D studio (330 MB)</button>
+  <label class="check" style="margin-top:8px"><input type="checkbox" id="s-build_parts">When a story needs something new, let the director build it (a few more requests to your language model)</label>
+  <p style="margin-top:12px"><b>Add 3D models</b></p><p class="sub">A .zip with a pack of free models, or one .glb. For example from <a href="https://quaternius.com" target="_blank" rel="noopener">quaternius.com</a> or <a href="https://kenney.nl" target="_blank" rel="noopener">kenney.nl</a>. The studio sizes them and gives them a face.</p>
+  <label class="check" style="margin-top:6px"><input type="checkbox" id="models-free">These models are free for every use (CC0). Tick this only if the page says so</label>
+  <input type="file" id="models" accept=".zip,.glb" aria-label="Choose 3D models" style="margin-top:6px"><p class="sub" id="models-note" style="margin-top:4px"></p></div>
   <div id="s-light"><b>AI pictures on this computer</b><p class="sub" id="s-light-note" style="margin-top:4px"></p><div class="two" style="margin-top:8px"><button type="button" id="s-light-go">Add AI pictures (5.5 GB)</button><button type="button" id="s-light-clips">Add short moving clips (8 GB)</button></div></div>
   <details><summary>More services and choices</summary><div style="display:grid;gap:14px">
     <div class="row">
@@ -242,6 +248,12 @@ async function upload(file,name){
   const answer=await reply.json(); if(!reply.ok) throw Error(answer.error); return 'upload:'+answer.file;
 }
 function fail(message){$('error').textContent=message||'';$('error').hidden=!message}
+function choices(){ // trades and series, which may be new since the last look
+  const fill=(id,list)=>{const mark=JSON.stringify(list);if($(id).dataset.mark===mark)return;$(id).dataset.mark=mark;const v=$(id).value;$(id).replaceChildren($(id).options[0],...list.map(([value,name])=>new Option(name,value)));if(list.some(([value])=>value===v))$(id).value=v};
+  fill('pack',state.packs.map(p=>[p.id,p.name])); fill('series',state.series.map(s=>[s.id,s.title]));
+  const s=$('series').value,p=$('pack').value; $('series-note').hidden=!s&&!p; $('series-note').textContent=s?'The next episode, in the language of the series. Say what happens, or leave it empty.':p?'A 3D story from this trade. Write your real facts below: products, address, phone. Nothing is made up about your business.':'';
+  const j=[...state.jobs].reverse().find(j=>j.kind==='models'); if(j) $('models-note').textContent=j.state==='failed'?j.error:j.text;
+}
 const fetchState=async()=>{state=await call('/api/state');stage()};
 
 /* ---- the two ways to start */
@@ -265,9 +277,9 @@ async function addPhotos(files){
   for(const f of files){ if(photos.length>=12){fail('Use up to 12 photos.');break} const p={view:URL.createObjectURL(f),busy:true}; photos.push(p); drawThumbs();
     try{p.file=await upload(f);p.busy=false}catch(e){photos.splice(photos.indexOf(p),1);fail(e.message)} drawThumbs() }
 }
-const wishes=()=>({idea:$('idea').value,language:$('language').value,seconds:+$('seconds').value,shape:$('shape').value,voice:$('voice').value,look:$('look').value,music:$('music').value,tempo:$('tempo').value,world:$('world').value,mix:$('mix').value,captions:$('captions').value,letters:$('letters').value,wish:$('wish').value,genres,concept:story,closing:{yes:true,no:false}[$('card').value]??null,
+const wishes=()=>({idea:$('idea').value,language:$('language').value,seconds:+$('seconds').value,shape:$('shape').value,voice:$('voice').value,look:$('look').value,music:$('music').value,tempo:$('tempo').value,world:$('world').value,mix:$('mix').value,captions:$('captions').value,letters:$('letters').value,wish:$('wish').value,genres,concept:story,closing:{yes:true,no:false}[$('card').value]??null,pack:$('pack').value,series:$('series').value,
   use:state.abilities.from_photos.length?use:'as_is',photos:photos.map(p=>p.file),reference:reference?.file,hold:$('hold').checked&&!$('hold').parentElement.hidden,brand:brand(),logo:(logo||'').startsWith('upload:')?logo:null});
-const needSubject=()=>{if(!$('idea').value.trim()&&!photos.length&&!story&&!genres.some(g=>g!=='business')) throw Error('Pick a kind of video, or say what it is about.')};
+const needSubject=()=>{if(!$('idea').value.trim()&&!photos.length&&!story&&!$('pack').value&&!$('series').value&&!genres.some(g=>g!=='business')) throw Error('Pick a kind of video, or say what it is about.')};
 function drawGenres(){$('genres').replaceChildren(...state.genres.map(g=>{const b=make('button',{type:'button',textContent:g.name,ariaPressed:String(genres.includes(g.id))});b.onclick=()=>{genres=genres.includes(g.id)?genres.filter(x=>x!==g.id):[...genres,g.id].slice(-3);drawGenres()};return b}))}
 function drawStories(){
   $('stories').hidden=!stories.length;
@@ -349,7 +361,7 @@ function plan(){
     brand:{...b,logo},scenes:out,...(end?{end:{...(base.end||{}),title:b.name,say:$('closing').value.trim(),...(b.contact?{button:b.contact}:{})}}:{end:{}})};
 }
 function load({plan:raw,story},id){
-  project=id; base=Object.fromEntries(Object.entries(raw).filter(([k])=>['idea','post','style','voice_style','end','mix','cast','players'].includes(k)));
+  project=id; base=Object.fromEntries(Object.entries(raw).filter(([k])=>['idea','post','style','voice_style','end','mix','cast','players','sets','wishes','series'].includes(k)));
   scenes=raw.scenes.map((s,i)=>{const file=story[i]?.file||s.media||s.references?.[0]; return {say:s.say||'',media:s.media||null,references:s.references||null,picture:s.picture||'',motion:s.motion||'',take:s.take||1,recording:s.recording||null,stage:s.stage?structuredClone(s.stage):null,keep:{...s,title:i?s.title||'':''},view:file&&!isClip(file)?'/files/'+id+'/'+file:''}});
   tab('scenes'); const b=raw.brand||{}; $('headline').value=raw.scenes[0].title||''; $('language').value=raw.language||'en'; voices(raw.voice); speech(); $('captions').value=raw.captions||'auto'; $('tempo').value=raw.tempo||'natural'; $('letters').value=raw.letters||'spoken';
   for(const k of ['shape','look','visuals']) if(raw[k]) $(k).value=raw[k]==='ai'?'auto':raw[k];
@@ -370,7 +382,7 @@ function stage(){
   const waiting=active&&(watch||following===active.project||active.kind==='setup'||!video||!(video.ready||drawn)||active.project===current);
   const key=waiting?'wait':drawn?'board'+video.id+video.story:video&&video.ready?video.id+video.version:'none';
   if(key!==shownKey){
-    shownKey=key; boardNotes=[]; $('undo').hidden=$('caption').hidden=true;
+    shownKey=key; boardNotes=[]; $('undo').hidden=$('caption').hidden=$('keep').hidden=true;
     if(key==='wait'){const stop=make('button',{type:'button',id:'stop',textContent:'Stop'});stop.onclick=()=>call('/api/cancel',{id:stop.dataset.id});$('screen').replaceChildren(make('div',{className:'wait'},make('p',{className:'big',id:'w-title'}),make('p',{id:'w-text'}),make('div',{className:'track'},make('i',{id:'w-bar'})),stop))}
     else if(key==='none') $('screen').replaceChildren(make('div',{className:'wait'},make('p',{className:'big',textContent:'Your video appears here'}),make('p',{textContent:'Pick a kind of video, describe an idea, or both.'})));
     else{
@@ -381,7 +393,7 @@ function stage(){
         if(drawn) $('screen').replaceChildren(make('div',{id:'board'},...full.plan.scenes.map((s,i)=>{const f=full.story[i]?.file, box=make('div'); if(f&&!isClip(f)) box.style.backgroundImage='url("/files/'+id+'/'+f+'?v='+video.story+'")'; return make('figure',{},box,make('figcaption',{textContent:(i+1)+'. '+(s.say||s.title||'')}))})));
         const post=full.plan.post||{}, text=[post.caption,(post.hashtags||[]).map(t=>'#'+t).join(' ')].filter(Boolean).join('\n\n');
         $('caption').hidden=!text; $('caption').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('caption').textContent='Copied'}catch{prompt('Copy the caption:',text)}setTimeout(()=>$('caption').textContent='Copy caption',1500)};
-        $('undo').hidden=!full.can_undo; stage();
+        $('undo').hidden=!full.can_undo; $('keep').hidden=!Object.keys(full.plan.players||{}).length||!!full.plan.series; stage();
       }).catch(()=>{});
     }
   }
@@ -405,7 +417,7 @@ async function refresh(){
   try{
     state=await call('/api/state');
     if(!filled){filled=true;voices();drawGenres();speech();drawThumbs();const b=state.settings.brand||{};$('b-name').value=b.name||'';$('b-tagline').value=b.tagline||'';$('b-contact').value=b.contact||'';color=b.color||'';if(color)$('b-color').value=color;$('closing').value=closings.en;}
-    stage();
+    choices(); stage();
   }catch(e){if(state){$('notes').replaceChildren(make('li',{textContent:'The studio is closed. Start it again to continue.'}))}}
   setTimeout(refresh,state&&state.jobs.some(j=>['running','waiting'].includes(j.state))?700:2500);
 }
@@ -418,6 +430,7 @@ $('reference').onchange=async()=>{const f=$('reference').files[0];if(!f)return;f
 $('no-reference').onclick=()=>{reference=null;$('reference').value='';$('no-reference').hidden=true};
 $('add').onclick=()=>{scenes.push({say:''});drawScenes()};
 $('invent').onclick=async()=>{const b=$('invent');fail();b.disabled=true;b.textContent='Inventing stories, about a minute';try{if(!state.directors.length){openSettings();throw Error('Add a Gemini or NVIDIA key first.')}if(photos.some(p=>p.busy))throw Error('A photo is still loading. Try again in a moment.');needSubject();story=null;stories=(await call('/api/ideas',wishes())).ideas;drawStories();$('stories').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){fail(e.message)}b.disabled=false;b.textContent=stories.length?'Give me other ideas':'Give me story ideas'};
+$('pack').onchange=$('series').onchange=()=>{stories=[];story=null;drawStories();choices()};
 $('language').onchange=()=>{stories=[];story=null;drawStories();const v=$('voice').value;voices(v);speech();if(!$('closing').value||Object.values(closings).includes($('closing').value))$('closing').value=closings[$('language').value]};
 $('b-color').oninput=()=>{color=$('b-color').value;$('auto-color').textContent='From photos'};
 $('auto-color').onclick=()=>{color='';$('auto-color').textContent='Automatic'};
@@ -433,6 +446,7 @@ $('go').onclick=async()=>{
 };
 const act=(id,work)=>{$(id).onclick=async()=>{try{fail();await work();await fetchState()}catch(e){fail(e.message);$('error').scrollIntoView({block:'nearest'})}}};
 act('finish',async()=>{const a=await call('/api/again',{project:current});following=a.project});
+act('keep',async()=>{const name=prompt('A name for this series, in English letters. The same characters and rooms come back in every episode, and remember what happened.');if(!name)return;await call('/api/series',{project:current,name});$('keep').hidden=true});
 act('undo',async()=>{const a=await call('/api/undo',{project:current});following=a.project;if(project===current)fresh()});
 $('wish-box').onsubmit=async e=>{e.preventDefault();const wish=$('change').value.trim();if(!wish)return;try{const a=await call('/api/change',{project:current,wish,hold:!$('finish').hidden});following=a.project;$('change').value='';if(project===current){fresh();tab('idea')}await fetchState()}catch(x){fail(x.message)}};
 $('download').onclick=()=>{location.href='/files/'+current+'/video.mp4?download'};
@@ -440,6 +454,7 @@ $('edit').onclick=async()=>{try{load(await call('/api/plan/'+current),current)}c
 $('folder').onclick=()=>call('/api/open',{project:current}).catch(e=>fail(e.message));
 let sure=0;$('remove').onclick=async()=>{if(!sure){$('remove').textContent='Delete for good?';sure=setTimeout(()=>{sure=0;$('remove').textContent='Delete'},3000);return}clearTimeout(sure);sure=0;$('remove').textContent='Delete';try{await call('/api/delete',{project:current});if(project===current)fresh();current=null;await fetchState()}catch(e){fail(e.message)}};
 for(const [id,clips] of [['s-light-go',false],['s-light-clips',true]]) $(id).onclick=async()=>{try{await call('/api/install-light',{clips});$('settings').close();fetchState()}catch(e){say(e.message,true)}};
+$('models').onchange=async()=>{const f=$('models').files[0];if(!f)return;$('models-note').textContent='Loading '+f.name;try{const file=(await upload(f)).replace('upload:','');await call('/api/models',{file:'upload:'+file,name:f.name,free:$('models-free').checked})}catch(e){$('models-note').textContent=e.message}$('models').value=''};
 $('s-3d').onclick=async()=>{try{await call('/api/install-3d',{});$('settings').close();fetchState()}catch(e){say(e.message,true)}};
 $('install').onclick=async()=>{await call('/api/install-ai',{});fetchState()};
 
@@ -453,14 +468,14 @@ const say=(text,bad)=>{$('s-said').hidden=!text||bad;$('s-error').hidden=!text||
 function openSettings(){
   const s=state.settings; $('s-model').replaceChildren(new Option('Automatic'+(state.computer.ai_pick?' ('+state.models.find(m=>m.id===state.computer.ai_pick).name+')':''),'auto'),...state.models.map(m=>new Option(m.name+(m.fits?'':' (too heavy for this computer)'),m.id)));
   if(![...$('s-model').options].some(o=>o.value===s.ai_model))$('s-model').append(new Option(s.ai_model,s.ai_model)); $('s-model').value=s.ai_model;
-  plain.forEach(k=>$('s-'+k).value=s[k]); $('s-review').checked=s.review; $('s-scene_sounds').checked=s.scene_sounds; $('s-goal').value=s.ai_goal; $('s-accept').checked=s.accept_h3; $('s-ai').hidden=!state.computer.ai_possible; $('s-advice').textContent=state.computer.ai_advice; $('s-h3').hidden=s.ai_goal!=='best'||!state.models.some(m=>m.terms&&m.fits); $('s-3d').hidden=state.installed.stage; $('s-light').hidden=!state.computer.light_possible||state.installed.ai; $('s-light-note').textContent=state.installed.light?(state.installed.light_clips?'Pictures and short clips are made here with free models.':'Pictures are made here with a free model. Clips are slow on small graphics cards: try one before you rely on them.'):state.computer.light_advice; $('s-light-go').hidden=state.installed.light; $('s-light-clips').hidden=!state.installed.light||state.installed.light_clips; secrets.forEach(k=>{$('k-'+k).value='';$('k-'+k).placeholder=s.saved.includes(k+'_key')?'Saved':''}); note(); say(''); $('s-results').hidden=true; $('settings').showModal();
+  plain.forEach(k=>$('s-'+k).value=s[k]); $('s-review').checked=s.review; $('s-scene_sounds').checked=s.scene_sounds; $('s-build_parts').checked=s.build_parts; $('s-goal').value=s.ai_goal; $('s-accept').checked=s.accept_h3; $('s-ai').hidden=!state.computer.ai_possible; $('s-advice').textContent=state.computer.ai_advice; $('s-h3').hidden=s.ai_goal!=='best'||!state.models.some(m=>m.terms&&m.fits); $('s-3d').hidden=state.installed.stage; $('s-light').hidden=!state.computer.light_possible||state.installed.ai; $('s-light-note').textContent=state.installed.light?(state.installed.light_clips?'Pictures and short clips are made here with free models.':'Pictures are made here with a free model. Clips are slow on small graphics cards: try one before you rely on them.'):state.computer.light_advice; $('s-light-go').hidden=state.installed.light; $('s-light-clips').hidden=!state.installed.light||state.installed.light_clips; secrets.forEach(k=>{$('k-'+k).value='';$('k-'+k).placeholder=s.saved.includes(k+'_key')?'Saved':''}); note(); say(''); $('s-results').hidden=true; $('settings').showModal();
 }
 const note=()=>{const m=state.models.find(m=>m.id===$('s-model').value);$('s-model-note').textContent=m?m.note+' Licence: '+m.license+'. Download: about '+m.download+' GB.':state.computer.ai_advice};
 $('open-settings').onclick=$('need-go').onclick=openSettings; $('s-model').onchange=note; $('s-goal').onchange=()=>{$('s-h3').hidden=$('s-goal').value!=='best'||!state.models.some(m=>m.terms&&m.fits)};
 $('s-openrouter').onclick=()=>{$('s-writer_url').value='https://openrouter.ai/api/v1';if(!$('s-writer_model').value)$('s-writer_model').value='google/gemini-helium-latest';$('k-writer').focus();say('OpenRouter preset filled. Paste your OpenRouter key and press Save.');};
 document.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{const n=b.dataset.test;if(!$('k-'+n).value&&!state.settings.saved.includes(n+'_key')){say('Paste the key first.',true);return}b.disabled=true;say('Testing');try{say((await call('/api/test-key',{name:n,key:$('k-'+n).value})).text)}catch(e){say(e.message,true)}b.disabled=false});
 async function keep(){
-  const d={ai_model:$('s-model').value,review:$('s-review').checked,scene_sounds:$('s-scene_sounds').checked,ai_goal:$('s-goal').value,accept_h3:$('s-accept').checked}; plain.forEach(k=>d[k]=$('s-'+k).value); secrets.forEach(k=>{if($('k-'+k).value)d[k+'_key']=$('k-'+k).value});
+  const d={ai_model:$('s-model').value,review:$('s-review').checked,scene_sounds:$('s-scene_sounds').checked,build_parts:$('s-build_parts').checked,ai_goal:$('s-goal').value,accept_h3:$('s-accept').checked}; plain.forEach(k=>d[k]=$('s-'+k).value); secrets.forEach(k=>{if($('k-'+k).value)d[k+'_key']=$('k-'+k).value});
   await call('/api/settings',d);await fetchState();voices($('voice').value);drawThumbs();
 }
 $('s-save').onclick=async()=>{try{await keep();$('settings').close()}catch(e){say(e.message,true)}};

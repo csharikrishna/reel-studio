@@ -8,6 +8,8 @@ import shutil
 import struct
 import time
 import urllib.parse
+import zipfile
+from pathlib import Path
 
 from . import parts, stage
 from .common import ROOT, RUNTIME, StudioError, write_json
@@ -15,6 +17,7 @@ from .common import ROOT, RUNTIME, StudioError, write_json
 MODELS = {".glb", ".gltf", ".obj", ".fbx", ".usd", ".usda", ".usdc"}
 STORE, HOME = ROOT / "assets" / "3d", parts.HOME / "library"
 LARGEST = 60_000_000            # bytes of one model with its pictures
+UNPACKED = 3_000_000_000         # bytes of a whole .zip
 FREE = re.compile(r"CC0|Creative Commons Zero|public domain", re.I)
 
 # Heights in the studio, where a child is 2.7 and a cup 0.45. The first word that is part of a name counts.
@@ -123,6 +126,39 @@ def _files(path):
     return inside
 
 
+def unpack(archive, folder):
+    """Take models, their pictures and licence texts out of a .zip, and nothing else."""
+    wanted = MODELS | {".bin", ".mtl", ".png", ".jpg", ".jpeg", ".tga", ".webp", ".txt", ".md", ""}
+    try:
+        with zipfile.ZipFile(archive) as box:
+            inside = [i for i in box.infolist() if not i.is_dir() and Path(i.filename).suffix.lower() in wanted and "__MACOSX" not in i.filename]
+            if sum(i.file_size for i in inside) > UNPACKED:
+                raise StudioError("This archive is too large. Unpack it yourself and import the folder that you need.")
+            for item in inside:
+                target = (folder / item.filename.replace("\\", "/")).resolve()
+                if folder.resolve() not in target.parents or ":" in item.filename:
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with box.open(item) as source, open(target, "wb") as out:
+                    shutil.copyfileobj(source, out)
+    except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError) as exc:
+        raise StudioError(f"{archive.name} cannot be unpacked: {exc}") from exc
+
+
+def told(result):
+    """The result of an import in one sentence."""
+    added, skipped = result["added"], result["skipped"]
+    faces = sum(f["face"] for f in added.values())
+    text = f"{len(added)} models added, {faces} of them can play a part."
+    unknown = sum("licence is unknown" in why for why in skipped.values())
+    if unknown:
+        text += f" {unknown} left out because no free licence was found next to them."
+    elif skipped:
+        name, why = next(iter(skipped.items()))
+        text += f" {len(skipped)} left out, for example {name}: {why}."
+    return text
+
+
 PART = '''"""{title}: an imported 3D model. Licence: {licence}. See assets/3d/{name}/SOURCE.json."""
 from blender.model import load_asset
 
@@ -141,6 +177,15 @@ def bring(folder, tell=lambda text, part=0: None, cancelled=lambda: False, licen
     folder = folder.resolve()
     if not folder.exists():
         raise StudioError(f"{folder} was not found.")
+    if folder.suffix.lower() == ".zip":
+        opened = RUNTIME / "unpacked" / f"{time.time_ns()}"
+        opened.mkdir(parents=True)
+        try:
+            tell("Unpacking", 0.02)
+            unpack(folder, opened)
+            return bring(opened, tell, cancelled, licence, source or folder.name, faces, clay, turn, height, only, limit)
+        finally:
+            shutil.rmtree(opened, ignore_errors=True)
     found = [folder] if folder.is_file() else sorted(p for p in folder.rglob("*") if p.suffix.lower() in MODELS and p.is_file())
     top = folder.parent if folder.is_file() else folder
     better = {}
@@ -227,9 +272,12 @@ def bring(folder, tell=lambda text, part=0: None, cancelled=lambda: False, licen
 
 # ------------------------------------------------------------------- finding
 
-LIKE = ("car taxi vehicle jeep sedan", "auto rickshaw tuktuk", "truck lorry tempo", "bike motorcycle scooter motorbike", "sofa couch settee", "home house", "shop store stall market", "hospital clinic doctor", "food meal snack", "dish plate thali", "computer laptop", "mobile phone smartphone",
+LIKE = ("car truck bus van vehicle jeep", "car taxi vehicle jeep sedan", "auto rickshaw tuktuk", "truck lorry tempo", "bike motorcycle scooter motorbike", "sofa couch settee", "home house", "shop store stall market", "hospital clinic doctor", "food meal snack", "dish plate thali", "computer laptop", "mobile phone smartphone",
         "fridge refrigerator", "kid child boy girl", "cup mug tea coffee chai", "tree plant", "street road", "temple mandir shrine", "school classroom", "cement concrete construction", "steel rod bar metal iron tmt", "bed cot mattress", "bag suitcase luggage", "money cash coin rupee", "sea beach ocean shore", "field farm village", "restaurant hotel cafe dhaba", "lamp light lantern")
-_same = {w: set(group.split()) for group in LIKE for w in group.split()}
+_same = {}
+for _group in LIKE:
+    for _word in _group.split():
+        _same.setdefault(_word, set()).update(_group.split())
 PLAIN = {"a", "an", "the", "of", "with", "and", "in", "on", "for", "to", "is", "it", "its", "that", "small", "big", "old", "new", "model", "imported", "one", "red", "blue", "green", "yellow", "white", "black"}
 
 

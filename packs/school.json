@@ -1,0 +1,44 @@
+{
+ "name": "School and education",
+ "for": "schools, special needs centres, tuition, colleges, training",
+ "people": [
+  "teacher",
+  "student",
+  "girl",
+  "boy",
+  "teen_girl",
+  "teen_boy",
+  "toddler",
+  "woman",
+  "man"
+ ],
+ "things": [
+  "pencil",
+  "globe",
+  "book",
+  "bag",
+  "clock",
+  "laptop",
+  "tiffin"
+ ],
+ "places": [
+  "classroom",
+  "playground",
+  "indian_home",
+  "bedroom",
+  "street"
+ ],
+ "ideas": [
+  "A pencil gets shorter with every answer, and is happy about it.",
+  "The school bag knows what is really in it: one stone, two letters, no homework.",
+  "A globe is asked by a boy where he is on it.",
+  "A father does the homework and gets four out of ten.",
+  "The empty chair in the third row is not empty every day for the same reason."
+ ],
+ "ask": [
+  "Which classes or courses?",
+  "What do parents ask you most often?",
+  "When are admissions, and how does one apply?"
+ ],
+ "rules": "No marks, ranks, results or jobs promised. No child is laughed at, compared or shown as a problem. Children with special needs are children first: no pity, no miracle, no \"normal\". Fees, results and awards only when the brief gives them. No real pupils."
+}

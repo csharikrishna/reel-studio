@@ -110,6 +110,7 @@ def check(raw, base):
     }
     from . import stage
     plan["players"], faults = stage.players(raw.get("players"))
+    _text(raw.get("series"), "series", 60)
     plan["sets"], wrong = stage.sets(raw.get("sets"))
     faults += wrong
     scenes = raw.get("scenes")

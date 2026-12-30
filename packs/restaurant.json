@@ -1,0 +1,43 @@
+{
+ "name": "Restaurant and food",
+ "for": "restaurants, hotels, tiffin centres, bakeries, sweet shops, cafes",
+ "people": [
+  "chef",
+  "waiter",
+  "woman",
+  "man",
+  "grandma",
+  "girl",
+  "teen_boy"
+ ],
+ "things": [
+  "dosa",
+  "thali",
+  "biryani_pot",
+  "cup",
+  "cake",
+  "kettle",
+  "tiffin",
+  "plate"
+ ],
+ "places": [
+  "restaurant",
+  "shop",
+  "kitchen",
+  "indian_home",
+  "street"
+ ],
+ "ideas": [
+  "A dosa has eleven minutes to live and wants to be eaten by somebody who puts the phone away.",
+  "The last idli on the plate, and two people who are too polite.",
+  "A biryani pot has a secret that the chef's mother took to the kitchen every Friday.",
+  "A waiter knows what every guest will order. Until table four.",
+  "A tiffin box travels two hours to say one sentence."
+ ],
+ "ask": [
+  "Your dish that people come back for",
+  "What makes it yours: a recipe, a person, a place?",
+  "Address, opening hours, delivery"
+ ],
+ "rules": "No best, No. 1 or most famous. Healthy, organic, pure veg, home made and prices only when the brief gives them. Say veg or non-veg correctly. Food looks best close, in warm light."
+}

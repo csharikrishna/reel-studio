@@ -1,0 +1,44 @@
+{
+ "name": "Hospital and clinic",
+ "for": "hospitals, dentists, child and skin clinics, therapy centres, pharmacies",
+ "people": [
+  "doctor",
+  "nurse",
+  "grandma",
+  "grandpa",
+  "woman",
+  "man",
+  "girl",
+  "boy",
+  "toddler"
+ ],
+ "things": [
+  "tooth",
+  "brain",
+  "heart",
+  "medicine_bottle",
+  "ambulance",
+  "teddy",
+  "clock"
+ ],
+ "places": [
+  "clinic",
+  "ward",
+  "living",
+  "indian_home",
+  "bedroom"
+ ],
+ "ideas": [
+  "A tooth keeps a diary of what happens after dinner.",
+  "A teddy bear waits outside the doctor's room and is braver than the father.",
+  "The medicine bottle that was taken exactly once and then forgotten tells its story.",
+  "A grandmother says her knee is fine. Her chair knows better.",
+  "An ambulance is proud of the day nobody called."
+ ],
+ "ask": [
+  "Which treatment or department is it about?",
+  "What may a patient expect at the first visit?",
+  "Opening hours and phone number"
+ ],
+ "rules": "Never promise a cure, a result, a number of healed people or that something does not hurt. No before and after. No fear: worry is met with a calm next step. Say \"ask your doctor\" where a decision is needed. Never show a real patient or invent one as a customer. Name doctors, degrees and equipment only when the brief gives them."
+}

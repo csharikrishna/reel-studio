@@ -83,6 +83,16 @@ def rain(seconds):
     return (bed * (0.018 / rms) * env).astype(np.float32)
 
 
+def step(number=0, heavy=1.0):
+    """One soft footstep on the studio floor."""
+    n = int(0.11 * RATE)
+    t = np.arange(n) / RATE
+    noise = np.random.default_rng(40 + number % 4).standard_normal(n)
+    sole = _bandpass(noise, 180, 1500) * np.exp(-t * 62)
+    body = np.sin(2 * np.pi * (78 + 6 * (number % 3)) * t) * np.exp(-t * 48) * 0.6
+    return _stereo((sole * 0.55 + body) * np.minimum(1, t / 0.003) * 0.17 * heavy)
+
+
 def cues_for_scene(scene):
     """Return list of (stereo_audio, absolute_start_seconds) foley cues for one 3D scene."""
     stage = scene.get("stage")
@@ -96,6 +106,15 @@ def cues_for_scene(scene):
     people = stage.get("people") or []
     if any(p.get("does") == "jump" for p in people):
         out.append((boing(), start + min(0.35, length * 0.25)))
+
+    # Footsteps, while somebody really walks in or out (the picture: stage.StageShot)
+    for p in people:
+        for wish in ("enters", "leaves"):
+            if p.get(wish):
+                run = p[wish] == "run"
+                lasts, apart = (0.75, 0.19) if run else (1.25, 0.36)
+                begin = 0.30 if wish == "enters" else max(length - lasts - 0.45, 0.4)
+                out += [(step(n, 1.25 if run else 1.0), start + begin + n * apart) for n in range(int(lasts / apart))]
 
     # Warm glow arrival cue when a lamp/diya/candle is lit in glow/lamp mode
     lit_prop = any(t.get("what") in ("diya", "candle", "lamp", "brass_diya", "lantern") and t.get("on", True) for t in (stage.get("things") or []))

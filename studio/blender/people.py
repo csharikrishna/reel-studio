@@ -252,7 +252,7 @@ class Figure:
         if "turban" in self.extras:
             cloth = clay(COLOURS["orange"], 0.9, 0.2, 20)
             ball(0.66, (0, 0.10, 0.38), cloth, (1.02, 1.0, 0.76))
-            for k, (z, r, lean) in enumerate(((0.38, 0.60, 0.10), (0.53, 0.56, -0.12), (0.67, 0.46, 0.10), (0.79, 0.31, -0.08))):
+            for z, r, lean in ((0.38, 0.60, 0.10), (0.53, 0.56, -0.12), (0.67, 0.46, 0.10), (0.79, 0.31, -0.08)):
                 kit.ring(r, 0.115, (0, 0.08, z), cloth, (0.18, lean, 0))
         if "scarf" in self.extras:                               # over the head, open around the face
             cloth = clay(COLOURS["teal"], 0.95, 0.2, 26)

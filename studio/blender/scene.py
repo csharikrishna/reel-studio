@@ -149,8 +149,14 @@ class Actor:
         if self.person:
             if self.form.get("holds") == "umbrella":
                 return self.figure.head_z + self.figure.lift + 1.62
-            high = 0.30 if self.figure.style == "spiky" or {"turban", "helmet", "crown"} & set(self.figure.extras) else 0.22 if self.figure.style in ("puffs", "wisp") else 0.0
-            return 1.62 if self.figure.base == "lie" else self.figure.head_z + self.figure.lift + 0.72 + high
+            if self.figure.base == "lie":
+                return 1.62
+            if not hasattr(self, "_hat"):                         # tall hair and hats need room above the head
+                bpy.context.view_layer.update()
+                head = self.figure.head.matrix_world.inverted()
+                tops = [(head @ part.matrix_world @ Vector(c)).z for part in kit.family(self.figure.head) if part.type == "MESH" and not part.hide_render for c in part.bound_box]
+                self._hat = max(max(tops, default=0.72), 0.72)
+            return self.figure.head_z + self.figure.lift + (self._hat + 0.06 if self._hat > 0.86 else 0.72)
         return self.thing.height * self.size
 
     def wide(self):
