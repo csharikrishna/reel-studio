@@ -1,15 +1,11 @@
 """Procedural foley & scene SFX generator for Reel Studio.
 
 Everything here is synthesised in memory (no external licensing restrictions, works 100% offline).
-Triggered automatically inside pipeline.py when `scene_sounds` is enabled, or via custom files in assets/sfx/."""
-import re
-from pathlib import Path
-
+Triggered automatically inside pipeline.py when `scene_sounds` is enabled."""
 import numpy as np
 
-from .common import ASSETS, RATE
-
-SFX_DIR = ASSETS / "sfx"
+from . import stage as studio
+from .common import RATE
 
 
 def _lowpass(signal, cutoff):
@@ -87,17 +83,6 @@ def rain(seconds):
     return (bed * (0.018 / rms) * env).astype(np.float32)
 
 
-def _word_time(scene, word):
-    plain = lambda t: re.sub(r"[^\w\u0900-\u0dff]", "", str(t).lower())
-    target = plain(word)
-    if not target:
-        return None
-    for w, start, _ in scene.get("words") or ():
-        if plain(w) == target:
-            return float(start)
-    return None
-
-
 def cues_for_scene(scene):
     """Return list of (stereo_audio, absolute_start_seconds) foley cues for one 3D scene."""
     stage = scene.get("stage")
@@ -106,10 +91,6 @@ def cues_for_scene(scene):
     out = []
     start = float(scene.get("start", 0.0))
     length = float(scene.get("length", 2.0))
-
-    # Weather ambience
-    if stage.get("weather") == "rain":
-        out.append((rain(length), start))
 
     # Character bounce/jump cue
     people = stage.get("people") or []
@@ -125,9 +106,7 @@ def cues_for_scene(scene):
     # Timed `then` cue on the exact spoken word
     then = stage.get("then")
     if isinstance(then, dict):
-        when = _word_time(scene, then.get("on", ""))
-        if when is None:
-            when = start + length * 0.55
+        when = start + studio.moment(scene)  # word times count from the start of the scene, sounds from the start of the video
         if then.get("light") == "dark" or any(p.get("on") is False for p in (then.get("people") or [])):
             out.append((click(), when))
         elif then.get("light") in ("lamp", "glow"):
@@ -136,3 +115,17 @@ def cues_for_scene(scene):
             out.append((pop(), when))
 
     return out
+
+
+def cues(timeline):
+    """All sounds of a video. Rain goes on over the cuts between scenes that follow each other."""
+    out, wet = [], None
+    for scene in timeline:
+        if scene.get("stage"):
+            out += cues_for_scene(scene)
+        if (scene.get("stage") or {}).get("weather") == "rain":
+            wet = [wet[0] if wet else scene["start"], scene["start"] + scene["length"]]
+        elif wet:
+            out.append((rain(wet[1] - wet[0]), wet[0]))
+            wet = None
+    return out + ([(rain(wet[1] - wet[0]), wet[0])] if wet else [])

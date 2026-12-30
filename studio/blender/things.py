@@ -373,7 +373,8 @@ THINGS = {
 }
 ROUND = {"candle": 0.30, "cup": 0.225, "tiffin": 0.27, "plant": 0.33, "cake": 0.54, "pot": 0.44, "mango": 0.26, "balloon": 0.42, "bulb": 0.26}  # round bodies: their radius at the face
 PLAY_SIZE = {"phone": 1.7, "clock": 1.6, "cup": 2.6, "mango": 1.9, "bulb": 1.7, "candle": 1.25, "laptop": 1.5, "book": 1.6, "coin": 2.6, "tiffin": 1.5, "camera": 2.0, "bag": 1.3, "pot": 1.4, "gift": 1.3, "box": 1.3}  # small things are larger when they play a part
-LIT = {"robot", "phone", "tv", "laptop"}  # switched on unless the form says otherwise
+LIT = {"robot", "phone", "tv", "laptop"}  # as a character: switched on unless the form says otherwise
+BURNING = {"candle", "diya"}              # as an object: the same
 FLOOR = {"chair", "table", "tree", "washer", "dog", "tv"}  # never put on a table
 HAND = {"teddy": 0.95, "umbrella": 1.0, "balloon": 0.9, "book": 0.85, "letter": 0.95, "laptop": 0.7, "gift": 0.72, "box": 0.72, "cake": 0.72, "phone": 0.62, "candle": 0.52, "bag": 0.7, "pot": 0.72, "kite": 0.9, "clock": 0.68, "cat": 0.62, "dog": 0.62, "plant": 0.7}
 

@@ -71,7 +71,7 @@ On first launch, Reel Studio installs an isolated Python environment and voice m
 # Install the 3D studio (downloads Blender, ~330 MB)
 cmd /c STUDIO.bat setup --3d
 
-# Verify hardware and all 21 3D parts
+# Verify hardware and all 25 3D parts
 cmd /c STUDIO.bat check
 cmd /c STUDIO.bat parts --check
 

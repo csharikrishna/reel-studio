@@ -104,4 +104,4 @@ On a **4 GB VRAM GPU** (like GTX 1650):
 Reel Studio's director (`studio/brains.py`) supports **Gemini** directly and **OpenRouter** (or any OpenAI-compatible API) via Settings:
 
 - **Gemini:** Add your free key in Settings → **Gemini key**.
-- **OpenRouter:** Set `writer_url` to `https://openrouter.ai/api/v1`, `writer_key` to your OpenRouter key, and `writer_model` to your preferred model (for example `google/gemini-2.5-flash` or `qwen/qwen-2.5-72b-instruct`).
+- **OpenRouter:** Set `writer_url` to `https://openrouter.ai/api/v1`, `writer_key` to your OpenRouter key, and `writer_model` to your preferred model (for example `google/gemini-helium-latest`; see openrouter.ai/models for what is available and what it costs).

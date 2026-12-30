@@ -468,9 +468,8 @@ def _sound(plan, timeline, total, beat, cache, clips):
     moves = [(sound, at) for sound, at in moves if sound is not air or round(at + 0.15, 2) not in cuts_quiet]
     places = []
     if settings()["scene_sounds"]:
+        places += sfx.cues(timeline)
         for scene in timeline:
-            if scene.get("stage"):
-                places.extend(sfx.cues_for_scene(scene))
             if scene["sound"] and scene["index"] in clips:
                 heard = render.scene_sound(clips[scene["index"]], min(scene["length"] + 0.15, total - scene["start"]))
                 if heard is not None:

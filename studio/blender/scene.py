@@ -103,7 +103,7 @@ class Actor:
         self.handle = fig.handle
         self.handle.location = self.home + Vector((0, 0, move.get("up", 0)))
         self.handle.rotation_euler = (0, 0, self.turn)
-        thing = self._hold(what if what in things.THINGS else None, form.get("holds_colour") or "", bool(form.get("holds_on", what in ("candle", "diya", "phone", "lamp"))))
+        thing = self._hold(what if what in things.THINGS else None, form.get("holds_colour") or "", bool(form.get("holds_on", what in things.BURNING | {"phone", "lamp"})))
         if thing:
             thing.handle.parent = self.handle
             big = things.HAND.get(what, 0.8)
@@ -212,7 +212,7 @@ class Scene:
             name = form.get("what")
             if name not in things.THINGS:
                 continue
-            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in ("candle", "diya"))), face=form.get("face"), tall=form.get("tall"))
+            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in things.BURNING)), face=form.get("face"), tall=form.get("tall"))
             thing.form, thing.size = form, float(form.get("size") or 1.0) * (1.25 if form.get("at") == "table" and thing.height < 0.7 else 1.0)
             thing.handle.scale = (thing.size,) * 3
             self.props.append(thing)

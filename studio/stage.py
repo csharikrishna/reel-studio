@@ -347,6 +347,12 @@ def _source(one=None, used=None):
         if name in good and name not in seen:
             seen[name] = good[name]["FILE"].read_text(encoding="utf-8-sig")
             todo |= set(re.findall(r"\w+", seen[name])) & set(good)  # a part may use another one
+    helpers = {p.stem: p for p in parts.HOME.glob("_*.py")}  # shared code of parts, such as _mesh.py
+    for text in list(seen.values()):
+        for name in set(re.findall(r"\w+", text)) & set(helpers):
+            seen[name] = helpers[name].read_text(encoding="utf-8-sig")
+        for folder in {ROOT / "assets" / "3d" / m for m in re.findall(r"[\"']([\w.-]+)/[^\"'\n]+\.(?:glb|gltf|obj|fbx|usd|usda|usdc)[\"']", text)}:  # and the models they load
+            seen[folder.name] = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.rglob("*")) if p.is_file()]
     return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py"))]
 
 
@@ -519,6 +525,25 @@ class _Phase:
             self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) for m in one["move"]]})
 
 
+def moment(scene):
+    """Seconds into the scene when its `then` happens: on the word the form names, else in the middle.
+    The picture and its sound both use this."""
+    words = scene["words"]
+    wish = re.sub(r"[^\w\s]", "", str((scene["stage"].get("then") or {}).get("on") or "")).lower().split()
+    said = [re.sub(r"[^\w]", "", w[0]).lower() for w in words]
+    for n in range(len(said)):
+        if wish and said[n:n + len(wish)] == wish:
+            return max(words[n][1] - 0.10, 0.25)
+    for n, word in enumerate(said):
+        if wish and word == wish[-1]:
+            return max(words[n][1] - 0.10, 0.25)
+    if len(words) > 2:
+        gaps = [(words[n + 1][1] - words[n][2], words[n][2]) for n in range(len(words) - 1) if 0.25 < (words[n][2]) / scene["length"] < 0.75]
+        if gaps and max(gaps)[0] > 0.18:  # a natural stop in the middle
+            return max(gaps)[1]
+    return scene["length"] * 0.45
+
+
 class StageShot(motion.PhotoShot):
     """Plays one 3D scene: a slow camera move with real depth, blinking, small movements, and the change on its word."""
 
@@ -537,7 +562,7 @@ class StageShot(motion.PhotoShot):
         self.outside_rain = info["weather"] == "rain" and not info["inside"]
         self.steps, self.turn, then = [], None, info.get("then")
         if then:
-            self.turn = self._moment(scene)
+            self.turn = moment(scene)
             if then.get("full"):
                 second = enlarge.read(folder / then["full"])
                 self.phases.append(_Phase(folder, second, then["actors"], factor, then.get("flames"), then.get("light")))
@@ -556,22 +581,6 @@ class StageShot(motion.PhotoShot):
         self.rain = _rain(size) if self.outside_rain else None
         yy, xx = np.mgrid[0:self.canvas_size[1] // 8, 0:self.canvas_size[0] // 8].astype(np.float32)
         self.haloes = {id(p): np.clip(sum(np.exp(-(((xx * 8 / self.canvas_size[0] - f[0]) / 0.75) ** 2 + ((yy * 8 / self.canvas_size[1] - f[1]) / 0.5) ** 2)) for f in p.flames), 0, 1) if p.flames else None for p in self.phases}
-
-    def _moment(self, scene):
-        """When the change happens: on the word the form names, else in the middle."""
-        wish = re.sub(r"[^\w\s]", "", str((scene["stage"].get("then") or {}).get("on") or "")).lower().split()
-        said = [re.sub(r"[^\w]", "", w[0]).lower() for w in self.words]
-        for n in range(len(said)):
-            if wish and said[n:n + len(wish)] == wish:
-                return max(self.words[n][1] - 0.10, 0.25)
-        for n, word in enumerate(said):
-            if wish and word == wish[-1]:
-                return max(self.words[n][1] - 0.10, 0.25)
-        if len(self.words) > 2:
-            gaps = [(self.words[n + 1][1] - self.words[n][2], self.words[n][2]) for n in range(len(self.words) - 1) if 0.25 < (self.words[n][2]) / scene["length"] < 0.75]
-            if gaps and max(gaps)[0] > 0.18:  # a natural stop in the middle
-                return max(gaps)[1]
-        return scene["length"] * 0.45
 
     def _blinks(self, number, t):
         chance = np.random.default_rng(self.seed * 31 + number)

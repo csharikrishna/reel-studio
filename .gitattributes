@@ -1,0 +1,14 @@
+# STUDIO.bat keeps its Windows line ends in the repository, so that "Download ZIP" works too.
+*.bat -text
+*.sh text eol=lf
+*.command text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.jpg binary
+*.png binary
+*.gif binary
+*.mp4 binary
+*.onnx binary
+*.bin binary
+*.ttf binary

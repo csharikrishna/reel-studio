@@ -47,6 +47,7 @@ def load(listed):
                 things.PLAY_SIZE[name] = module.PLAY_SIZE
             if getattr(module, "ON", False):
                 things.LIT.add(name)
+                things.BURNING.add(name)
             if getattr(module, "FLOOR", False):
                 things.FLOOR.add(name)
         elif kind == "person":

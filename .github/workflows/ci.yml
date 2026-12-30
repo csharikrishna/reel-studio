@@ -19,6 +19,17 @@ jobs:
       - name: Compile Python modules (syntax check)
         run: python -m compileall -q studio parts scripts
 
+      - name: Check that the launchers can be started after a clone
+        run: |
+          test -x studio.sh && test -x STUDIO.command
+          grep -q $'\r' STUDIO.bat
+
+      - name: Install the studio's packages
+        run: python -m pip install -q -r requirements.txt
+
+      - name: Test parts, stories, sound timing and the render cache (no Blender needed)
+        run: python tests/basics.py
+
       - name: Validate story JSON plans
         run: |
           python - <<'EOF'

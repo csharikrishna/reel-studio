@@ -18,7 +18,7 @@ Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, a
 **Part 1: set up**
 
 1. Run `cmd /c STUDIO.bat setup --3d` with a timeout of at least 30 minutes. It brings its own Python, voices and Blender into this folder. If a download breaks, run it again: it continues.
-2. Run `cmd /c STUDIO.bat parts --check`. All 21 parts must say OK. Do not render any example. Then run `cmd /c STUDIO.bat check` and remember `gpu`, `ram_gb`, `ai_advice` and `light_advice` for the end.
+2. Run `cmd /c STUDIO.bat parts --check`. All 25 parts must say OK. Do not render any example. Then run `cmd /c STUDIO.bat check` and remember `gpu`, `ram_gb`, `ai_advice` and `light_advice` for the end.
 
 **Part 2: a new story**
 
