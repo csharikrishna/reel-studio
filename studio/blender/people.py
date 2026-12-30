@@ -24,6 +24,9 @@ TYPES = {
     "man": (1.02, 1.98, 2.60, 1.12, "side", "black", "shirt", "blue", "grey"),
     "grandma": (0.88, 1.80, 2.40, 1.06, "bun", "white", "saree", "purple", "cream"),
     "grandpa": (0.90, 1.82, 2.43, 1.06, "bald", "white", "kurta", "cream", "white"),
+    "toddler": (0.46, 1.10, 1.70, 0.92, "wisp", "black", "tshirt", "orange", "sky"),
+    "teen_girl": (0.86, 1.72, 2.34, 0.98, "ponytail", "black", "salwar", "pink", "cream"),
+    "teen_boy": (0.88, 1.76, 2.38, 1.02, "spiky", "black", "hoodie", "red", "blue"),
 }
 # eyes, inner and outer end of the brows (up is +), mouth: shape, width, lift of the corners, opening
 FACES = {
@@ -33,6 +36,8 @@ FACES = {
     "proud": ("shut", 0.03, 0.03, ("line", 0.15, 0.055, 0)), "sleepy": ("half", 0.01, -0.03, ("line", 0.07, 0.0, 0)), "asleep": ("shut", 0, 0, ("line", 0.11, 0.032, 0)),
     "worried": ("open", 0.065, -0.03, ("wave", 0.09, -0.01, 0)), "thinking": ("open", 0.055, -0.04, ("side", 0.09, 0.02, 0)), "love": ("arc", 0.03, 0.0, ("line", 0.15, 0.065, 0)),
     "smirk": ("half", 0.0, 0.045, ("side", 0.13, 0.055, 0)), "shocked": ("wide", 0.09, 0.07, ("open", 0.11, 0.0, 0.13)), "talking": ("open", 0.015, 0, ("open", 0.10, 0.01, 0.05)),
+    "excited": ("wide", 0.06, 0.04, ("open", 0.16, 0.06, 0.11)), "bored": ("half", -0.005, -0.02, ("line", 0.09, -0.02, 0)), "confused": ("open", 0.08, -0.03, ("side", 0.08, -0.02, 0)), "shy": ("open", 0.05, -0.03, ("line", 0.085, 0.030, 0)),
+    "relieved": ("shut", 0.05, -0.02, ("open", 0.08, 0.03, 0.035)), "disgusted": ("half", -0.06, 0.03, ("wave", 0.11, -0.04, 0)), "wink": ("wink", 0.02, 0.02, ("line", 0.16, 0.065, 0)), "determined": ("open", -0.055, 0.02, ("line", 0.09, 0.012, 0)),
 }
 WEAR = {}   # people from the folder parts: what they wear
 LEGS = {}   # poses from the folder parts that also move the legs
@@ -86,7 +91,11 @@ class Face:
         if blink and eyes in ("open", "wide", "half"):
             eyes = "shut"
         dx, dz = look[0] * 0.035 * u, look[1] * 0.030 * u
+        both = eyes
         for n, s in enumerate((-1, 1)):
+            eyes = ("open" if n == 0 or blink else "arc") if both == "wink" else both
+            if blink and both == "wink":
+                eyes = "shut" if n == 0 else "arc"
             x, z = s * 0.215 * u + dx, -0.02 * u + dz
             big = {"wide": 1.22, "half": 0.95}.get(eyes, 1.0)
             opened = eyes in ("open", "wide", "half")
@@ -157,35 +166,56 @@ class Figure:
             ball(0.10, (s * 0.62, -0.02, -0.06), self.skin, (0.5, 1, 1.2))
         ball(0.052, (0, -0.605, -0.115), self.skin, detail=24)
         hair = self.hair
-        if self.style == "bald":
+        covered = {"turban", "scarf", "helmet"} & set(self.extras)
+        style = "plain" if covered and self.style != "bald" else self.style   # nothing pokes through the cloth
+        if style == "bald":
             for s in (-1, 1):
                 for a, z, r in ((0.10, -0.02, 0.17), (0.32, 0.02, 0.19), (0.50, -0.06, 0.18)):
                     ball(r, (s * (0.60 - a * 0.42), a * 0.95, z), hair, (0.75, 1, 1.1))
             ball(0.26, (0, 0.52, -0.08), hair, (1.3, 0.6, 0.8))
         else:
             ball(0.665, (0, 0.105, 0.075), hair, (1.03, 0.98, 1.0), detail=56)
-            if self.style in ("braids", "bun", "long"):
+            if style in ("braids", "bun", "long"):
                 for s in (-1, 1):
                     ball(0.30, (s * 0.27, -0.37, 0.44), hair, (1.15, 0.62, 0.55), (0, s * 0.42, s * 0.35))
-            if self.style == "short":
+            if style == "short":
                 for x, y, z, r, t in ((-0.34, -0.36, 0.40, 0.24, -0.3), (-0.06, -0.44, 0.47, 0.25, 0.0), (0.24, -0.41, 0.43, 0.25, 0.3), (0.44, -0.24, 0.34, 0.20, 0.5)):
                     ball(r, (x, y, z), hair, (1.1, 0.62, 0.62), (0, t, 0))
-            if self.style == "side":
+            if style == "side":
                 ball(0.40, (0.14, -0.33, 0.47), hair, (1.15, 0.55, 0.46), (0, 0.30, 0.10))
                 ball(0.22, (-0.36, -0.30, 0.42), hair, (0.9, 0.62, 0.62), (0, -0.55, -0.35))
-            if self.style == "curly":
+            if style == "spiky":
+                for k in range(11):
+                    a = math.pi * (k + 0.5) / 11
+                    x, y = 0.50 * math.cos(a), -0.42 * math.sin(a) + 0.10
+                    for back, tall in ((0.0, 0.30 + 0.12 * (k % 2)), (0.32, 0.24 + 0.10 * ((k + 1) % 2))):
+                        tube([(x * 0.92, y + back, 0.46), (x * 1.02 + 0.03, y + back - 0.09, 0.50 + tall * 0.62), (x * 1.10 + 0.12, y + back - 0.17, 0.52 + tall)], 0.125, hair, [1.25, 0.85, 0.05])
+            if style == "wisp":
+                tube([(0, -0.10, 0.68), (0.04, -0.16, 0.86), (0.16, -0.20, 0.90)], 0.07, hair, [1.2, 0.9, 0.3])
+            if style in ("ponytail", "puffs"):
+                for s in (-1, 1):
+                    ball(0.30, (s * 0.27, -0.37, 0.44), hair, (1.15, 0.62, 0.55), (0, s * 0.42, s * 0.35))
+                band = clay(COLOURS["red"], 0.6, 0.05)
+                if style == "ponytail":
+                    kit.ring(0.10, 0.045, (0.10, 0.60, 0.42), band, (1.2, 0, 0))
+                    tube([(0.10, 0.62, 0.44), (0.42, 0.82, 0.30), (0.74, 0.62, -0.20), (0.70, 0.42, -0.72)], 0.17, hair, [0.7, 1.15, 1.1, 0.25])
+                else:
+                    for s in (-1, 1):
+                        kit.ring(0.12, 0.045, (s * 0.52, 0.08, 0.46), band, (0, s * 0.7, 0))
+                        ball(0.27, (s * 0.66, 0.08, 0.62), hair, detail=30)
+            if style == "curly":
                 for k in range(26):
                     a, h = k * 2.4, 0.20 + 0.52 * ((k * 7) % 26) / 26
                     r = math.sqrt(max(0.46 - h * h, 0.02))
                     if r * math.sin(a) > -0.42 or h > 0.42:
                         ball(0.17, (r * math.cos(a), r * math.sin(a) * 0.95 + 0.05, h), hair, detail=24)
-            if self.style == "bun":
+            if style == "bun":
                 ball(0.27, (0, 0.66, 0.10), hair, (1, 0.85, 0.95))
-            if self.style == "long":
+            if style == "long":
                 ball(0.50, (0, 0.36, -0.42), hair, (1.12, 0.55, 1.35))
                 for s in (-1, 1):
                     ball(0.17, (s * 0.60, 0.05, -0.42), hair, (0.72, 1, 2.5))
-            if self.style == "braids":
+            if style == "braids":
                 for s in (-1, 1):
                     knots = [(s * (0.60 + 0.02 * k), 0.10 - 0.012 * k, -0.22 - 0.150 * k) for k in range(6)]
                     for k, at in enumerate(knots):
@@ -219,6 +249,34 @@ class Figure:
             for k in range(7):
                 a = 2 * math.pi * k / 7
                 ball(0.075, (0.36 * math.cos(a), 0.02 + 0.36 * math.sin(a), 0.78), gold, (0.8, 0.8, 2.0), detail=20)
+        if "turban" in self.extras:
+            cloth = clay(COLOURS["orange"], 0.9, 0.2, 20)
+            ball(0.66, (0, 0.10, 0.38), cloth, (1.02, 1.0, 0.76))
+            for z, r, lean in ((0.38, 0.60, 0.10), (0.53, 0.56, -0.12), (0.67, 0.46, 0.10), (0.79, 0.31, -0.08)):
+                kit.ring(r, 0.115, (0, 0.08, z), cloth, (0.18, lean, 0))
+        if "scarf" in self.extras:                               # over the head, open around the face
+            cloth = clay(COLOURS["teal"], 0.95, 0.2, 26)
+            ball(0.74, (0, 0.17, 0.06), cloth, (1.02, 0.98, 1.02), detail=48)
+            tube([(-0.42, -0.42, 0.40), (0, -0.52, 0.52), (0.42, -0.42, 0.40), (0.62, -0.26, 0.0), (0.44, -0.34, -0.42), (0, -0.40, -0.60), (-0.44, -0.34, -0.42), (-0.62, -0.26, 0.0), (-0.42, -0.42, 0.40)], 0.085, cloth)
+        if "helmet" in self.extras:
+            shell = clay(COLOURS["yellow"], 0.35, 0.03)
+            turned([(0.68, 0.0), (0.70, 0.05), (0.66, 0.22), (0.54, 0.40), (0.32, 0.53), (0, 0.58)], shell, (0, 0.06, 0.36))
+            kit.ring(0.70, 0.05, (0, 0.0, 0.38), shell, (0.05, 0, 0))
+            tube([(0, -0.56, 0.60), (0, -0.28, 0.88), (0, 0.10, 0.96), (0, 0.50, 0.82)], 0.075, shell)
+        if "flowers" in self.extras:                              # jasmine in the hair
+            for k in range(9):
+                a = math.pi * k / 8
+                ball(0.075, (0.42 * math.cos(a), 0.55 + 0.06 * math.sin(a), 0.36 + 0.30 * math.sin(a)), clay((0.80, 0.78, 0.68), 0.9, 0.1), detail=14)
+            for s in (-1, 1):
+                ball(0.085, (s * 0.55, -0.02, 0.36), clay((0.80, 0.78, 0.68), 0.9, 0.1), detail=14)
+        if "earrings" in self.extras:
+            for s in (-1, 1):
+                kit.ring(0.055, 0.018, (s * 0.635, -0.05, -0.23), clay((0.80, 0.50, 0.12), 0.25, 0, metal=1), (math.pi / 2, 0, 0.4 * s))
+        if "headphones" in self.extras:
+            dark = clay((0.04, 0.04, 0.05), 0.4, 0.03)
+            tube([(-0.68, 0.02, 0.0), (-0.52, 0.02, 0.56), (0, 0.02, 0.78), (0.52, 0.02, 0.56), (0.68, 0.02, 0.0)], 0.05, dark)
+            for s in (-1, 1):
+                ball(0.19, (s * 0.68, -0.01, -0.05), clay(COLOURS["red"], 0.4, 0.05), (0.55, 1, 1.15), detail=28)
         brows = self.hair if self.style != "bald" else clay(HAIR["white"], 0.6, 0.1)
         if self.wear and hasattr(self.wear, "head"):
             self.wear.head(self)
@@ -244,6 +302,8 @@ class Figure:
         top = hip + rise
         self.lift = top - self.shoulder  # how much lower everything above the hips is
         skirt = self.clothes in ("dress", "saree")
+        kurta = self.clothes in ("kurta", "salwar")
+        open_, plain = self.clothes in ("jacket", "waistcoat"), self.clothes in ("tshirt", "hoodie")
         self.limbs = {}
         if self.clothes == "dress":
             if floor:
@@ -263,11 +323,28 @@ class Figure:
             turned([(0, hip + 0.18), (0.40 * w, hip + 0.20), (0.36 * w, hip + 0.42), (0.385 * w, top - 0.22), (0.31 * w, top - 0.06), (0.17, top + 0.02), (0, top + 0.03)], self.bottom)
             self._pallu(hip, top, w)
         else:
-            long = self.clothes == "kurta"
+            long = kurta
             low = hip - (0.42 if long and base == "stand" else 0.10)
             flare = 0.50 if long else 0.40
             turned([(0, low + 0.03), (flare * w, low), ((flare + 0.02) * w, low + 0.05), (0.395 * w, hip + 0.22), (0.385 * w, top - 0.26), (0.32 * w, top - 0.07), (0.19, top + 0.01), (0, top + 0.02)], self.top)
-            for k in range(3 if long else 4):
+            if open_:                                             # a light shirt shows between the two sides of the coat
+                ball(0.24, (0, -0.285 * w, hip + 0.56 * rise), self.cream, (0.66, 0.62, 1.60 * rise / 0.96), detail=36)
+                for s in (-1, 1):
+                    tube([(s * 0.05, -0.41 * w, hip + 0.16 * rise), (s * 0.15, -0.40 * w, hip + 0.60 * rise), (s * 0.17, -0.29 * w, top - 0.05)], 0.050, self.top)
+                if self.clothes == "jacket":
+                    ball(0.055, (0, -0.415 * w, top - 0.17), self.bottom, (1, 0.7, 0.9), detail=20)
+                    tube([(0, -0.430 * w, top - 0.22), (0, -0.452 * w, hip + 0.36 * rise)], 0.040, self.bottom, [0.8, 1.3])
+            if self.clothes == "tshirt":                          # a stripe across the chest
+                turned([(0.388 * w, hip + 0.42 * rise), (0.402 * w, hip + 0.44 * rise), (0.404 * w, hip + 0.60 * rise), (0.386 * w, hip + 0.62 * rise)], self.cream, steps=0)
+            if self.clothes == "hoodie":
+                kit.ring(0.27, 0.085, (0, 0.03, top + 0.02), self.top, (0.18, 0, 0))
+                ball(0.22, (0, -0.31 * w, hip + 0.26 * rise), self.top, (1.25, 0.5, 0.62), detail=32)
+                for s in (-1, 1):
+                    tube([(s * 0.09, -0.30, top - 0.06), (s * 0.10, -0.405 * w, top - 0.30)], 0.016, self.cream)
+            if self.clothes == "salwar":                          # the scarf: a loop at the neck, both ends over the back
+                for s in (-1, 1):
+                    tube([(0, -0.415 * w, top - 0.34), (s * 0.20, -0.33 * w, top - 0.10), (s * 0.27, 0.02, top + 0.03), (s * 0.24, 0.36 * w, top - 0.30), (s * 0.24, 0.46 * w, hip + 0.10)], 0.075, self.bottom, [1, 1, 1, 1.2, 1.5])
+            for k in range(0 if plain or open_ or self.clothes == "salwar" else 3 if long else 4):
                 z = top - 0.16 - 0.15 * k
                 ball(0.022, (0, -0.372 * w - 0.012 + 0.05 * (k == 0), z), self.cream, detail=16)
         if self.clothes != "saree":
@@ -349,6 +426,8 @@ class Figure:
         spots = {"base": base, "up": 0.0, "lean": 0.0, "turn": 0.0, "head": tuple(head)}
         for s in (-1, 1):
             x, y, z, out = hands(s, top, head_z, self.hip + lift)
+            if self.hip < 0.5:                                    # short arms
+                x, y, z = x * 0.88, y * 0.88 - 0.04, top + (z - top) * 0.74
             hand = (x, y, z)
             root = (s * 0.31 * w, -0.02, top - 0.13)
             mid = tuple((a + b) / 2 for a, b in zip(root, hand))
@@ -384,6 +463,32 @@ class Figure:
                 spots[f"leg{s}"] = ((s * 0.18, 0.0, hip + 0.02), tuple(knee), (foot[0], foot[1] + 0.06, foot[2] + 0.05))
                 spots[f"foot{s}"] = tuple(foot)
         return spots
+
+    def stride(self, spots, phase, run=False, free=True):
+        """One moment of walking, `phase` from 0 to 2 pi is two steps. The foot on the ground moves back as fast as the
+        body moves forward, so nothing slides. Returns the points and how high the body is."""
+        long, high = self.reach(run), 0.34 if run else 0.20
+        hip = self.hip
+        for s in (-1, 1):
+            a = (phase + (0 if s > 0 else math.pi)) % (2 * math.pi)
+            if a < math.pi:
+                y, z = -long + 2 * long * a / math.pi, 0.0
+            else:
+                y, z = long * math.cos(a - math.pi), high * math.sin(a - math.pi)
+            if self.clothes in ("saree", "dress"):               # small steps under a skirt
+                y, z = y * (0.40 if self.clothes == "saree" else 0.7), z * 0.3
+            spots[f"leg{s}"] = ((s * 0.18, 0.0, hip + 0.02), (s * 0.19, y * 0.5 - 0.06 - z * 0.9, hip * 0.52 + z * 0.55), (s * 0.19, y + 0.06, 0.16 + z))
+            spots[f"foot{s}"] = (s * 0.20, y, 0.11 + z)
+            if free:                                              # the arms swing against the legs
+                root = spots[f"root{s}"]
+                hand = (s * 0.47, -y * (1.0 if run else 0.75) - 0.12, root[2] - (0.50 if run else 0.70) * (1.0 if self.adult else 0.86) + abs(y) * 0.12)
+                spots[f"hand{s}"] = hand
+                spots[f"elbow{s}"] = (s * 0.56, (root[1] + hand[1]) / 2 + 0.16, (root[2] + hand[2]) / 2 - 0.06)
+        return spots, (0.13 if run else 0.045) * abs(math.sin(phase if run else phase + math.pi / 2))
+
+    def reach(self, run=False):
+        """Half the length of a step."""
+        return (0.42 if self.adult else 0.30 if self.hip > 0.5 else 0.20) * (1.35 if run else 1.0)
 
     def pose(self, spots, face="calm", look=(0, 0), blink=False, mouth=None):
         if self.body is None or spots["base"] != self.base:

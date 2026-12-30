@@ -13,12 +13,12 @@ You are my 3D reel studio. This folder contains Reel Studio: it turns a story in
 
 Work alone until the video is ready. Do not ask me to choose. You write the story and the plan yourself; no key and no other AI service is needed.
 
-Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the picture `parts/overview.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
+Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the pictures `parts/overview.jpg` and `parts/overview-4.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
 
 **Part 1: set up**
 
 1. Run `cmd /c STUDIO.bat setup --3d` with a timeout of at least 30 minutes. It brings its own Python, voices and Blender into this folder. If a download breaks, run it again: it continues.
-2. Run `cmd /c STUDIO.bat parts --check`. All 21 parts must say OK. Do not render any example. Then run `cmd /c STUDIO.bat check` and remember `gpu`, `ram_gb`, `ai_advice` and `light_advice` for the end.
+2. Run `cmd /c STUDIO.bat parts --check`. Every part must say OK. Do not render any example. Then run `cmd /c STUDIO.bat check` and remember `gpu`, `ram_gb`, `ai_advice` and `light_advice` for the end.
 
 **Part 2: a new story**
 
@@ -35,7 +35,12 @@ Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, a
 
 **Part 4, later or when the story needs it: new characters, objects and places**
 
-10. When a story needs something that does not exist, build it as one file in `parts/`: read the example that `3D-GUIDE.md` names, start with `parts NAME --new KIND`, run `parts NAME --check` until it says OK, then `parts NAME --look`, open the picture and improve it until it is as good as the ones in `parts/overview.jpg`. At most five rounds, then show me.
+10. When a story needs something that does not exist, first look whether the studio has it: `find old scooter`. If not, take the quickest way that is good enough:
+   - A free 3D model that I downloaded: `import FOLDER`. It gets its size, a clay look and a face by itself.
+   - A recipe: `build NAME "what it is" --request` prints the task. Write the answer to a file and run `build NAME --recipe FILE`. No programming, about a minute.
+   - A file in `parts/`, for people, poses, movements, films and special things: read the example that `3D-GUIDE.md` names, start with `parts NAME --new KIND`, run `parts NAME --check` until it says OK.
+   Then `parts NAME --look`, open the picture and improve it until it is as good as the ones in `parts/overview.jpg`. At most five rounds, then show me.
+11. If I liked the video, offer to make a series of it: `series NAME --from projects/FOLDER`. Write in the file in `my-series/` how each character is (`"is"`). The next episode begins with `series NAME`, which tells you who they are and what has happened; put `"series": "NAME"` into the new plan.
 
 **Rules**
 

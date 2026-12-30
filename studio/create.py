@@ -3,7 +3,7 @@
 The app and the command line both use these two functions."""
 import json
 
-from . import brains, cloud, director, everyday, pictures, projects, stage, stories
+from . import brains, cloud, director, everyday, packs, pictures, projects, series, stage, stories
 from .common import StudioError, settings, write_json
 from .plan import LANGUAGES, SHAPES
 
@@ -19,6 +19,8 @@ def world(options, can=None):
     """3D studio or pictures. Without a choice: 3D for a story when it is installed or nothing else can make pictures."""
     if options.get("world") in ("3d", "pictures"):
         return options["world"]
+    if (options.get("series") or options.get("pack")) and not options.get("photos"):
+        return "3d"
     if options.get("photos") or options.get("reference") or "business" in (options.get("genres") or ()):
         return "pictures"
     can = can or abilities()
@@ -28,6 +30,13 @@ def world(options, can=None):
 
 
 def _prepare(options, tell):
+    if options.get("pack"):
+        packs.get(options["pack"])
+    regular = series.load(options["series"]) if options.get("series") else {}
+    if regular:
+        options["language"] = regular.get("language") or options.get("language")
+        if options.get("voice") in (None, "", "auto"):
+            options["voice"] = regular.get("voice") or "auto"
     language, shape = options.get("language") or "en", options.get("shape") or "9:16"
     if language not in LANGUAGES or shape not in SHAPES:
         raise StudioError("Choose a language and a shape from the list.")
@@ -41,7 +50,7 @@ def _prepare(options, tell):
     mix = options.get("mix") if options.get("mix") in everyday.MIXES else "everyday"
     prepared = director.prepare(options.get("idea"), language, seconds, options.get("brand"), photos, options.get("use") or "auto",
                                 can_create=bool(can["pictures"]), can_change=bool(can["from_photos"]), wish=options.get("wish") or "", study=study, mix=mix,
-                                genres=options.get("genres") or (), closing=options.get("closing") if isinstance(options.get("closing"), bool) else None, concept=options.get("concept") or None, tempo=options.get("tempo") or None, world=world(options, can))
+                                genres=options.get("genres") or (), closing=options.get("closing") if isinstance(options.get("closing"), bool) else None, concept=options.get("concept") or None, tempo=options.get("tempo") or None, world=world(options, can), pack=options.get("pack"), series=options.get("series"))
     return prepared, photos
 
 
@@ -55,6 +64,8 @@ def request_text(options):
 
 def _facts(context, tell, cancelled):
     """For stories that live from facts: look them up, but only inside a budget the person has set."""
+    if context.get("series"):
+        return False
     genres = context["genres"] or (context["concept"] or {}).get("genre") or []
     if not any(g in stories.FACTUAL for g in genres) or float(settings()["budget"] or 0) < 2 * cloud.SEARCH_PRICE or not brains.key("gemini"):
         return False
@@ -80,12 +91,13 @@ def from_idea(options, tell, cancelled=lambda: False):
     options: idea, language, mix, seconds (0: the director decides), shape, photos (files), use, wish, reference (video file),
     voice, look, music, captions, letters, brand,
     genres (from stories.GENRES), concept (one of `ideas`), closing (true, false or nothing: only for business),
-    tempo (calm, natural, brisk or nothing: the director decides), world (3d, pictures or nothing).
+    tempo (calm, natural, brisk or nothing: the director decides), world (3d, pictures or nothing),
+    pack (a trade from the folder packs), series (a name from my-series).
     With `answer` the plan comes from that text instead of a connected language model."""
     prepared, photos = _prepare(options, tell)
     searched = False if options.get("answer") else _facts(prepared[0], tell, cancelled)
     if options.get("answer"):
-        plan, notes = director.accept(prepared, options["answer"], photos)
+        plan, notes = director.accept(prepared, options["answer"], photos, lambda text: tell(text, 0.05), cancelled)
     else:
         plan, notes = director.direct(prepared, photos, lambda text: tell(text, 0.05), cancelled)
     plan.update(shape=options.get("shape") or "9:16", brand={k: v for k, v in (options.get("brand") or {}).items() if v})

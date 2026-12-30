@@ -26,7 +26,8 @@ PACKAGE = "bpy==4.5.18" if platform.system() == "Darwin" and platform.machine() 
 
 # ------------------------------------------------------------------ the form
 
-PEOPLE = {"girl": "a girl of 7 with two braids", "boy": "a boy of 7", "woman": "a mother in a saree", "man": "a father in shirt and trousers", "grandma": "a grandmother with a white bun and glasses", "grandpa": "a grandfather, bald, with a white moustache and glasses"}
+PEOPLE = {"girl": "a girl of 7 with two braids", "boy": "a boy of 7", "woman": "a mother in a saree", "man": "a father in shirt and trousers", "grandma": "a grandmother with a white bun and glasses", "grandpa": "a grandfather, bald, with a white moustache and glasses",
+          "toddler": "a child of 2, one curl", "teen_girl": "a girl of 16 in salwar, ponytail", "teen_boy": "a boy of 16 in a hoodie, spiky hair"}
 ALIVE = ("robot", "dog", "cat", "phone", "clock", "wall_clock", "fridge", "oven", "washer", "tv", "laptop", "bulb", "candle", "cup", "tiffin", "book", "gift", "balloon", "kite", "bag", "plant", "mango", "cake", "coin", "box", "pot")
 THINGS = ("teddy", "candle", "diya", "phone", "cup", "glass", "plate", "tiffin", "book", "letter", "gift", "ball", "balloon", "kite", "lamp", "clock", "wall_clock", "laptop", "bag", "fridge", "oven", "washer", "tv", "robot", "bulb",
           "plant", "flower", "mango", "cake", "coin", "money", "key", "umbrella", "bat", "camera", "box", "pot", "dog", "cat", "chair", "table", "tree")
@@ -36,14 +37,18 @@ PLACES = {"bedroom": "bed, window, shelf", "living": "sofa, pictures, window", "
 TIMES, WEATHER = ("morning", "day", "evening", "night"), ("clear", "rain")
 LIGHTS = {"natural": "daylight, or the room lamp at night", "lamp": "warm lamp", "dark": "only moonlight", "glow": "only a candle, flame or screen that is in the scene", "spot": "one spotlight, all else dark", "party": "pink and blue"}
 SHOTS, ANGLES = ("far", "wide", "full", "medium", "close", "extreme"), ("eye", "low", "high", "top", "left", "right")
-FACES = ("calm", "happy", "laughing", "sad", "crying", "scared", "surprised", "shocked", "angry", "annoyed", "proud", "smirk", "sleepy", "asleep", "worried", "thinking", "love", "talking")
+FACES = ("calm", "happy", "laughing", "sad", "crying", "scared", "surprised", "shocked", "angry", "annoyed", "proud", "smirk", "sleepy", "asleep", "worried", "thinking", "love", "talking", "excited", "bored", "confused", "shy", "relieved", "disgusted", "wink", "determined")
 POSES = ("stand", "walk", "run", "wave", "point", "cheer", "shock", "hide", "think", "hips", "shrug", "crossed", "hold", "give", "pray", "hug", "sit", "sit_hold", "sit_wave", "sit_hide", "sit_think", "sit_cheer", "chair", "chair_hold", "chair_type", "chair_think", "chair_cheer", "sleep")
 MOVES = ("nod", "shake", "tilt", "talk", "laugh", "tremble", "wave", "jump", "look_around", "type", "breathe", "bounce")
 LOOKS = ("camera", "left", "right", "up", "down")
 COLOURS = ("yellow", "red", "blue", "green", "pink", "white", "orange", "purple", "teal", "maroon", "brown", "grey", "black", "cream", "sky", "gold")
-SKINS, HAIRS, STYLES, CLOTHES = ("light", "wheat", "brown", "dark"), ("black", "brown", "grey", "white"), ("short", "side", "braids", "bun", "long", "curly", "bald"), ("shirt", "kurta", "dress", "saree")
-EXTRAS = ("glasses", "moustache", "beard", "bindi", "cap", "crown")
+SKINS, HAIRS, STYLES, CLOTHES = ("light", "wheat", "brown", "dark"), ("black", "brown", "grey", "white"), ("short", "side", "spiky", "curly", "braids", "ponytail", "puffs", "bun", "long", "bald"), ("shirt", "tshirt", "hoodie", "jacket", "waistcoat", "kurta", "salwar", "dress", "saree")
+EXTRAS = ("glasses", "moustache", "beard", "bindi", "earrings", "flowers", "cap", "turban", "scarf", "helmet", "headphones", "crown")
 SPOTS = ("left", "center", "right")
+FLOORS = ("wood", "dark_wood", "tiles", "marble", "red_oxide", "carpet", "mud")
+DECOR = {"diwali": "marigolds, lights, rangoli and small oil lamps", "christmas": "tree, gifts, lights", "birthday": "balloons and flags", "wedding": "flower pillars, garlands", "sankranti": "kites, sugar cane, rangoli (also Pongal)", "onam": "flower carpet, garlands",
+         "holi": "splashes and heaps of colour", "eid": "crescent and lanterns", "independence": "orange, white and green flags", "new_year": "warm lights and balloons"}
+COMING = ("walk", "run")
 THING_SPOTS = ("left", "right", "front", "back", "table", "sky")
 MOST = 3                                # people in one picture
 FILMS = {}
@@ -65,9 +70,24 @@ def refresh():
     _loaded[0] = good
 
 
-def about(names):
+def offer(names, text="", most=60):
+    """A list for the director that stays short when hundreds of models were imported: everything the studio is born
+    with, then what the words of the idea ask for, then a changing choice of the rest."""
+    known = parts.load()[0]
+    more = [n for n in names if n in known]
+    if len(more) <= most:
+        return list(names)
+    from . import library
+    wanted = {name: n for n, (_, name, _, _) in enumerate(library.find(text, most=most))} if text else {}
+    mixed = sorted(more, key=lambda n: (wanted.get(n, 999), known[n]["FILE"].parent != parts.HOME, fingerprint(text, n)))
+    chosen = set(mixed[:most])
+    return [n for n in names if n not in known or n in chosen]
+
+
+def about(names, text=None):
     """Names for the director; what comes from the folder `parts` is explained."""
     known = parts.load()[0]
+    names = offer(names, text) if text is not None else names
     return ", ".join(f"{n} ({known[n]['ABOUT']})" if n in known else n for n in names)
 
 
@@ -99,6 +119,47 @@ def players(raw, fresh=True):
             entry["extras"] = extras
         clean[key] = entry
     return clean, faults
+
+
+def sets(raw):
+    """How the places of this story look: {place or "all": {"wall", "floor", "rug", "mirror", "decor"}}. Returns (clean, faults)."""
+    refresh()
+    clean, faults = {}, []
+    for place, wish in raw.items() if isinstance(raw, dict) else ():
+        if place not in PLACES and place != "all" or not isinstance(wish, dict):
+            faults.append(f"sets: {place!r} must be a place, or \"all\", with a form like {{\"wall\": \"teal\"}}.")
+            continue
+        one = {}
+        for key, allowed in (("wall", COLOURS), ("floor", FLOORS), ("rug", (*COLOURS, "none")), ("decor", DECOR)):
+            value = str(wish.get(key) or "").strip().lower()
+            if value and value in allowed:
+                one[key] = value
+            elif value and value != "none":
+                faults.append(f"sets: {place}: {key} {value!r} does not exist. Use one of: {', '.join(allowed)}.")
+        if wish.get("mirror") is True:
+            one["mirror"] = True
+        if one:
+            clean[place] = one
+    return clean, faults
+
+
+# Colours that look good together. A new video without wishes for its rooms gets one of these, so that they do not all look the same.
+HOMES = ({}, {"wall": "teal", "floor": "tiles", "rug": "maroon"}, {"wall": "yellow", "floor": "red_oxide", "rug": "none"}, {"wall": "pink", "floor": "marble", "rug": "cream"}, {"wall": "green", "floor": "wood", "rug": "orange"},
+         {"wall": "sky", "floor": "tiles", "rug": "cream"}, {"wall": "cream", "floor": "red_oxide", "rug": "teal"}, {"wall": "orange", "floor": "dark_wood", "rug": "cream"}, {"wall": "purple", "floor": "carpet", "rug": "gold"}, {"wall": "blue", "floor": "dark_wood", "rug": "red"})
+
+
+def vary(plan):
+    """Give the rooms of a new video their own look, where the writer did not choose one. The same title gives the same look."""
+    chosen, _ = sets(plan.get("sets"))
+    for place in dict.fromkeys((s.get("stage") or {}).get("place") for s in plan["scenes"]):
+        if place in ("bedroom", "living", "kitchen", "classroom", "office") and not any(k in chosen.get(place, {}) or k in chosen.get("all", {}) for k in ("wall", "floor")):
+            number = int(fingerprint("home", plan.get("title"), place), 16)
+            chosen[place] = {**HOMES[number % len(HOMES)], **({"mirror": True} if number // 64 % 2 and place != "classroom" else {}), **chosen.get(place, {})}
+            if place == "kitchen":
+                chosen[place].pop("rug", None)
+    plan["sets"] = {k: v for k, v in chosen.items() if v}
+    if not plan["sets"]:
+        plan.pop("sets")
 
 
 def form(raw, cast, where="stage"):
@@ -134,6 +195,13 @@ def form(raw, cast, where="stage"):
             value = choose(item.get(field), allowed, f"{name}: {field}", default)
             if value or (first is not None and field in item):
                 out[field] = value
+        for field in ("enters", "leaves"):
+            if first is None and item.get(field) not in (None, "", False):
+                how = choose(item[field], COMING, f"{name}: {field}")
+                if how and str(out.get("pose") or "").startswith(("sit", "chair", "sleep")):
+                    faults.append(f"{where}: {name}: \"{field}\" needs a pose on two feet, not {out['pose']}.")
+                elif how:
+                    out[field] = how
         look = str(item.get("look") or "").strip().lower()
         if look:
             known = {*LOOKS, *cast, *ALIVE, *THINGS, *PEOPLE}
@@ -206,6 +274,12 @@ def form(raw, cast, where="stage"):
         if change:
             change["on"] = re.sub(r"\s+", " ", str(then.get("on") or "")).strip()[:60]
             clean["then"] = change
+    for one in clean["people"]:
+        if one.get("leaves") and clean.get("then"):
+            faults.append(f"{where}: {one['who']} cannot leave in a scene that has a \"then\". Let the change happen in the scene before.")
+            one.pop("leaves")
+    if clean["shot"] in ("close", "extreme") and any(one.pop(k, None) for one in clean["people"] for k in ("enters", "leaves")):
+        faults.append(f"{where}: walking is not seen in a close-up. Use the shot wide or full.")
     return clean, faults
 
 
@@ -347,7 +421,13 @@ def _source(one=None, used=None):
         if name in good and name not in seen:
             seen[name] = good[name]["FILE"].read_text(encoding="utf-8-sig")
             todo |= set(re.findall(r"\w+", seen[name])) & set(good)  # a part may use another one
-    return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py"))]
+    helpers = {p.stem: p for p in parts.HOME.glob("_*.py")}  # shared code of parts, such as _mesh.py
+    for text in list(seen.values()):
+        for name in set(re.findall(r"\w+", text)) & set(helpers):
+            seen[name] = helpers[name].read_text(encoding="utf-8-sig")
+        for folder in {ROOT / "assets" / "3d" / m for m in re.findall(r"[\"']([\w.-]+)/[^\"'\n]+\.(?:glb|gltf|obj|fbx|usd|usda|usdc)[\"']", text)}:  # and the models they load
+            seen[f"model {folder.name}"] = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.rglob("*")) if p.is_file()]
+    return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py", "model.py", "recipe.py", "festival.py"))]
 
 
 def stills(forms, cast, size, folder, tell=lambda text, part=0: None, cancelled=lambda: False, short=360, samples=12):
@@ -395,6 +475,24 @@ def dry_run(checks, folder, tell=lambda text, part=0: None, cancelled=lambda: Fa
     return {c["id"]: found.get(c["id"], [f"Blender stopped here. {_last_words()}"]) for c in checks}
 
 
+def measure(jobs, tell=lambda text, part=0: None, cancelled=lambda: False):
+    """Size of downloaded models and where a face fits: {id: {"size", "faces", "face"}}."""
+    if not installed():
+        install(tell, cancelled)
+    folder, found, waiting = RUNTIME / "looks", {}, list(jobs)
+    folder.mkdir(parents=True, exist_ok=True)
+    while waiting:
+        before = len(found)
+        for news in _run([], {}, 432, 768, 1, "CPU", folder, cancelled, measure=waiting):
+            if "measured" in news:
+                found[news.pop("measured")] = news
+                tell(f"Measuring the models ({len(found)} of {len(jobs)})", 0.1 + 0.85 * len(found) / len(jobs))
+        waiting = [j for j in waiting if j["id"] not in found]
+        if waiting and len(found) == before:  # this one brings Blender down: leave it out and go on
+            found[waiting.pop(0)["id"]] = {"failed_because": _last_words() or "Blender stopped"}
+    return found
+
+
 def _last_words():
     try:
         lines = [line for line in LOG.read_text(encoding="utf-8", errors="replace").splitlines() if "Error" in line or "error" in line]
@@ -403,10 +501,10 @@ def _last_words():
         return ""
 
 
-def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None):
+def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None, measure=None):
     """Start Blender once for all scenes and pass on what it says."""
     job = cache / "stage-job.json"
-    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
+    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "measure": measure, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
     with open(LOG, "wb") as log:
         process = subprocess.Popen([str(python()), str(ROOT / "studio" / "blender" / "worker.py"), str(job)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, env=_environment(), **quiet_window())
         lines, ended = [], threading.Event()
@@ -460,7 +558,7 @@ def _large(image, box, factor):
 class _Patch:
     """A piece of picture that covers what moved, with soft edges and nothing where nothing changed."""
 
-    def __init__(self, base, small, at, factor):
+    def __init__(self, base, small, at, factor, fade=0):
         x, y = at
         h, w = min(small.shape[0], base.shape[0] - y), min(small.shape[1], base.shape[1] - x)
         small = small[:h, :w]
@@ -472,6 +570,15 @@ class _Patch:
             if sizes[n, cv2.CC_STAT_AREA] < 24:
                 found[labels == n] = 0
         mask = cv2.dilate(found, np.ones((7, 7), np.uint8))
+        if fade:  # a soft shadow may reach the edge of the piece: let it end gently there, but not at the edge of the picture
+            ramp_x, ramp_y = np.ones(w, np.float32), np.ones(h, np.float32)
+            up = np.linspace(0, 1, fade, dtype=np.float32)
+            for ramp, long, first, last in ((ramp_x, w, x > 0, x + w < base.shape[1]), (ramp_y, h, y > 0, y + h < base.shape[0])):
+                if long > 2 * fade:
+                    ramp[:fade] = up if first else ramp[:fade]
+                    ramp[-fade:] = up[::-1] if last else ramp[-fade:]
+            soft = (ramp_y[:, None] * ramp_x)[..., None]
+            small = (small * soft + base[y:y + h, x:x + w] * (1 - soft) + 0.5).astype(np.uint8)
         self.empty = not mask.any()
         if self.empty:
             return
@@ -519,6 +626,25 @@ class _Phase:
             self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) for m in one["move"]]})
 
 
+def moment(scene):
+    """Seconds into the scene when its `then` happens: on the word the form names, else in the middle.
+    The picture and its sound both use this."""
+    words = scene["words"]
+    wish = re.sub(r"[^\w\s]", "", str((scene["stage"].get("then") or {}).get("on") or "")).lower().split()
+    said = [re.sub(r"[^\w]", "", w[0]).lower() for w in words]
+    for n in range(len(said)):
+        if wish and said[n:n + len(wish)] == wish:
+            return max(words[n][1] - 0.10, 0.25)
+    for n, word in enumerate(said):
+        if wish and word == wish[-1]:
+            return max(words[n][1] - 0.10, 0.25)
+    if len(words) > 2:
+        gaps = [(words[n + 1][1] - words[n][2], words[n][2]) for n in range(len(words) - 1) if 0.25 < (words[n][2]) / scene["length"] < 0.75]
+        if gaps and max(gaps)[0] > 0.18:  # a natural stop in the middle
+            return max(gaps)[1]
+    return scene["length"] * 0.45
+
+
 class StageShot(motion.PhotoShot):
     """Plays one 3D scene: a slow camera move with real depth, blinking, small movements, and the change on its word."""
 
@@ -537,7 +663,7 @@ class StageShot(motion.PhotoShot):
         self.outside_rain = info["weather"] == "rain" and not info["inside"]
         self.steps, self.turn, then = [], None, info.get("then")
         if then:
-            self.turn = self._moment(scene)
+            self.turn = moment(scene)
             if then.get("full"):
                 second = enlarge.read(folder / then["full"])
                 self.phases.append(_Phase(folder, second, then["actors"], factor, then.get("flames"), then.get("light")))
@@ -551,27 +677,42 @@ class StageShot(motion.PhotoShot):
                         last = base.copy()
                         last[y:y + h, x:x + w] = piece.whole
                 self.phases.append(_Phase(folder, last, then["actors"], factor, info["flames"], info["light"]))
+        self.walks = []
+        for number, one in enumerate(info["actors"]):
+            for walk in (one.get("enters"), one.get("leaves")):
+                if walk:
+                    self.walks.append(self._walk(folder, base, walk, number, factor, scene["length"]))
+        if self.turn is not None:                               # nothing changes before everybody is there
+            self.turn = max([self.turn, *(w["end"] + 0.12 for w in self.walks if not w["leaving"])])
         self.canvas_size = (self.phases[0].big.shape[1], self.phases[0].big.shape[0])
         self.kept, self.lock = OrderedDict(), threading.Lock()
         self.rain = _rain(size) if self.outside_rain else None
         yy, xx = np.mgrid[0:self.canvas_size[1] // 8, 0:self.canvas_size[0] // 8].astype(np.float32)
         self.haloes = {id(p): np.clip(sum(np.exp(-(((xx * 8 / self.canvas_size[0] - f[0]) / 0.75) ** 2 + ((yy * 8 / self.canvas_size[1] - f[1]) / 0.5) ** 2)) for f in p.flames), 0, 1) if p.flames else None for p in self.phases}
 
-    def _moment(self, scene):
-        """When the change happens: on the word the form names, else in the middle."""
-        wish = re.sub(r"[^\w\s]", "", str((scene["stage"].get("then") or {}).get("on") or "")).lower().split()
-        said = [re.sub(r"[^\w]", "", w[0]).lower() for w in self.words]
-        for n in range(len(said)):
-            if wish and said[n:n + len(wish)] == wish:
-                return max(self.words[n][1] - 0.10, 0.25)
-        for n, word in enumerate(said):
-            if wish and word == wish[-1]:
-                return max(self.words[n][1] - 0.10, 0.25)
-        if len(self.words) > 2:
-            gaps = [(self.words[n + 1][1] - self.words[n][2], self.words[n][2]) for n in range(len(self.words) - 1) if 0.25 < (self.words[n][2]) / scene["length"] < 0.75]
-            if gaps and max(gaps)[0] > 0.18:  # a natural stop in the middle
-                return max(gaps)[1]
-        return scene["length"] * 0.45
+    @staticmethod
+    def _walk(folder, base, walk, number, factor, length):
+        """Somebody on the way in or out: the place without them, and the pictures of their steps."""
+        bare = _Patch(base, enlarge.read(folder / walk["bare"]["file"]), walk["bare"]["at"], factor, base.shape[1] // 14)
+        empty = base.copy()
+        if not bare.empty:
+            x, y, w, h = bare.small_at
+            empty[y:y + h, x:x + w] = bare.whole
+        steps = [_Patch(empty, enlarge.read(folder / s["file"]), s["at"], factor, base.shape[1] // 14) if s else None for s in walk["steps"]]
+        lasts = len(steps) / walk["rate"]
+        start = max(length - lasts - 0.45, 0.4) if walk["leaving"] else 0.25
+        return {"actor": number, "leaving": walk["leaving"], "bare": bare, "steps": steps, "rate": walk["rate"], "start": start, "end": start + lasts}
+
+    def _walking(self, t):
+        """Who is on the way now: [(number of the walk, picture or -1 for nobody there)]."""
+        out = []
+        for n, walk in enumerate(self.walks):
+            k = int((t - walk["start"]) * walk["rate"] + 1e-6) if t >= walk["start"] else -1
+            if walk["leaving"] and k >= 0:
+                out.append((n, k if k < len(walk["steps"]) else -1))
+            elif not walk["leaving"] and k < len(walk["steps"]):
+                out.append((n, k))
+        return tuple(out)
 
     def _blinks(self, number, t):
         chance = np.random.default_rng(self.seed * 31 + number)
@@ -625,8 +766,14 @@ class StageShot(motion.PhotoShot):
                 return self.kept[key]
         phase = self.phases[which] if isinstance(which, int) else self.phases[0]
         picture = phase.big.copy()
-        if isinstance(which, tuple):
+        if isinstance(which, tuple) and which[0] == "step":
             self.steps[which[1]].onto(picture)
+        elif isinstance(which, tuple):
+            for n, _ in which[1]:
+                self.walks[n]["bare"].onto(picture)
+            for n, k in which[1]:
+                if k >= 0 and self.walks[n]["steps"][k]:
+                    self.walks[n]["steps"][k].onto(picture)
         power = np.zeros(picture.shape[:2], np.uint8) if len(state) > 1 else None
         for number, part, strength in state:
             actor = phase.actors[number]
@@ -664,6 +811,10 @@ class StageShot(motion.PhotoShot):
 
     def _now(self, t):
         first = self.phases[0]
+        walking = self._walking(t) if self.walks and (self.turn is None or t < self.turn) else ()
+        if walking:
+            away = {self.walks[n]["actor"] for n, _ in walking}
+            return self._alive(first, self._picture(("walk", walking), tuple(s for s in self._state(first, t) if s[0] not in away)), t)
         if self.turn is None or t < self.turn:
             return self._alive(first, self._picture(0, self._state(first, t)), t)
         since = t - self.turn

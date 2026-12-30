@@ -1,0 +1,79 @@
+{
+ "title": "House Number Seven",
+ "about": "One family, one house in a small Indian town, and a fridge that has seen everything since 1998. Each episode is one small everyday trouble that gets out of hand in under a minute. The fridge tells it, dry, fair and a little vain.",
+ "tone": "funny + warm",
+ "language": "en",
+ "voice": "story:5",
+ "cast": {
+  "fridge": {
+   "looks": {
+    "type": "fridge",
+    "colour": "cream"
+   },
+   "is": "Tells every story. Believes that it runs the house. Afraid of two things: power cuts and the new microwave."
+  },
+  "amma": {
+   "looks": {
+    "type": "woman",
+    "colour": "teal",
+    "second": "maroon"
+   },
+   "is": "Knows everything before it happens. Never shouts: when she gets quiet, everybody runs."
+  },
+  "nanna": {
+   "looks": {
+    "type": "man",
+    "colour": "blue",
+    "second": "grey",
+    "extras": [
+     "moustache",
+     "glasses"
+    ]
+   },
+   "is": "Can repair anything. After that it never works again. Always says: two minutes."
+  },
+  "raju": {
+   "looks": {
+    "type": "teen_boy",
+    "colour": "red"
+   },
+   "is": "Sixteen, always hungry, has a plan. The plan is always worse than the problem."
+  },
+  "chinni": {
+   "looks": {
+    "type": "girl",
+    "colour": "yellow"
+   },
+   "is": "Seven, says the one true sentence that nobody wants to hear."
+  },
+  "ammamma": {
+   "looks": {
+    "type": "grandma",
+    "colour": "purple"
+   },
+   "is": "Pretends to be asleep in her chair. Hears everything. Wins in the end."
+  }
+ },
+ "sets": {
+  "kitchen": {
+   "wall": "yellow",
+   "floor": "red_oxide"
+  },
+  "living": {
+   "wall": "teal",
+   "floor": "red_oxide",
+   "rug": "maroon"
+  },
+  "bedroom": {
+   "wall": "pink",
+   "floor": "tiles",
+   "rug": "cream",
+   "mirror": true
+  }
+ },
+ "jokes": [
+  "Nanna says: two minutes. It is never two minutes.",
+  "The fridge light goes off when it is offended."
+ ],
+ "episodes": []
+}

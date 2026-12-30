@@ -74,7 +74,38 @@ def window(time, x=-1.25, z=3.35, y=3.42, wide=1.8, tall=2.3, weather="clear"):
             tube([(x + s * (wide / 2 + 0.16), y - 0.16, z + tall / 2 + 0.05), (x + s * (wide / 2 + 0.20), y - 0.2, z), (x + s * (wide / 2 + 0.10), y - 0.16, z - tall / 2 - 0.25)], 0.17, cloth, [0.8, 1.0, 1.1])
 
 
+STYLE = {}   # how this story wants its room: wall, floor, rug. The places themselves stay as they are.
+
+
+def floor_of(kind):
+    """The ground of a room by name."""
+    if kind == "dark_wood":
+        return wood(0.35)
+    if kind == "red_oxide":                                   # the polished red floor of old South Indian houses
+        return clay((0.30, 0.045, 0.030), 0.22, 0.04, 5)
+    if kind == "marble":
+        return clay((0.62, 0.60, 0.56), 0.18, 0.02, 2, second=(0.42, 0.41, 0.40))
+    if kind == "carpet":
+        return clay((0.20, 0.24, 0.32), 0.98, 0.5, 34)
+    if kind == "mud":
+        return clay((0.34, 0.20, 0.11), 0.97, 0.35, 7)
+    if kind == "tiles":
+        line = clay((0.30, 0.28, 0.26), 0.8, 0)
+        for k in range(-7, 8):
+            box((0.028, 14, 0.012), (k * 1.05, -3.6, 0.004), line, 0.002)
+        for k in range(12):
+            box((16, 0.028, 0.012), (0, 3.2 - k * 1.05, 0.004), line, 0.002)
+        return clay((0.60, 0.56, 0.49), 0.25, 0.02, 5)
+    return wood(0.75)
+
+
 def room(wall, floor=None, rug=None):
+    if STYLE.get("wall"):
+        wall = tuple(c * 0.62 + 0.035 for c in COLOURS[STYLE["wall"]])
+    if STYLE.get("floor"):
+        floor = floor_of(STYLE["floor"])
+    if STYLE.get("rug"):
+        rug = None if STYLE["rug"] == "none" else STYLE["rug"]
     sheet(30, 12, (0, 3.5, 6), clay(wall, 0.95, 0.12, 5), (math.pi / 2, 0, 0))
     sheet(30, 30, (0, 0, 0), floor or wood(0.75))
     box((30, 0.10, 0.26), (0, 3.44, 0.13), clay(tuple(c * 0.55 for c in wall), 0.8, 0.05), 0.02)
@@ -266,6 +297,25 @@ def plain(time, weather):
         face.use_smooth = True
     mesh.materials.append(clay(tone, 0.95, 0.04))
     kit._link(bpy.data.objects.new("sweep", mesh))
+
+
+def build(place, time, weather, style=None):
+    """A place in the style of this story: other colours, the other way round, dressed for a festival."""
+    from . import festival
+    STYLE.clear()
+    STYLE.update(style or {})
+    if STYLE.get("decor") in festival.RANGOLI:
+        STYLE["rug"] = "none"
+    before = set(bpy.data.objects)
+    try:
+        PLACES[place][0](time, weather)
+        if STYLE.get("mirror"):
+            whole = kit.gather(set(bpy.data.objects) - before, name="place")
+            whole.scale = (-1, 1, 1)
+        if STYLE.get("decor") in festival.DECOR:
+            festival.DECOR[STYLE["decor"]](time, PLACES[place][1])
+    finally:
+        STYLE.clear()
 
 
 # name: (builder, indoors)

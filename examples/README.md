@@ -17,5 +17,8 @@ Complete plans for the 3D studio, made only from forms. Check one with `cmd /c S
 | `robot-learns-to-lie.json` | AI | What a machine cannot measure |
 | `chai-shop-to-trophy.json` | Business | A story first, the business last. Replace the name and address at the end |
 | `late-again-telugu.json` | Telugu, everyday | Spoken Telugu with English words, `roman` for captions in English letters |
+| `nobody-will-see-me.json` | Emotional, steel and construction | A business pack. Somebody really walks in, somebody runs. The first line comes back with another meaning |
+| `eleven-minutes.json` | Funny, restaurant | A business pack. A countdown that makes every scene shorter |
+| `kite-without-a-string.json` | Emotional, Sankranti | A place dressed for a festival with `sets` |
 
 The people and events are invented. Before a story about your own business goes online, replace invented facts with true ones.

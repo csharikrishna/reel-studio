@@ -1,6 +1,6 @@
 # External & Generated 3D Assets Guide
 
-Reel Studio builds procedural clay figures by default, **and** supports importing any real `.glb`, `.gltf`, `.obj`, `.fbx`, or OpenUSD (`.usd`, `.usda`, `.usdc`) 3D model into `parts/` using [`parts/_mesh.py`](../parts/_mesh.py).
+Reel Studio builds procedural clay figures by default, **and** supports importing any real `.glb`, `.gltf`, `.obj`, `.fbx`, or OpenUSD (`.usd`, `.usda`, `.usdc`) 3D model into `parts/` with the command `import`.
 
 ![CC0 3D Parts Showcase](screenshots/cc0-parts.jpg)
 
@@ -38,36 +38,32 @@ Or held by a character:
 
 ## Adding Any Downloaded or AI-Generated 3D Model
 
-1. Place your `.glb`, `.gltf`, `.obj`, or `.fbx` file inside `assets/3d/<folder>/`.
-2. Create `parts/<name>.py` (example):
+One command, for one model or a whole pack:
 
-```python
-import importlib.util
-from pathlib import Path
-
-KIND = "thing"
-ABOUT = "a stylized vintage camera (CC0 3D model)"
-HEIGHT = 0.72
-HAND = 0.7
-
-_spec = importlib.util.spec_from_file_location("parts_mesh_helper", Path(__file__).with_name("_mesh.py"))
-_mesh = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mesh)
-
-
-def build(colour, on):
-    _mesh.load_asset(
-        "my_camera/camera.glb",
-        height=HEIGHT,
-        turn_z=0.0,       # rotate around Z so the front faces -y
-        clay_look=False,  # True softens roughness/metallic to blend with clay
-        tint=None,        # optional (r, g, b) override when clay_look=True
-        keep=None,        # optional tuple of mesh name substrings to keep
-        drop=None,        # optional tuple of mesh name substrings to remove
-    )
+```bash
+cmd /c STUDIO.bat import C:\Downloads\AnimalPack.zip --source https://quaternius.com
 ```
 
-3. Validate and visually inspect before using in a film:
+Or in the app: **Settings → Add 3D models**.
+
+The studio then
+
+- picks the best format when a model comes in several, and copies it with its pictures to `assets/3d/<name>/`
+- reads the licence file next to it and writes licence and source into `SOURCE.json`. **Models without a licence that allows every use are left out.** `--licence CC0` says that you have checked it yourself
+- guesses the height from the name (a cup is 0.6, a car 1.9, a house 4.6), makes very detailed models lighter and gives them the clay look
+- looks for an even place on the front and puts **eyes and a mouth** there, so that any model can tell a story
+- writes a small file to `parts/library/`. From then on the writer, the app and every plan know it
+
+| Option | For |
+|---|---|
+| `--only cow,horse` | Only models with one of these words in their name |
+| `--turn 90` | Models that look to the side. Also 180 and 270 |
+| `--height 1.8` | One height for all. Or change `HEIGHT` in the file afterwards |
+| `--no-faces`, `--original-colours` | Leave out the face, keep the shiny look |
+
+Seven models by **Kenney** (CC0) came in this way and are included: `truck_red`, `truck_green`, `motorcycle`, `little_house`, `apartment_building`, `corner_shop`, `brick`.
+
+By hand it also works: `from blender.model import load_asset` in a file in `parts/`, see `parts/library/truck_red.py`. Then check it:
 
 ```bash
 cmd /c STUDIO.bat parts <name> --check
@@ -94,7 +90,7 @@ cmd /c STUDIO.bat parts <name> --look
 
 On a **4 GB VRAM GPU** (like GTX 1650):
 
-- **Recommended (best quality, free):** Generate a single `.glb` using the free Hugging Face Spaces for **[TRELLIS / TRELLIS.2](https://huggingface.co/spaces/microsoft/TRELLIS)** or **[Hunyuan3D-2](https://huggingface.co/spaces/tencent/Hunyuan3D-2)**, download the `.glb`, place it in `assets/3d/<name>/`, and wrap it with `parts/_mesh.py`.
+- **Recommended (best quality, free):** Generate a single `.glb` using the free Hugging Face Spaces for **[TRELLIS / TRELLIS.2](https://huggingface.co/spaces/microsoft/TRELLIS)** or **[Hunyuan3D-2](https://huggingface.co/spaces/tencent/Hunyuan3D-2)**, download the `.glb`, and import it: `import model.glb --licence "the licence of the page"`.
 - **Local / offline (MIT license):** **TripoSR** is the lightest open-source image-to-3D option; lower resolution/chunking settings are needed to fit inside 4 GB VRAM. (TRELLIS natively needs 16–24 GB VRAM; Hunyuan3D-2 needs 6–10 GB+ for shape and 12–29 GB for full textures.)
 
 ---
@@ -104,4 +100,4 @@ On a **4 GB VRAM GPU** (like GTX 1650):
 Reel Studio's director (`studio/brains.py`) supports **Gemini** directly and **OpenRouter** (or any OpenAI-compatible API) via Settings:
 
 - **Gemini:** Add your free key in Settings → **Gemini key**.
-- **OpenRouter:** Set `writer_url` to `https://openrouter.ai/api/v1`, `writer_key` to your OpenRouter key, and `writer_model` to your preferred model (for example `google/gemini-2.5-flash` or `qwen/qwen-2.5-72b-instruct`).
+- **OpenRouter:** Set `writer_url` to `https://openrouter.ai/api/v1`, `writer_key` to your OpenRouter key, and `writer_model` to your preferred model (for example `google/gemini-helium-latest`; see openrouter.ai/models for what is available and what it costs).

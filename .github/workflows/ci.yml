@@ -19,6 +19,17 @@ jobs:
       - name: Compile Python modules (syntax check)
         run: python -m compileall -q studio parts scripts
 
+      - name: Check that the launchers can be started after a clone
+        run: |
+          test -x studio.sh && test -x STUDIO.command
+          grep -q $'\r' STUDIO.bat
+
+      - name: Install the studio's packages
+        run: python -m pip install -q -r requirements.txt
+
+      - name: Test parts, stories, sound timing and the render cache (no Blender needed)
+        run: python tests/basics.py
+
       - name: Validate story JSON plans
         run: |
           python - <<'EOF'
@@ -46,7 +57,7 @@ jobs:
           import ast, pathlib, re, sys
           needs = {"thing": ("build",), "person": (), "place": ("build",), "pose": ("hands",), "move": (), "film": ("build",)}
           bad = []
-          for f in sorted(pathlib.Path("parts").glob("*.py")):
+          for f in sorted(pathlib.Path("parts").rglob("*.py")):
               if f.name.startswith("_"):
                   continue
               if not re.fullmatch(r"[a-z][a-z0-9_]{1,23}", f.stem):

@@ -131,6 +131,10 @@ def make(folder, tell=None, cancelled=None):
         "video": str(output), "cover": str(cover), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
         "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began), "check": facts, "problems": problems, "notes": notes,
     }
+    raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    if raw.get("series"):
+        from . import series
+        series.remember(raw["series"], raw)
     progress.say("Done", 1)
     return result
 
@@ -468,9 +472,8 @@ def _sound(plan, timeline, total, beat, cache, clips):
     moves = [(sound, at) for sound, at in moves if sound is not air or round(at + 0.15, 2) not in cuts_quiet]
     places = []
     if settings()["scene_sounds"]:
+        places += sfx.cues(timeline)
         for scene in timeline:
-            if scene.get("stage"):
-                places.extend(sfx.cues_for_scene(scene))
             if scene["sound"] and scene["index"] in clips:
                 heard = render.scene_sound(clips[scene["index"]], min(scene["length"] + 0.15, total - scene["start"]))
                 if heard is not None:

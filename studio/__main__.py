@@ -56,7 +56,9 @@ def main():
     creator = commands.add_parser("create", help="make a video from an idea in plain words, with or without photos")
     creator.add_argument("idea", nargs="?", default="", help="what the video is about, with the facts it may use")
     creator.add_argument("--idea-file", type=Path, help="read the idea from a text file, best for long texts and other scripts")
-    creator.add_argument("--language", choices=("en", "te", "hi", "ta"), default="en")
+    creator.add_argument("--language", choices=("en", "te", "hi", "ta"), default="en", help="with --series, the language of the series counts")
+    creator.add_argument("--pack", default="", help="a trade with its own people, objects, places and rules: hospital, construction, restaurant, school, furniture")
+    creator.add_argument("--series", default="", help="the next episode of a series from my-series")
     creator.add_argument("--seconds", type=int, default=0, help="length, 12 to 90; without it the director decides")
     creator.add_argument("--genre", default="", help="one to three of: emotional, funny, dark, mystery, science, tech, ai, business. For example dark,science")
     creator.add_argument("--tempo", choices=("calm", "natural", "brisk"), help="how it is told; without it the director decides")
@@ -85,6 +87,29 @@ def main():
     partser.add_argument("--new", metavar="KIND", help="write a small working file to start from: thing, person, place, pose, move or film")
     partser.add_argument("--check", action="store_true", help="build it in Blender without rendering and measure it, a few seconds each")
     partser.add_argument("--look", action="store_true", help="also take small pictures of it: runtime/looks/NAME.jpg")
+    bringer = commands.add_parser("import", help="bring a folder of downloaded 3D models into the studio, each with a face where one fits")
+    bringer.add_argument("folder", type=Path, help="a folder (with subfolders) or one .glb, .gltf, .fbx, .obj or .usd file")
+    bringer.add_argument("--licence", default="", help="the licence of these models, when no licence file lies next to them, for example CC0")
+    bringer.add_argument("--source", default="", help="where they come from, for example the web page; it is kept with the models")
+    bringer.add_argument("--only", default="", help="only models with one of these words in their name")
+    bringer.add_argument("--no-faces", action="store_true", help="do not look for a place for eyes and a mouth")
+    bringer.add_argument("--original-colours", action="store_true", help="keep the shiny look of the model instead of clay")
+    bringer.add_argument("--turn", type=float, default=0, help="degrees to turn them, when they do not look at the viewer: 90, 180 or 270")
+    bringer.add_argument("--height", type=float, default=0, help="height for all of them; a child is 2.7 high. Without it the studio guesses from the name")
+    builder = commands.add_parser("build", help="build a new object or place for the 3D studio from a recipe of simple shapes")
+    builder.add_argument("name", help="a short English name, for example samosa_cart")
+    builder.add_argument("about", nargs="?", default="", help="what it is and how one recognises it")
+    builder.add_argument("--kind", choices=("thing", "place"), default="thing")
+    builder.add_argument("--height", type=float, help="a child is 2.7 high")
+    builder.add_argument("--request", action="store_true", help="only print the instructions, for an assistant to answer")
+    builder.add_argument("--recipe", type=Path, help="a file with the answer to --request; no key is needed then")
+    rower = commands.add_parser("series", help="regular characters that remember what happened: list, look at one, or start one")
+    rower.add_argument("name", nargs="?")
+    rower.add_argument("--from", dest="video", type=Path, help="start it with the characters and rooms of this video folder or plan file")
+    rower.add_argument("--about", default="", help="what the series is about, in one or two sentences")
+    commands.add_parser("packs", help="the trades that have their own people, objects, places and rules")
+    finder = commands.add_parser("find", help="search everything the 3D studio has, for example: find small car")
+    finder.add_argument("words", nargs="+")
     looker = commands.add_parser("check-plan", help="check a 3D plan without rendering: words, rules, and whether every face is in the picture")
     looker.add_argument("plan", type=Path)
     looker.add_argument("--look", action="store_true", help="also take a small picture of every scene: runtime/looks/PLAN.jpg")
@@ -149,7 +174,7 @@ def main():
                 raise StudioError("The budget is a number of US dollars for one video, for example 1.5. 0 means no paid work.") from exc
         elif options.name == "ai_goal" and value not in ("best", "balanced", "fast"):
             raise StudioError("ai_goal is best, balanced or fast.")
-        elif options.name in ("review", "accept_h3", "scene_sounds", "ai_upscale", "enlarge"):
+        elif options.name in ("review", "accept_h3", "scene_sounds", "ai_upscale", "enlarge", "build_parts"):
             value = value.lower() in ("1", "yes", "true", "on")
         save_settings(**{options.name: value})
         print(f"{options.name} = {'saved' if options.name.endswith('_key') else value}")
@@ -159,7 +184,7 @@ def main():
             if file and not file.is_file():
                 raise StudioError(f"{file} was not found.")
         brand = {"name": options.name, "tagline": options.tagline, "contact": options.contact, **({"logo": str(options.logo.resolve())} if options.logo else {})}
-        wanted = {**{k: getattr(options, k) for k in ("idea", "language", "seconds", "shape", "use", "wish", "voice", "mix", "captions", "letters", "tempo", "world")}, "genres": options.genre, "closing": {"yes": True, "no": False}.get(options.closing), "photos": [p.resolve() for p in options.photos],
+        wanted = {**{k: getattr(options, k) for k in ("idea", "language", "seconds", "shape", "use", "wish", "voice", "mix", "captions", "letters", "tempo", "world", "pack", "series")}, "genres": options.genre, "closing": {"yes": True, "no": False}.get(options.closing), "photos": [p.resolve() for p in options.photos],
                   "reference": options.reference, "brand": brand, "answer": options.answer.read_text(encoding="utf-8-sig") if options.answer else None}
         if options.idea_file:
             wanted["idea"] = options.idea_file.read_text(encoding="utf-8-sig")
@@ -182,9 +207,9 @@ def main():
             from . import create
             print(create.request_text(wanted))
             return 0
-    if options.command in ("parts", "check-plan"):
+    if options.command in ("parts", "check-plan", "import", "find", "build", "series", "packs"):
         from . import workshop
-        return workshop.parts_command(options, printer()) if options.command == "parts" else workshop.plan_command(options, printer())
+        return {"parts": workshop.parts_command, "check-plan": workshop.plan_command, "import": workshop.import_command, "find": workshop.find_command, "build": workshop.build_command, "series": workshop.series_command, "packs": workshop.packs_command}[options.command](options, printer())
     install.base(printer())
     if options.command == "setup":
         if options.stage:

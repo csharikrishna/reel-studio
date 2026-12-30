@@ -13,14 +13,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, brains, create, hardware, install, little, motion, pipeline, plan as plans, projects, selftest, stage, voice, stories
+from . import __version__, brains, create, hardware, install, library, little, motion, packs, parts, pipeline, plan as plans, projects, selftest, series, stage, voice, stories
 from .common import FONTS, RUNTIME, WINDOWS, Cancelled, StudioError, save_settings, settings, write_json
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = RUNTIME / "uploads"
 LARGEST_UPLOAD = 600 * 1024 * 1024
 SECRETS = ("gemini_key", "nvidia_key", "sarvam_key", "pexels_key", "writer_key", "speech_key")  # never sent to the page
-PLAIN_SETTINGS = ("stage_quality", "ai_model", "ai_goal", "accept_h3", "budget", "brain", "pictures", "clips", "review", "scene_sounds", "speech_url", "speech_model", "speech_voice", "writer_url", "writer_model")
+PLAIN_SETTINGS = ("stage_quality", "ai_model", "ai_goal", "accept_h3", "budget", "brain", "pictures", "clips", "review", "scene_sounds", "speech_url", "speech_model", "speech_voice", "writer_url", "writer_model", "build_parts")
 
 
 def _uploaded(value):
@@ -111,7 +111,7 @@ class Studio:
         return self.add("pictures", "Creating the pictures", lambda tell, stopped: pipeline.storyboard(folder, tell, stopped), folder.name)
 
     def _options(self, data):
-        options = {k: data.get(k) for k in ("idea", "language", "seconds", "shape", "use", "wish", "voice", "look", "music", "answer", "mix", "captions", "letters", "genres", "concept", "closing", "tempo", "world")}
+        options = {k: data.get(k) for k in ("idea", "language", "seconds", "shape", "use", "wish", "voice", "look", "music", "answer", "mix", "captions", "letters", "genres", "concept", "closing", "tempo", "world", "pack", "series")}
         brand = {k: str(v or "")[:70] for k, v in (data.get("brand") or {}).items() if k in ("name", "tagline", "contact", "color")}
         options.update(photos=[_uploaded(f) for f in (data.get("photos") or [])[:12]], reference=_uploaded(data["reference"]) if data.get("reference") else None, brand=dict(brand))
         if data.get("logo"):
@@ -141,6 +141,35 @@ class Studio:
             (self.draw if data.get("hold") else self.render)(folder)
         return {"job": self.add("change", "Planning the change", work, folder.name), "project": folder.name}
 
+    def bring(self, data):
+        """Add downloaded 3D models: a .zip with a whole pack, or single .glb files."""
+        file = _uploaded(data["file"])
+        if file.suffix.lower() == ".glb":                         # the model is called what its file was called
+            folder = UPLOADS / f"models-{file.stem}"
+            folder.mkdir()
+            file = file.replace(folder / f"{re.sub(r'[^A-Za-z0-9 _-]+', '', Path(str(data.get('name') or '')).stem)[:60] or 'model'}.glb")
+
+        def work(tell, stopped):
+            try:
+                result = library.bring(file, tell, stopped, licence="CC0, said by the person who added it" if data.get("free") else "", source=str(data.get("name") or "")[:120])
+            finally:
+                file.unlink(missing_ok=True)
+                if file.suffix.lower() == ".glb":
+                    shutil.rmtree(file.parent, ignore_errors=True)
+            job["text"] = library.told(result)
+        number = self.add("models", "Adding 3D models", work)
+        job = next(j for j in self.jobs if j["id"] == number)
+        return {"job": number}
+
+    def new_series(self, data):
+        folder = projects.find(data["project"])
+        plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+        name = series.name_of(data.get("name"))
+        series.start(name, plan)
+        plan["series"] = name
+        write_json(folder / "plan.json", plan)
+        return {"series": name}
+
     def install_stage(self):
         self.add("ai", "Installing the 3D studio", stage.install)
 
@@ -162,6 +191,7 @@ class Studio:
             "voices": {language: [{"id": i, "name": n, "maker": m} for i, n, _, m in voice.catalog(language)] for language in plans.LANGUAGES},
             "directors": self.directors, "abilities": self.abilities,
             "stage": {"places": list(stage.PLACES), "times": stage.TIMES, "lights": list(stage.LIGHTS), "shots": stage.SHOTS, "faces": stage.FACES, "poses": stage.POSES, "moves": stage.MOVES, "people": list(stage.PEOPLE), "films": {n: bool(f.get("TEXT")) for n, f in stage.FILMS.items()}, "colours": stage.COLOURS},
+            "packs": [{"id": k, "name": p["name"]} for k, p in packs.load().items()], "series": [{"id": k, "title": t} for k, t in series.names().items()], "parts": len(parts.load()[0]),
             "genres": [{"id": key, "name": value[0]} for key, value in stories.GENRES.items()], "models": [{"id": key, **model, "fits": key in self.computer["ai_models"]} for key, model in hardware.MODELS.items()],
             "settings": {**{k: values[k] for k in PLAIN_SETTINGS + ("brand",)}, "saved": [k for k in SECRETS if values[k]] + [f"{n}_key" for n in ("gemini", "nvidia", "sarvam") if brains.key(n)]},
         }
@@ -330,6 +360,10 @@ class Handler(BaseHTTPRequestHandler):
                 return shutil.rmtree(projects.find(data["project"]))
             if name == "/api/cancel":
                 return studio.cancel(data["id"])
+            if name == "/api/models":
+                return studio.bring(data)
+            if name == "/api/series":
+                return studio.new_series(data)
             if name == "/api/install-3d":
                 return studio.install_stage()
             if name == "/api/install-light":
@@ -353,8 +387,8 @@ class Handler(BaseHTTPRequestHandler):
     def _receive(self, name, length):
         suffix = Path(name).suffix.lower()
         try:
-            if suffix not in plans.IMAGES | plans.VIDEOS | plans.SOUNDS:
-                raise StudioError(f"{name}: this kind of file is not supported. Use JPG, PNG, WEBP, MP4 or MOV.")
+            if suffix not in plans.IMAGES | plans.VIDEOS | plans.SOUNDS | {".zip", ".glb"}:
+                raise StudioError(f"{name}: this kind of file is not supported. Use JPG, PNG, WEBP, MP4 or MOV, and .zip or .glb for 3D models.")
             UPLOADS.mkdir(parents=True, exist_ok=True)
             target = UPLOADS / f"{time.time_ns()}{suffix}"
             left = length
@@ -395,7 +429,7 @@ def _change_settings(studio, data):
         if name in SECRETS or name in PLAIN_SETTINGS:
             if name == "budget":
                 value = min(max(float(value or 0), 0.0), 50.0)
-            elif name in ("review", "accept_h3", "scene_sounds"):
+            elif name in ("review", "accept_h3", "scene_sounds", "build_parts"):
                 value = bool(value)
             else:
                 value = str(value).strip()

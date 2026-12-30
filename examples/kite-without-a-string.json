@@ -1,0 +1,285 @@
+{
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "captions": "auto",
+ "title": "A kite without a string",
+ "music": "tender",
+ "tempo": "calm",
+ "voice": "auto-male",
+ "voice_style": "A grown man remembering one afternoon of his childhood, close to the microphone, unhurried",
+ "idea": {
+  "text": "Sankranti on the roof with grandfather",
+  "genre": [
+   "emotional"
+  ],
+  "story": "A boy laughs at his grandfather who flies a kite without a string, until he learns who holds the other end."
+ },
+ "players": {
+  "thatha": {
+   "type": "grandpa"
+  },
+  "me": {
+   "type": "boy",
+   "colour": "orange"
+  },
+  "ravi": {
+   "type": "teen_boy",
+   "colour": "green"
+  }
+ },
+ "sets": {
+  "rooftop": {
+   "decor": "sankranti"
+  },
+  "indian_home": {
+   "wall": "yellow",
+   "floor": "red_oxide"
+  }
+ },
+ "scenes": [
+  {
+   "say": "My grandfather flies a kite without a string.",
+   "acting": "puzzled, a small smile",
+   "stage": {
+    "place": "rooftop",
+    "time": "day",
+    "shot": "medium",
+    "angle": "low",
+    "people": [
+     {
+      "who": "thatha",
+      "face": "happy",
+      "look": "up",
+      "pose": "give"
+     }
+    ]
+   },
+   "strong": "without"
+  },
+  {
+   "say": "Every Sankranti. On the roof. Nothing in his hands.",
+   "acting": "simply, one after the other",
+   "stage": {
+    "place": "rooftop",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "face": "calm",
+      "look": "up",
+      "pose": "give",
+      "does": "breathe"
+     }
+    ]
+   },
+   "strong": "Nothing"
+  },
+  {
+   "say": "My friends laughed at him.",
+   "acting": "a little ashamed",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "me",
+      "at": "left",
+      "face": "shy",
+      "look": "down"
+     },
+     {
+      "who": "ravi",
+      "at": "right",
+      "face": "laughing",
+      "does": "laugh"
+     }
+    ]
+   },
+   "strong": "laughed"
+  },
+  {
+   "say": "I laughed too.",
+   "acting": "very quiet",
+   "stage": {
+    "place": "street",
+    "time": "day",
+    "shot": "close",
+    "people": [
+     {
+      "who": "me",
+      "face": "laughing"
+     }
+    ],
+    "then": {
+     "on": "too",
+     "people": [
+      {
+       "who": "me",
+       "face": "sad"
+      }
+     ]
+    }
+   },
+   "strong": "too"
+  },
+  {
+   "say": "So this year, I asked him.",
+   "acting": "gathering courage",
+   "stage": {
+    "place": "rooftop",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "right",
+      "face": "calm",
+      "look": "up",
+      "pose": "give"
+     },
+     {
+      "who": "me",
+      "at": "left",
+      "face": "confused",
+      "enters": "walk"
+     }
+    ]
+   },
+   "strong": "asked"
+  },
+  {
+   "say": "He said: your grandmother holds the other end.",
+   "acting": "as he says it, light, without sadness",
+   "stage": {
+    "place": "rooftop",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "right",
+      "face": "talking",
+      "look": "me",
+      "does": "talk"
+     },
+     {
+      "who": "me",
+      "at": "left",
+      "face": "confused",
+      "look": "thatha"
+     }
+    ],
+    "then": {
+     "on": "grandmother",
+     "people": [
+      {
+       "who": "me",
+       "face": "surprised"
+      },
+      {
+       "who": "thatha",
+       "face": "love",
+       "look": "up"
+      }
+     ]
+    }
+   },
+   "strong": "grandmother"
+  },
+  {
+   "say": "She died before I was born.",
+   "acting": "plain, a fact",
+   "stage": {
+    "place": "indian_home",
+    "time": "night",
+    "shot": "full",
+    "light": "glow",
+    "people": [
+     {
+      "who": "me",
+      "face": "sad",
+      "pose": "hold",
+      "holds": "diya"
+     }
+    ]
+   },
+   "strong": "before",
+   "pause": 0.6
+  },
+  {
+   "say": "I didn't laugh. I went and stood next to him.",
+   "acting": "slow, decided",
+   "stage": {
+    "place": "rooftop",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "thatha",
+      "at": "right",
+      "face": "happy",
+      "look": "up",
+      "pose": "give"
+     },
+     {
+      "who": "me",
+      "at": "left",
+      "face": "calm",
+      "look": "up",
+      "pose": "stand"
+     }
+    ]
+   },
+   "strong": "next"
+  },
+  {
+   "say": "I held out my hands too.",
+   "acting": "almost a whisper",
+   "stage": {
+    "place": "rooftop",
+    "time": "evening",
+    "shot": "full",
+    "people": [
+     {
+      "who": "me",
+      "face": "shy",
+      "look": "up",
+      "pose": "give"
+     }
+    ]
+   },
+   "strong": "too"
+  },
+  {
+   "say": "And I swear, it pulled.",
+   "acting": "amazed, thirty years later still",
+   "stage": {
+    "place": "rooftop",
+    "time": "evening",
+    "shot": "extreme",
+    "people": [
+     {
+      "who": "me",
+      "face": "calm",
+      "look": "up"
+     }
+    ],
+    "then": {
+     "on": "pulled",
+     "people": [
+      {
+       "who": "me",
+       "face": "surprised"
+      }
+     ]
+    }
+   },
+   "strong": "pulled",
+   "pause": 1.2
+  }
+ ],
+ "end": {}
+}

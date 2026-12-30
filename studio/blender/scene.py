@@ -14,6 +14,7 @@ from . import extra, kit, people, places, things
 
 STEPS = 4                       # pictures between two poses
 SENSOR, LENS = 36.0, 62.0
+RATE = 12                       # pictures a second when somebody walks, as in real clay animation
 SPREAD = 2 * math.tan(math.atan(SENSOR / 2 / LENS))   # height of the view at distance 1
 
 # How somebody moves while the scene lasts: a list of changes to the pose, and the order they are shown in
@@ -81,6 +82,9 @@ class Actor:
                 spots = before
         if move.get("head"):
             spots["head"] = tuple(a + b for a, b in zip(spots["head"], move["head"]))
+        if "stride" in move:
+            spots, up = fig.stride(spots, move["stride"], move.get("run"), not form.get("holds"))
+            move = {**move, "up": move.get("up", 0) + up}
         for s, key in ((1, "hand1"), (-1, "hand-1")):
             by = move.get("hand") if s > 0 else None
             if move.get("hands"):
@@ -103,7 +107,7 @@ class Actor:
         self.handle = fig.handle
         self.handle.location = self.home + Vector((0, 0, move.get("up", 0)))
         self.handle.rotation_euler = (0, 0, self.turn)
-        thing = self._hold(what if what in things.THINGS else None, form.get("holds_colour") or "", bool(form.get("holds_on", what in ("candle", "diya", "phone", "lamp"))))
+        thing = self._hold(what if what in things.THINGS else None, form.get("holds_colour") or "", bool(form.get("holds_on", what in things.BURNING | {"phone", "lamp"})))
         if thing:
             thing.handle.parent = self.handle
             big = things.HAND.get(what, 0.8)
@@ -145,7 +149,14 @@ class Actor:
         if self.person:
             if self.form.get("holds") == "umbrella":
                 return self.figure.head_z + self.figure.lift + 1.62
-            return 1.62 if self.figure.base == "lie" else self.figure.head_z + self.figure.lift + 0.72
+            if self.figure.base == "lie":
+                return 1.62
+            if not hasattr(self, "_hat"):                         # tall hair and hats need room above the head
+                bpy.context.view_layer.update()
+                head = self.figure.head.matrix_world.inverted()
+                tops = [(head @ part.matrix_world @ Vector(c)).z for part in kit.family(self.figure.head) if part.type == "MESH" and not part.hide_render for c in part.bound_box]
+                self._hat = max(max(tops, default=0.72), 0.72)
+            return self.figure.head_z + self.figure.lift + (self._hat + 0.06 if self._hat > 0.86 else 0.72)
         return self.thing.height * self.size
 
     def wide(self):
@@ -185,8 +196,7 @@ class Scene:
         self.place = form.get("place") if form.get("place") in places.PLACES else "plain"
         self.time = form.get("time") if form.get("time") in places.TIMES else "day"
         self.weather = form.get("weather") or "clear"
-        build = places.PLACES[self.place][0]
-        build(self.time, self.weather)
+        places.build(self.place, self.time, self.weather, form.get("set"))
         self.actors, self.props = [Actor(f, cast) for f in form.get("people") or []], []
         self._put(form.get("things") or [], cast)
         self._row()
@@ -212,7 +222,7 @@ class Scene:
             name = form.get("what")
             if name not in things.THINGS:
                 continue
-            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in ("candle", "diya"))), face=form.get("face"), tall=form.get("tall"))
+            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in things.BURNING)), face=form.get("face"), tall=form.get("tall"))
             thing.form, thing.size = form, float(form.get("size") or 1.0) * (1.25 if form.get("at") == "table" and thing.height < 0.7 else 1.0)
             thing.handle.scale = (thing.size,) * 3
             self.props.append(thing)
@@ -541,6 +551,9 @@ class Scene:
         result = {"size": [self.width, self.height], "base": "base.png", "near": "near.png", "flames": self.flames(), "light": self.light, "weather": self.weather, "inside": places.PLACES[self.place][1], "actors": [], "then": None}
         for number, actor in enumerate(self.actors):
             result["actors"].append(self._act(folder, f"a{number}", samples, actor, actor.form))
+            for wish, leaving in (("enters", False), ("leaves", True)):
+                if actor.form.get(wish):
+                    result["actors"][-1][wish] = self._walk(folder, f"a{number}-{wish}", samples, actor, actor.form, actor.form[wish], leaving, tell)
             tell()
         then = self.form.get("then")
         if then:
@@ -566,6 +579,68 @@ class Scene:
             if picture:
                 out["move"].append(picture)
             actor.apply(form)
+        bpy.context.view_layer.update()
+        return out
+
+    def _walk(self, folder, name, samples, actor, form, how, leaving, tell):
+        """Somebody comes in or goes out on foot. The picture without them, and one small picture for every moment."""
+        run, sides = how == "run", {"left": -1, "right": 1}
+        side = sides.get(form.get("at") or "", 1 if leaving else -1)
+        parts = [p for p in kit.family(actor.handle)]
+        home, turn = actor.home.copy(), actor.turn
+        self._watch = parts
+        here = self._corners(parts)
+        shown = {p: p.hide_render for p in parts}
+        for p in parts:
+            p.hide_render = True
+        def around(corners):                                     # with its shadow, which falls to the right
+            spot = self.area(corners, 0.03)
+            return spot and [max(spot[0] - 0.04, 0), min(spot[1] + 0.22, 1), max(spot[2] - 0.07, 0), min(spot[3] + 0.03, 1)]
+        area = around(here)
+        self._shoot(folder / f"{name}-bare.png", samples, area)
+        out = {"bare": {"file": f"{name}-bare.png", "at": [round(area[0] * self.width), round((1 - area[3]) * self.height)]}, "steps": [], "rate": RATE, "leaving": leaving}
+        for p, hidden in shown.items():
+            p.hide_render = hidden
+        going = {k: v for k, v in form.items() if k not in ("does",)} | ({"pose": "hold" if form.get("holds") else "stand"} if actor.person else {}) | {"look": "camera"}
+        towards = side if leaving else -side                     # 1: they go to the right of the picture
+        if actor.person:
+            pace = (1.65 if run else 1.10) * (1.0 if actor.figure.adult else 1.35)       # double steps in a second
+            speed = 4 * actor.figure.reach(run) * pace
+        else:
+            pace, speed = 2.6, 3.6 if run else 2.3
+        rolls = not actor.person and (actor.kind in things.FLOOR or actor.wide() > actor.tall() * 1.3)
+
+        def place(away, seconds):
+            actor.home.x = home.x + side * away
+            if actor.person:
+                actor.turn = towards * 1.05
+                actor.apply(going, move={"stride": (2 * math.pi * pace * seconds) % (2 * math.pi), "run": run})
+            else:
+                hop = 0 if rolls else abs(math.sin(math.pi * pace * seconds))
+                actor.turn = towards * (0.55 if rolls else 0.30)
+                actor.apply(going, move={"up": 0.012 * math.sin(40 * seconds) if rolls else 0.20 * hop * min(actor.size, 1.3), "head": (0, 0, 0 if rolls else -towards * 0.10 * hop)})
+            bpy.context.view_layer.update()
+
+        far = 0.0
+        while far < 9:                                           # from where nothing of them is in the picture
+            far += 0.12
+            place(far, 0)
+            spots = self._corners(kit.family(actor.handle))
+            if min(c.x for c in spots) > 1.01 or max(c.x for c in spots) < -0.01:
+                break
+        count = min(max(round(far / speed * RATE), 5), 30)
+        for k in range(count):
+            part = (k + 1) / count if leaving else k / count
+            place(far * part if leaving else far * (1 - part), k / RATE)
+            spot = around(self._corners(kit.family(actor.handle)))
+            if spot is None:
+                out["steps"].append(None)
+                continue
+            self._shoot(folder / f"{name}-{k}.png", samples, spot)
+            out["steps"].append({"file": f"{name}-{k}.png", "at": [round(spot[0] * self.width), round((1 - spot[3]) * self.height)]})
+            tell()
+        actor.home, actor.turn = home, turn
+        actor.apply(form)
         bpy.context.view_layer.update()
         return out
 

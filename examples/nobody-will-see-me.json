@@ -1,0 +1,280 @@
+{
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "captions": "auto",
+ "title": "Nobody will see me",
+ "music": "tender",
+ "tempo": "calm",
+ "voice": "story:5",
+ "voice_style": "A steel bar with a deep, plain voice, proud and a little hurt, telling it slowly at night",
+ "idea": {
+  "text": "A steel bar on what it means to be inside a wall",
+  "genre": [
+   "emotional",
+   "business"
+  ],
+  "story": "A steel bar is sad that nobody will ever see it inside the wall, until a girl leans on that wall and sleeps without fear."
+ },
+ "players": {
+  "bar": {
+   "type": "steel_bar"
+  },
+  "bulb": {
+   "type": "bulb"
+  },
+  "builder": {
+   "type": "builder"
+  },
+  "girl": {
+   "type": "girl",
+   "colour": "pink"
+  },
+  "mother": {
+   "type": "woman",
+   "colour": "green"
+  }
+ },
+ "sets": {
+  "bedroom": {
+   "wall": "sky",
+   "floor": "tiles",
+   "rug": "cream"
+  }
+ },
+ "scenes": [
+  {
+   "say": "Nobody will ever see me again.",
+   "acting": "quiet, already used to it",
+   "stage": {
+    "place": "steel_yard",
+    "time": "evening",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "bar",
+      "face": "sad"
+     }
+    ]
+   },
+   "strong": "see"
+  },
+  {
+   "say": "I'm a steel bar. There were forty of us in the yard.",
+   "acting": "simply introducing himself",
+   "stage": {
+    "place": "steel_yard",
+    "time": "day",
+    "shot": "full",
+    "people": [
+     {
+      "who": "bar",
+      "face": "proud",
+      "does": "nod"
+     }
+    ]
+   },
+   "strong": "forty"
+  },
+  {
+   "say": "The bulb said: I will hang where everybody looks.",
+   "acting": "imitating somebody vain",
+   "stage": {
+    "place": "showroom",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "bulb",
+      "face": "smirk",
+      "on": true,
+      "does": "bounce"
+     }
+    ]
+   },
+   "strong": "everybody"
+  },
+  {
+   "say": "So I asked the builder: and me?",
+   "acting": "small, hopeful",
+   "stage": {
+    "place": "construction_site",
+    "time": "day",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "bar",
+      "at": "left",
+      "face": "excited"
+     },
+     {
+      "who": "builder",
+      "at": "right",
+      "face": "calm",
+      "enters": "walk"
+     }
+    ]
+   },
+   "strong": "me"
+  },
+  {
+   "say": "He said: inside the wall.",
+   "acting": "kind, without knowing what he says",
+   "stage": {
+    "place": "construction_site",
+    "time": "day",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "bar",
+      "at": "left",
+      "face": "happy"
+     },
+     {
+      "who": "builder",
+      "at": "right",
+      "face": "talking",
+      "does": "talk",
+      "pose": "hips"
+     }
+    ],
+    "then": {
+     "on": "inside",
+     "people": [
+      {
+       "who": "bar",
+       "face": "shocked"
+      }
+     ]
+    }
+   },
+   "strong": "inside"
+  },
+  {
+   "say": "Inside. In the dark. For always.",
+   "acting": "every word alone",
+   "stage": {
+    "place": "plain",
+    "time": "night",
+    "shot": "extreme",
+    "light": "dark",
+    "people": [
+     {
+      "who": "bar",
+      "face": "scared",
+      "does": "tremble"
+     }
+    ]
+   },
+   "strong": "dark"
+  },
+  {
+   "say": "One evening, a family came to see their house.",
+   "acting": "warmer, a new breath",
+   "stage": {
+    "place": "construction_site",
+    "time": "evening",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "mother",
+      "at": "left",
+      "face": "happy",
+      "look": "girl"
+     },
+     {
+      "who": "girl",
+      "at": "right",
+      "face": "excited",
+      "enters": "run"
+     }
+    ]
+   },
+   "strong": "family"
+  },
+  {
+   "say": "The girl leaned on the wall. Right where I was.",
+   "acting": "holding his breath",
+   "stage": {
+    "place": "construction_site",
+    "time": "evening",
+    "shot": "full",
+    "people": [
+     {
+      "who": "girl",
+      "face": "relieved",
+      "pose": "crossed"
+     }
+    ]
+   },
+   "strong": "I"
+  },
+  {
+   "say": "And she was not afraid.",
+   "acting": "very soft",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "close",
+    "light": "lamp",
+    "people": [
+     {
+      "who": "girl",
+      "face": "happy",
+      "look": "up"
+     }
+    ]
+   },
+   "strong": "not",
+   "pause": 0.8
+  },
+  {
+   "say": "Nobody will ever see me again.",
+   "acting": "the same words, but smiling",
+   "stage": {
+    "place": "steel_yard",
+    "time": "night",
+    "shot": "close",
+    "light": "spot",
+    "people": [
+     {
+      "who": "bar",
+      "face": "calm"
+     }
+    ],
+    "then": {
+     "on": "again",
+     "people": [
+      {
+       "who": "bar",
+       "face": "love"
+      }
+     ]
+    }
+   },
+   "strong": "see"
+  },
+  {
+   "say": "But she sleeps. And I am standing.",
+   "acting": "proud, almost a whisper",
+   "stage": {
+    "place": "bedroom",
+    "time": "night",
+    "shot": "wide",
+    "light": "dark",
+    "people": [
+     {
+      "who": "girl",
+      "pose": "sleep",
+      "face": "asleep",
+      "does": "breathe"
+     }
+    ]
+   },
+   "strong": "standing",
+   "pause": 1.0
+  }
+ ],
+ "end": {}
+}

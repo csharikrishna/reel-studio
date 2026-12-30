@@ -122,14 +122,20 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
         parts.append("WHO PUBLISHES IT\n" + "\n".join(f"{k}: {v}" for k, v in context["brand"].items()) + "\nThe story is not about them unless the brief says so.")
     if context.get("wish"):
         parts.append(f"WISHES\n{context['wish'][:1000]}")
+    if context.get("series"):
+        from . import series
+        parts.append(series.brief(context["series"]))
+    if context.get("pack"):
+        from . import packs
+        parts.append(packs.brief(context["pack"]))
     if context.get("found"):
         parts.append(f"FOUND FACTS\n{context['found']}")
     parts.append(f"LENGTH\n{'About ' + str(context['seconds']) + ' seconds.' if not context['auto'] else 'Between 30 and 75 seconds, as the story needs.'}")
     if context.get("world") == "3d":
         from . import stage
         stage.refresh()
-        parts.append("HOW IT WILL BE SHOWN\nClay figures in a 3D studio. Only stories that can be told with these: people (" + stage.about(stage.PEOPLE) + "); objects and animals that can have a face and tell the story (" + stage.about(stage.ALIVE)
-                     + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds, nothing that is not in these lists. At least two of the stories are told by an object.")
+        parts.append("HOW IT WILL BE SHOWN\nClay figures in a 3D studio. Only stories that can be told with these: people (" + stage.about(stage.PEOPLE) + "); objects and animals that can have a face and tell the story (" + stage.about(stage.ALIVE, context["idea"])
+                     + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds. One or two other objects or places can be built if the story lives from them: describe them in the plot." + (" All stories are about the regular characters." if context.get("series") else " At least two of the stories are told by an object."))
     parts.append(everyday.rules(language, context["mix"]))
     tell("Inventing stories")
     answer, _ = brains.ask(system, "\n\n".join(parts), images, tell, cancelled, need="concepts")

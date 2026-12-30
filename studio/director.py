@@ -8,7 +8,7 @@ import re
 import cv2
 import numpy as np
 
-from . import brains, everyday, stage, stage_guide, stories, voice
+from . import brains, builder, everyday, packs, series as serial, stage, stage_guide, stories, voice
 from .common import StudioError
 from .motion import load_photo
 from .plan import CAMERAS, EFFECTS, LANGUAGES, LOOKS, MUSIC, TEMPO
@@ -118,15 +118,15 @@ picture: "A beautiful cup of coffee on a table, high quality, 4k, realistic" (no
 motion: "The cup spins, a man walks in and drinks it, then the shop appears" (three actions, new people, a change of place)"""
 
 
-def _for_stage():
+def _for_stage(text=""):
     """The same instructions for the 3D studio: forms instead of picture descriptions."""
     head, rest = SYSTEM.split("THE PICTURES (\"picture\")", 1)
     tail = rest[rest.index("VOICE STYLE (\"voice_style\")"):]
     head = head.replace("an image model paints your pictures, a video model animates them, captions", "a 3D studio builds and films your scenes, captions")
     lines = [line for line in head.split("\n") if not line.startswith(("- \"cast\":", "- \"shot\":", "- Do not put real, named"))]
-    system = "\n".join(lines) + stage_guide.manual() + "\n\n" + tail
+    system = "\n".join(lines) + stage_guide.manual(text) + "\n\n" + tail
     top, scenes = SHAPE.split("  \"scenes\": [\n", 1)
-    shape = top.replace("  \"cast\": \"\",\n", "  \"players\": {\"short name\": {\"type\": \"...\"}},\n").replace("  \"style\": \"...\",\n", "") + "  \"scenes\": [\n" + stage_guide.FORM + "\n" + scenes[scenes.index("  ],"):]
+    shape = top.replace("  \"cast\": \"\",\n", "  \"players\": {\"short name\": {\"type\": \"...\"}},\n  \"sets\": {\"place\": {\"wall\": \"...\"}},\n  \"wishes\": [],\n").replace("  \"style\": \"...\",\n", "") + "  \"scenes\": [\n" + stage_guide.FORM + "\n" + scenes[scenes.index("  ],"):]
     return system, shape
 
 
@@ -137,7 +137,21 @@ def small(image, side=768):
 
 
 def system_for(c):
-    return _for_stage()[0] if c["world"] == "3d" else SYSTEM
+    return _for_stage(_subject(c))[0] if c["world"] == "3d" else SYSTEM
+
+
+def _subject(c):
+    """What the story is about, in words: with it the studio offers the fitting things of a large library first."""
+    return f"{c['idea'][:600]} {(c.get('concept') or {}).get('plot', '')} {packs.words(c['pack']) if c.get('pack') else ''}"
+
+
+def _wishes(answer, c, tell=lambda t: None, cancelled=lambda: False):
+    """In a 3D story: find or build what is missing, before anything is checked."""
+    if c["world"] == "3d":
+        if c.get("series"):
+            serial.dress(c["series"], answer)
+        c.setdefault("granted", []).extend(n for n in builder.grant(answer, lambda text, part=0: tell(text), cancelled, may_build=c.get("built", 0) < 1) if n not in c.get("granted", []))
+        c["built"] = c.get("built", 0) + 1
 
 
 LONGEST, MOST = 90, 24  # seconds and scenes
@@ -148,16 +162,17 @@ def scene_count(seconds, photos=0, keep_photos=False):
     return max(count, min(photos, 12)) if keep_photos else count
 
 
-def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", can_create=True, can_change=True, wish="", study=None, mix="everyday", genres=(), closing=None, concept=None, tempo=None, world=None):
+def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", can_create=True, can_change=True, wish="", study=None, mix="everyday", genres=(), closing=None, concept=None, tempo=None, world=None, pack=None, series=None):
     """Everything the director needs to know. Returns (context, request, photos and frames to look at).
 
     `photos` are files; `use` is as_is, new_scenes or auto. `study` describes a reference video. `genres` are names
     from stories.GENRES, `concept` is a story idea that was already chosen, `closing` says whether a card with the
-    brand ends the video (None: only for business). With seconds=0 the director decides how long the story needs."""
+    brand ends the video (None: only for business). `pack` is a trade from the folder packs, `series` a name from my-series.
+    With seconds=0 the director decides how long the story needs."""
     genres = stories.clean(genres)
     auto, seconds = not seconds, seconds or (30 if genres == ["business"] else 45)
     idea = re.sub(r"[ \t]+", " ", idea or "").strip()[:4000]
-    if not idea and not photos and not concept and not [g for g in genres if g != "business"]:
+    if not idea and not photos and not concept and not pack and not series and not [g for g in genres if g != "business"]:
         raise StudioError("Say in a few words what the video is about, choose a genre, or add photos.")
     brand = {k: v for k, v in (brand or {}).items() if v and k in ("name", "tagline", "contact")}
     count = scene_count(seconds, len(photos), use == "as_is")
@@ -165,7 +180,7 @@ def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", c
         count = max(3, min(MOST - 2, round((seconds - 2) / min(max(study["cuts"], 2.2), 6))))
         count = max(count, min(len(photos), 12)) if use == "as_is" else count
     context = {"language": language, "mix": mix, "auto": auto, "photos": len(photos), "count": count, "seconds": seconds, "use": use, "can_create": can_create, "can_change": can_change,
-               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm", "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study}
+               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm", "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study, "pack": pack or None, "series": series or None}
     images = [(f"Photo {n}", small(load_photo(p))) for n, p in enumerate(photos[:12], 1)]
     if study:
         images += [(f"Reference video, frame {n} of {len(study['frames'])}", small(f, 512)) for n, f in enumerate(study["frames"], 1)]
@@ -187,12 +202,13 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     tell("Writing the story")
     answer, who = brains.ask(system_for(context), request, images, tell, cancelled)
     _settle_length(answer, context)
+    _wishes(answer, context, tell, cancelled)
     answer, _ = _repair(answer, request, context, images, tell, cancelled)
     answer = polish(answer, context, tell, cancelled)
     left = problems(answer, context)
     if context["auto"]:
         notes.append(f"The director chose about {context['seconds']} seconds for this story.")
-    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + _claims(answer) + _remarks(left)
+    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + context.get("granted", []) + _claims(answer) + _remarks(left)
 
 
 def _claims(answer):
@@ -269,7 +285,7 @@ def _remarks(found):
     return remarks
 
 
-def accept(prepared, text, photos=()):
+def accept(prepared, text, photos=(), tell=lambda t: None, cancelled=lambda: False):
     """Use an answer that came from somewhere else: a chat window or a coding assistant."""
     context = prepared[0]
     answer = _tidy(brains.parse(text, "The answer"))
@@ -278,7 +294,8 @@ def accept(prepared, text, photos=()):
     staged = any(isinstance(s, dict) and isinstance(s.get("stage"), dict) for s in answer["scenes"])
     context["world"] = "3d" if staged else "pictures"  # the answer decides, whatever was chosen in the app
     _settle_length(answer, context)
-    return _plan(answer, context, photos), _remarks(problems(answer, context))
+    _wishes(answer, context, tell, cancelled)
+    return _plan(answer, context, photos), context.get("granted", []) + _remarks(problems(answer, context))
 
 
 def _brief(c):
@@ -290,6 +307,10 @@ def _brief(c):
     parts.append("BRAND\n" + ("\n".join(f"{k}: {v}" for k, v in brand.items()) if brand else "No brand name was given. Do not make one up."))
     if wish:
         parts.append(f"WISHES FOR STYLE\n{wish[:1000]}")
+    if c.get("series"):
+        parts.append(serial.brief(c["series"]))
+    if c.get("pack"):
+        parts.append(packs.brief(c["pack"]))
     if c["concept"]:
         parts.append(stories.brief(c["concept"]))
     else:
@@ -434,6 +455,7 @@ def _repair(answer, request, c, images, tell, cancelled):
     try:
         better = _tidy(brains.ask(system_for(c), ask, images, tell, cancelled)[0])
         _settle_length(better, c)
+        _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
         if len(remaining) < len(wrong):
             answer, wrong = better, remaining
@@ -529,14 +551,18 @@ def _plan(answer, c, photos):
         end = None  # a story ends with its last line
     tags = [re.sub(r"[#\s]", "", str(t)) for t in post.get("hashtags") or []] if isinstance(post, dict) else []
     plan = {
-        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300)}, "mix": c["mix"],
+        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300), **({"joke": _cut(answer.get("joke"), 200)} if c.get("series") and answer.get("joke") else {})}, "mix": c["mix"],
         "cast": _cut(answer.get("cast"), 400), "language": c["language"],
         "look": _pick(answer.get("look"), LOOKS, "warm"), "music": _pick(answer.get("music"), MUSIC, stories.GENRES[genres[-1]][2] if genres else "warm"),
-        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}),
+        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
         "style": _cut(answer.get("style"), 680), "scenes": scenes,
         "end": {"say": _cut(end.get("say"), 190), "title": brand.get("name", ""), "button": brand.get("contact") or _cut(end.get("button"), 40)} if isinstance(end, dict) else {},
         "post": {"caption": str(post.get("caption") or "").strip()[:2000], "hashtags": [t for t in tags if t][:15]} if isinstance(post, dict) else {},
     }
+    if c["world"] == "3d":
+        stage.vary(plan)
+        if c.get("series"):
+            plan["series"] = serial.name_of(c["series"])
     return plan
 
 
@@ -593,7 +619,7 @@ def change(plan, wish, can_change=True, only=None, tell=lambda t: None, cancelle
                           "picture": s.get("picture", ""), "motion": s.get("motion", ""), "camera": s.get("camera", "auto"), "search": s.get("search", ""), "sound": s.get("sound", ""), "cast": bool(s.get("cast")), "pause": s.get("pause", 0), "effect": s.get("effect", ""), "acting": s.get("acting", ""), "roman": s.get("roman", ""), "strong": s.get("strong", "")} for n, s in enumerate(plan["scenes"], 1)]
     staged = any(s.get("stage") for s in plan["scenes"])
     if staged:
-        compact["players"] = plan.get("players") or {}
+        compact["players"], compact["sets"] = plan.get("players") or {}, plan.get("sets") or {}
         compact.pop("cast"), compact.pop("style")
         for small_scene, s in zip(compact["scenes"], plan["scenes"]):
             for key in ("picture", "motion", "search", "cast", "shows"):
@@ -605,14 +631,17 @@ def change(plan, wish, can_change=True, only=None, tell=lambda t: None, cancelle
     idea = plan.get("idea") or {}
     request = f"{CHANGE}\n\nORIGINAL BRIEF\n{idea.get('text', '')}\n\nPLAN\n{json.dumps(compact, ensure_ascii=False)}\n\nCHANGE\n{wish}{where}\n\n{everyday.rules(language, mix)}\n\nThe language stays {LANGUAGES[language]} unless the change says otherwise; then also return \"language\": \"en\", \"te\", \"hi\" or \"ta\".\nAnswer with the complete plan as one JSON object in the same form."
     tell("Planning the change")
-    answer, who = brains.ask(_for_stage()[0] if staged else SYSTEM, request, (), tell, cancelled)
+    answer, who = brains.ask(_for_stage(f"{wish} {(plan.get('idea') or {}).get('text', '')[:400]}")[0] if staged else SYSTEM, request, (), tell, cancelled)
     answer = _tidy(answer)
+    granted = builder.grant(answer, lambda text, part=0: tell(text), cancelled) if staged else []
     cast = stage.players({**(plan.get("players") or {}), **(answer.get("players") if isinstance(answer.get("players"), dict) else {})})[0] if staged else None
     if not isinstance(answer.get("scenes"), list) or not answer["scenes"]:
         raise StudioError("The language model did not return a usable plan. Try again in other words.")
-    fresh, notes = json.loads(json.dumps(plan)), [f"Changed by {who}."]
+    fresh, notes = json.loads(json.dumps(plan)), [f"Changed by {who}.", *granted]
     if staged:
         fresh["players"] = cast
+        if isinstance(answer.get("sets"), dict):
+            fresh["sets"] = stage.sets(answer["sets"])[0]
     count = len(plan["scenes"])
     found = [s for s in answer["scenes"][:MOST] if isinstance(s, dict)]
     if only:  # nothing outside this scene may change, whatever the model sent back

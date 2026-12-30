@@ -29,7 +29,7 @@ MAX_REFERENCES = 4
 # A scene shows `media` as it is. With `picture` (a description) a new picture is created,
 # and `references` are real photos whose subject the new picture must keep.
 SCENE_KEYS = {"say", "title", "media", "picture", "references", "take", "camera", "motion", "search", "visuals", "recording", "roman", "strong", "sound", "cast", "pause", "effect", "acting", "stage"}
-PLAN_KEYS = {"title", "language", "shape", "look", "music", "voice", "voice_style", "style", "visuals", "brand", "scenes", "end", "idea", "post", "mix", "cast", "captions", "letters", "tempo", "players"}
+PLAN_KEYS = {"title", "language", "shape", "look", "music", "voice", "voice_style", "style", "visuals", "brand", "scenes", "end", "idea", "post", "mix", "cast", "captions", "letters", "tempo", "players", "sets", "wishes", "series"}
 
 
 def _text(value, name, limit):
@@ -110,6 +110,9 @@ def check(raw, base):
     }
     from . import stage
     plan["players"], faults = stage.players(raw.get("players"))
+    _text(raw.get("series"), "series", 60)
+    plan["sets"], wrong = stage.sets(raw.get("sets"))
+    faults += wrong
     scenes = raw.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         raise StudioError("The plan needs at least one scene.")
@@ -144,6 +147,9 @@ def check(raw, base):
         if scene.get("stage"):
             entry["stage"], wrong = stage.form(scene["stage"], plan["players"], where)
             faults += wrong
+            style = {**plan["sets"].get("all", {}), **plan["sets"].get(entry["stage"].get("place"), {})}
+            if style and not entry["stage"].get("film"):
+                entry["stage"]["set"] = style
         if not (entry["say"] or entry["title"] or entry["media"] or entry["picture"] or entry["stage"]):
             raise StudioError(f"{where} is empty. Give it something to say, a title or a photo.")
         plan["scenes"].append(entry)
