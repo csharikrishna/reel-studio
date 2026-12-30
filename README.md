@@ -32,25 +32,33 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 | ![Cat jumping awake](docs/screenshots/05-cat-wakes-up.jpg) | ![Maya holding glowing diya](docs/screenshots/06-diya-glow.jpg) | ![Warm lamp gift ending](docs/screenshots/07-lamp-gift.jpg) |
 | *Mid-air jump with real cast shadows* | *Subsurface clay lighting from a glowing diya* | *Warm bedside lamp illuminates both characters* |
 
+### New in 4.0: it no longer runs out of things to show
+
+- **Any 3D model becomes a character.** `import` a folder or .zip of free models: the studio sizes them, gives them the clay look and finds a place for eyes and a mouth. Licences are checked and written down.
+- **Stories may wish.** When the writer needs a samosa cart that does not exist, the studio searches its library, or builds it from a recipe, checks it and keeps it for later.
+- **Rooms, festivals, people.** Every video gets its own walls and floors. Places can be dressed for Diwali, Sankranti, Holi, Onam, Eid, Christmas, weddings, birthdays and more. New ages, clothes, hair, turbans, scarves and faces. People really walk in and out.
+- **Series.** Regular characters with a personality, the same rooms, running jokes, and a memory of what happened. [`my-series/house-number-seven.json`](my-series/house-number-seven.json) is ready for its first episode.
+- **Business packs.** Hospital, construction and steel, restaurant, school, furniture: with their people, objects, places, story ideas, and rules about what must not be claimed.
+
 ### Built-in 3D Characters, Props, Places & Films
 
-25 drop-in 3D parts in [`parts/`](parts/) (21 procedural clay parts + 4 real CC0 glTF 3D models via [`parts/_mesh.py`](parts/_mesh.py)):
+65 drop-in 3D parts in [`parts/`](parts/), 11 of them real CC0 models:
 
 <p align="center">
   <img src="parts/overview.jpg" alt="Reel Studio 3D parts overview" width="760">
 </p>
 
-#### Real CC0 3D Props (Poly Haven, via `parts/_mesh.py`)
+#### Real CC0 3D Props
 
-Drop any `.glb`, `.gltf`, `.obj`, or `.fbx` model (from Poly Haven, Quaternius, Kenney, Poly Pizza, or Hugging Face TRELLIS/Hunyuan3D Spaces) into `assets/3d/` and wrap it in 10 lines of Python — see [`docs/3D-ASSETS.md`](docs/3D-ASSETS.md).
+Any `.glb`, `.gltf`, `.obj`, `.fbx` or `.usd` model, or a whole .zip of them (Quaternius, Kenney, Poly Haven, Poly Pizza, or TRELLIS and Hunyuan3D on Hugging Face), comes in with one command or in the app under Settings — see [`docs/3D-ASSETS.md`](docs/3D-ASSETS.md).
 
 <p align="center">
   <img src="docs/screenshots/cc0-parts.jpg" alt="CC0 imported 3D parts: brass_diya, lantern, suitcase, rubber_duck" width="760">
 </p>
 
-- **6 base people + 3 roles:** girl, boy, woman, man, grandma, grandpa + astronaut, doctor, police
-- **44+ objects & living characters:** fridge, cat, dog, robot, alarm clock, phone, kettle, trophy, rocket, cow, elephant, auto rickshaw, mango, diya, lamp, cake, umbrella, **`brass_diya`**, **`lantern`**, **`suitcase`**, **`rubber_duck`**, and more
-- **14 places:** bedroom, living room, kitchen, classroom, office, street, shop, rooftop, park, plain, beach, clinic, moon, temple
+- **9 base people + 11 roles:** toddler, girl, boy, teenagers, woman, man, grandma, grandpa + astronaut, doctor, nurse, police, builder, engineer, chef, waiter, teacher, student, carpenter
+- **70+ objects & living characters:** tooth, brain, heart, steel bar, cement bag, concrete mixer, dosa, biryani pot, pencil, globe, sofa, wardrobe, ambulance, trucks, houses, fridge, cat, dog, robot, alarm clock, phone, kettle, trophy, rocket, cow, elephant, auto rickshaw, mango, diya, lamp, cake, umbrella, **`brass_diya`**, **`lantern`**, **`suitcase`**, **`rubber_duck`**, and more
+- **22 places:** bedroom, living room, kitchen, classroom, office, street, shop, rooftop, park, plain, beach, clinic, moon, temple, building site, steel yard, restaurant, playground, hospital ward, showroom, old Indian home, village
 - **5 animated procedural films:** `clay_words`, `coin_rain`, `growth_bars`, `night_ride`, `school_run`
 
 ---
@@ -71,7 +79,7 @@ On first launch, Reel Studio installs an isolated Python environment and voice m
 # Install the 3D studio (downloads Blender, ~330 MB)
 cmd /c STUDIO.bat setup --3d
 
-# Verify hardware and all 25 3D parts
+# Verify hardware and all 3D parts
 cmd /c STUDIO.bat check
 cmd /c STUDIO.bat parts --check
 
@@ -132,7 +140,7 @@ A 3D video is just a declarative JSON plan — no Blender GUI or manual keyframi
 
 - **Same character, every scene:** Deterministic 3D clay assets ensure perfect character consistency.
 - **Built-in foley & SFX:** Procedural clay pops, jumps/boings, switch clicks, glowing sparkles, and gentle rain ambience trigger automatically on `then`, `does: "jump"`, `light: "glow"`, and `weather: "rain"` (toggle via `scene_sounds`).
-- **External 3D asset import:** [`parts/_mesh.py`](parts/_mesh.py) loads `.glb`, `.gltf`, `.obj`, `.fbx`, and OpenUSD (`.usd`/`.usda`/`.usdc`) models with an optional `clay_look=True` shader preset.
+- **External 3D models:** `import` brings in `.glb`, `.gltf`, `.obj`, `.fbx`, OpenUSD files or a whole .zip, with size, clay look, licence note and a face that follows the real surface
 - **One-click OpenRouter & optional local Indic Parler-TTS:** Use the OpenRouter preset in Settings for script directing, or run [`scripts/indic_parler_server.py`](scripts/indic_parler_server.py) for expressive offline EN/HI/TE/TA voices with acting prompts.
 - **Check before you render:** `check-plan --look` detects cut-off faces, bad framing, and invalid words in seconds.
 - **Incremental caching:** Editing one scene only re-renders that scene.

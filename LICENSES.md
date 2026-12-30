@@ -24,6 +24,9 @@
 | FLUX.2 Klein 4B | creating pictures on your computer | Apache 2.0 |
 | LTX 2.5 Distilled, the first choice on many computers | AI video model | LTX community licence: free below $10M yearly revenue |
 | MiniMax H3, only after you accept its licence in Settings | AI video model | MiniMax H3 community licence: not for the US, EU, UK and South Korea, a written permission above $20M yearly revenue, and the name MiniMax H3 shown in commercial products |
+| 3D models by Kenney, kenney.nl, and Poly Haven, polyhaven.com (included, `assets/3d/`) | objects of the 3D studio | CC0: free for every use. Source and licence of each lie next to it |
+
+3D models that you import keep their own licence. The studio takes only models with a CC0 or public domain note, or those you vouch for with `--licence`, and writes down which.
 
 **Online services, only with your key:** Gemini, NVIDIA, Sarvam and Pexels each have their own terms, and some give free access for trying things out only. Read them before paid client work.
 

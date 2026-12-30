@@ -19,12 +19,25 @@ Work in the folder that contains `STUDIO.bat`. Read `3D-GUIDE.md` once before yo
 
 ## Something that does not exist yet
 
-1. Is it really needed? An existing object in another colour is quicker.
-2. Read the file in `parts/` that `3D-GUIDE.md` names for this kind.
-3. `cmd /c STUDIO.bat parts NAME --new KIND` (thing, person, place, pose, move or film), then change the file.
-4. `cmd /c STUDIO.bat parts NAME --check` until it says OK.
-5. `cmd /c STUDIO.bat parts NAME --look`, open `runtime/looks/NAME.jpg`, look at it honestly, improve it, at most five rounds.
-6. Use it in a plan by its name.
+1. Is it really needed? `cmd /c STUDIO.bat find WORDS` shows what is there. An existing object in another colour is quicker.
+2. For an object or a place, use a recipe: `build NAME "what it is" --request`, answer it as a JSON file, `build NAME --recipe FILE`, then `parts NAME --look`. A model that the person downloaded comes in with `import FOLDER`.
+3. For people, poses, movements and films, go on here.
+4. Read the file in `parts/` that `3D-GUIDE.md` names for this kind.
+5. `cmd /c STUDIO.bat parts NAME --new KIND` (thing, person, place, pose, move or film), then change the file.
+6. `cmd /c STUDIO.bat parts NAME --check` until it says OK.
+7. `cmd /c STUDIO.bat parts NAME --look`, open `runtime/looks/NAME.jpg`, look at it honestly, improve it, at most five rounds.
+8. Use it in a plan by its name.
+
+## An episode of a series
+
+1. `cmd /c STUDIO.bat series` lists them, `series NAME` prints who the characters are, what happened and the running jokes.
+2. Copy `players` and `sets` unchanged from `my-series/NAME.json` into the new plan (only the characters you need) and add `"series": "NAME"`.
+3. Write a new small trouble. Somebody who sees only this episode must understand it. When the video is finished, the studio adds the episode by itself.
+
+## A video for a business
+
+1. `cmd /c STUDIO.bat packs` names the trades and what to ask first. Ask the person for these facts, and use nothing else about the business.
+2. The file in `packs/` lists the fitting people, objects and places, and what must not be claimed. These rules count more than a good line.
 
 ## Rules
 

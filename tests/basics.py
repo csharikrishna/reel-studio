@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from studio import parts, plan, sfx, stage  # noqa: E402
+from studio import builder, library, packs, parts, plan, series, sfx, stage  # noqa: E402
 
 wrong = []
 
@@ -45,5 +45,45 @@ for file in (ROOT / "parts" / "_mesh.py", ROOT / "assets" / "3d" / "rubber_duck_
         check(f"a change of {file.name} renders again", stage._source(duck, {}) != before)
     finally:
         file.write_bytes(old)
+
+# Packs and series name only what exists.
+check("packs are complete", not packs.faults(), packs.faults())
+for name in series.names():
+    check(f"series {name}", not series.check(series.load(name)), series.check(series.load(name)))
+
+# A recipe holds only data: whatever else a model writes is refused.
+hostile = {"about": "x", "height": "__import__('os')", "shapes": [{"shape": "exec", "code": "import os"}, {"shape": "box", "size": [1, 1, "os.system"], "colour": "red"}, {"shape": "ball", "size": float("nan"), "colour": "red"}]}
+clean, faults = builder.recipe(hostile, "thing")
+check("a hostile recipe leaves nothing behind", not clean["shapes"] and len(faults) >= 4, (clean, faults))
+clean, faults = builder.recipe({"about": "a cup", "height": 0.5, "main": "blue", "shapes": [{"shape": "turned", "profile": [[0, 0], [0.2, 0], [0.25, 0.5]], "colour": "main", "surprise": 1}]}, "thing")
+check("a good recipe is accepted", not faults and "surprise" not in clean["shapes"][0], faults)
+
+# Wishes: what is missing is found, what exists is not a wish.
+story = {"players": {"cart": {"type": "samosa_cart"}}, "wishes": [{"name": "samosa cart", "kind": "thing", "about": "a cart"}], "scenes": [{"stage": {"place": "kitchen", "people": [{"who": "cart"}], "things": [{"what": "cup"}]}}]}
+check("a wish is noticed", list(builder.wishes(story)) == ["samosa_cart"], builder.wishes(story))
+builder.rename(story, "samosa_cart", "auto_rickshaw")
+check("a wish can be replaced", story["players"]["cart"]["type"] == "auto_rickshaw" and not builder.wishes(story))
+found = [name for _, name, _, _ in library.find("red truck")]
+check("the library is searched by words", found[:1] == ["truck_red"], found)
+check("a height is guessed from the name", library._height("vehicle-truck-red") == 3.1 and library._height("CoffeeCup") < 1)
+
+# Rooms: the look of a place reaches its scenes, and new videos do not all look the same.
+styled = {"title": "x", "sets": {"living": {"wall": "teal", "decor": "diwali"}}, "scenes": [{"say": "Hello.", "stage": {"place": "living", "people": [{"who": "girl"}]}}, {"say": "Out.", "stage": {"place": "street", "people": [{"who": "girl"}]}}]}
+scenes = plan.check(styled, ROOT)["scenes"]
+check("a room keeps its style in every scene", scenes[0]["stage"].get("set") == {"wall": "teal", "decor": "diwali"} and "set" not in scenes[1]["stage"], scenes[0]["stage"])
+rooms = set()
+for title in "abcdefgh":
+    one = {"title": title, "scenes": [{"stage": {"place": "living"}}]}
+    stage.vary(one)
+    rooms.add(json.dumps(one.get("sets")))
+check("different videos have different rooms", len(rooms) > 3, rooms)
+
+# Walking has rules, and it can be heard.
+people, _ = stage.players({"a": {"type": "girl"}})
+form, faults = stage.form({"shot": "wide", "people": [{"who": "a", "enters": "walk"}]}, people)
+steps = sfx.cues([{"start": 0.0, "length": 4.0, "words": [], "stage": form}])
+check("walking in", not faults and form["people"][0]["enters"] == "walk" and len(steps) == 3, (faults, len(steps)))
+_, faults = stage.form({"shot": "close", "people": [{"who": "a", "enters": "walk"}]}, people)
+check("no walking in a close-up", bool(faults))
 
 sys.exit(1 if wrong else 0)

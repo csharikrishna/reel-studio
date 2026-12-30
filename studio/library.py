@@ -149,7 +149,7 @@ def told(result):
     """The result of an import in one sentence."""
     added, skipped = result["added"], result["skipped"]
     faces = sum(f["face"] for f in added.values())
-    text = f"{len(added)} models added, {faces} of them can play a part."
+    text = f"{len(added)} model{'' if len(added) == 1 else 's'} added, {faces} with a face, ready to play a part."
     unknown = sum("licence is unknown" in why for why in skipped.values())
     if unknown:
         text += f" {unknown} left out because no free licence was found next to them."

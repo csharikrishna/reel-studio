@@ -1,11 +1,12 @@
 # The 3D studio: guide for coding agents
 
-Clay figures, built with Blender on this computer. There are two ways to work, and most videos need only the first.
+Clay figures, built with Blender on this computer. Most videos need only the first line of this table.
 
 | You want | You write | Look at |
 |---|---|---|
 | A new story | A plan file, JSON, no code | `examples/*.json`, `examples/README.md` |
-| A character, object, place, pose, movement or animated shot that does not exist | One Python file in `parts/` | `parts/*.py`, picture of all: `parts/overview.jpg` |
+| An object or a place that does not exist | Nothing, a recipe, or a Python file: see part 2 | picture of all: `parts/overview.jpg` |
+| A person, pose, movement or animated shot that does not exist | One Python file in `parts/` | `parts/*.py` |
 
 Never change `studio/` for a story or a new object. Commands below are for Windows; on Mac and Linux write `./studio.sh` instead of `cmd /c STUDIO.bat`.
 
@@ -46,10 +47,14 @@ Copy the example that is closest and change it. A plan is `players` (who plays) 
 |---|---|
 | `place`, `time`, `weather`, `light` | Where and when. `light`: natural, lamp, dark, glow, spot, party |
 | `shot`, `angle`, `focus` | far, wide, full, medium, close, extreme. `focus` is the name of the one the camera is on |
-| `people` | At most 3, better 1 or 2: `who`, `at` (left, center, right), `face`, `look`, `pose`, `holds`, `does`, `on` |
+| `people` | At most 3, better 1 or 2: `who`, `at` (left, center, right), `face`, `look`, `pose`, `holds`, `does`, `on`, and `enters` or `leaves` (walk, run) |
 | `things` | Objects without a part: `what`, `at` (left, right, front, back, table, sky), `size`, `colour`, `on` |
 | `then` | What changes when the word in `on` is spoken. `on` must be copied exactly from `say` |
 | `film` | An animated shot instead of all of the above, with `colour` and `text` |
+
+Beside `players`, a plan may have `sets` (wall, floor, rug, mirror and festival decoration for each place), `wishes` (what does not exist yet) and `series`. `AGENTS.md` shows all of them.
+
+**Walking** is rendered as 12 pictures a second, only around the figure. Give it to the one moment that matters: somebody arrives, somebody goes. It needs a wide or full shot.
 
 A wrong word is answered with all the right ones. `cmd /c STUDIO.bat parts` lists what the folder `parts` adds. `AGENTS.md` explains the other fields of a plan.
 
@@ -64,7 +69,30 @@ A wrong word is answered with all the right ones. `cmd /c STUDIO.bat parts` list
 
 ---
 
-# 2. New parts
+# 2. New things
+
+**First look:** `cmd /c STUDIO.bat find old scooter` searches everything the studio has. Then take the quickest way that is good enough.
+
+## A model from the internet: `import`
+
+```
+cmd /c STUDIO.bat import C:\Downloads\FarmAnimals.zip --source https://quaternius.com
+```
+
+A folder, a .zip or one .glb, .gltf, .fbx, .obj or .usd file. Every model gets a height guessed from its name, a clay look, a note about its licence in `assets/3d/NAME/SOURCE.json`, a small file in `parts/library/`, and a face where an even place for one is found. Models without a licence that allows everything are left out; `--licence CC0` says that you have checked it. Look with `parts NAME --look`. If a model looks to the side, delete its two folders and import it again with `--turn 90`; if it is too large or too small, change `HEIGHT` in its file and nothing else.
+
+## A recipe: `build`
+
+```
+cmd /c STUDIO.bat build samosa_cart "a small samosa cart with two wheels and a red roof" --request
+cmd /c STUDIO.bat build samosa_cart --recipe answer.json
+```
+
+The first command prints the task: a list of simple shapes as JSON, no programming. The second one checks every number, builds it, measures it (does something hang in the air, is there room for a face?) and says what to correct. The result is a file in `parts/built/`. `--kind place` builds a place.
+
+## A file: `parts NAME --new KIND`
+
+For people, poses, movements and films, and for things that need loops, light or special surfaces.
 
 ```
 cmd /c STUDIO.bat parts samosa --new thing       writes parts/samosa.py, small and already working
@@ -73,7 +101,7 @@ cmd /c STUDIO.bat parts samosa --check           builds it without rendering and
 cmd /c STUDIO.bat parts samosa --look            also pictures from its important sides: runtime/looks/samosa.jpg
 ```
 
-That is all. The file name is the name of the part. The director, the app and every plan know it at once, no list has to be changed. A faulty part is left out and named by `parts`; it cannot break anything else.
+That is all. The file name is the name of the part. Files may lie in `parts/` or in a folder in it. The director, the app and every plan know it at once, no list has to be changed. A faulty part is left out and named by `parts`; it cannot break anything else.
 
 **Always look at the picture before you call it finished.** The check finds what can be measured. It cannot see that a red collar under a face looks like a second mouth.
 
@@ -83,8 +111,8 @@ The head of the file is plain data: literal values only, because the studio read
 
 | KIND | Must have | May have |
 |---|---|---|
-| `thing` | `ABOUT`, `HEIGHT`, `build(colour, on)` | `FACE`, `ALIVE`, `HAND` (size when held), `PLAY_SIZE`, `ON`, `FLOOR` (never on a table) |
-| `person` | `ABOUT`, `BASE` (girl, boy, woman, man, grandma, grandpa) | `LOOK`, `head(figure)`, `body(figure, hip, top)` |
+| `thing` | `ABOUT`, `HEIGHT`, `build(colour, on)` | `FACE` (with `"round": radius` for a round belly, or `"fit": True` to follow any surface), `ALIVE`, `HAND` (size when held), `PLAY_SIZE`, `ON`, `FLOOR` (never on a table) |
+| `person` | `ABOUT`, `BASE` (girl, boy, woman, man, grandma, grandpa, toddler, teen_girl, teen_boy) | `LOOK`, `head(figure)`, `body(figure, hip, top)` |
 | `place` | `ABOUT`, `build(time, weather)` | `INSIDE` |
 | `pose` | `ABOUT`, `hands(side, top, head, hip)` | `BASE` (stand, floor, seat), `legs(side, hip)` |
 | `move` | `ABOUT`, `STEPS`, `ORDER` | |
@@ -102,7 +130,9 @@ The head of the file is plain data: literal values only, because the studio read
 | `auto_rickshaw.py` | A large object from simple shapes |
 | `cow.py`, `elephant.py` | Animals; tubes that get thinner |
 | `doctor.py`, `police.py`, `astronaut.py` | Clothes, hats and equipment on a figure |
-| `clinic.py` | A room |
+| `clinic.py`, `restaurant/restaurant.py` | A room |
+| `construction/steel_yard.py`, `homes/village.py` | Places outside with many repeated things |
+| `hospital/tooth.py`, `furniture/sofa.py` | A face on a shape that is neither flat nor round |
 | `temple.py`, `beach.py`, `moon.py` | Places outside: sky, ground, repeated shapes, random stones |
 | `facepalm.py`, `dance.py` | Poses with hands, and with legs |
 | `groove.py` | A movement as pure data |

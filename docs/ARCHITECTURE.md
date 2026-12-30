@@ -24,9 +24,12 @@ flowchart LR
 |---|---|
 | `STUDIO.bat` / `STUDIO.command` / `studio.sh` | Cross-platform launchers (auto-bootstrap `uv`, Python venv, and dependencies) |
 | `studio/` | Core application modules (`pipeline.py`, `stage.py`, `voice.py`, `render.py`, `quality.py`, `parts.py`, `workshop.py`, `hardware.py`, etc.) |
-| `studio/blender/` | Blender 5.x Python scene builder (`kit.py`, `people.py`, `things.py`, `places.py`, `check.py`) |
+| `studio/blender/` | Blender 5.x Python scene builder (`kit.py`, `people.py`, `things.py`, `places.py`, `festival.py`, `model.py`, `recipe.py`, `check.py`) |
 | `parts/` | Drop-in 3D extensions (1 Python file per character, object, place, pose, move, or animated film). Auto-discovered at runtime |
-| `examples/` | 13 complete reference JSON story plans |
+| `examples/` | 16 complete reference JSON story plans |
+| `parts/library/`, `parts/built/` | Imported 3D models, and things the studio built for a story |
+| `packs/` | Business packs: people, objects, places, story ideas and claims to avoid for a trade |
+| `my-series/` | Series: regular characters, their rooms, running jokes and what happened so far |
 | `my-stories/` | User-authored story plans (includes `fridge-scared-of-dark.json`) |
 | `assets/` | Bundled Anek fonts (Latin, Devanagari, Telugu, Tamil, Clay) and Real-ESRGAN ONNX upscaler |
 | `sample/` | Sample photos, clips, and demo plans |
@@ -37,15 +40,18 @@ flowchart LR
 
 ## 3D Scene Engine (`studio/stage.py` + `studio/blender/`)
 
-Each 3D video is defined declaratively as JSON with two main sections:
+Each 3D video is defined declaratively as JSON with these sections:
 
 - **`players`** — cast definitions (`type`, `colour`, `second`, `skin`, `hair`, `clothes`, `extras`)
+- **`sets`** — how the places of this story look (`wall`, `floor`, `rug`, `mirror`, `decor` for festivals)
+- **`wishes`** — objects and places that do not exist yet; the studio finds or builds them
 - **`scenes`** — spoken lines (`say`, `strong`, `acting`, `pause`, `effect`) paired with a `stage` dictionary:
   - `place`, `time`, `weather`, `light` (`natural`, `lamp`, `dark`, `glow`, `spot`, `party`)
   - `shot` (`far`, `wide`, `full`, `medium`, `close`, `extreme`), `angle`, `focus`
   - `people` (up to 3 characters with `at`, `face`, `pose`, `holds`, `does`, `look`, `on`)
   - `things` (props with `what`, `at`, `size`, `colour`, `face`, `on`)
   - `then` — timed state change triggered on an exact spoken word in `on`
+  - `enters` and `leaves` of a person — walking in or out for real, 12 pictures a second
   - `film` — procedural animated shot from `parts/` (e.g., `coin_rain`, `clay_words`, `growth_bars`, `night_ride`, `school_run`)
 
 ### Key Engineering Details
@@ -53,6 +59,9 @@ Each 3D video is defined declaratively as JSON with two main sections:
 - **Check before rendering:** `check-plan` runs `studio/blender/check.py` to build geometry without ray-tracing, measuring bounding boxes to catch cut-off faces, floating/covered eyes, or misplaced props in seconds.
 - **Lookbooks (`--look`):** Generates a single contact sheet (`runtime/looks/<name>.jpg`) with fast preview renders of every scene.
 - **Incremental caching:** Rendered 3D scene frames are fingerprinted and cached inside the project directory; editing one scene only re-renders that scene.
+- **Automatic faces (`studio/blender/model.py`):** rays from the front find the largest even area of any model, and eyes and mouth then follow the real surface.
+- **Recipes instead of code (`studio/builder.py`, `recipe.py`):** a language model describes a new object as a list of shapes. Every number is checked, Blender measures the result, the model corrects itself up to three times. Nothing a model writes is ever run as a program.
+- **Walking:** a figure that enters or leaves is rendered in small pictures around it, over one picture of the place without it. The foot on the ground moves exactly as fast as the body, so nothing slides.
 - **GPU auto-detection:** Blender automatically selects `OPTIX`, `CUDA`, `HIP`, `ONEAPI`, `METAL`, or falls back to CPU.
 
 ## Hardware & AI Engine Selection
@@ -77,6 +86,10 @@ Each 3D video is defined declaratively as JSON with two main sections:
 | `parts <name> --new <kind>` | Scaffold a new part (`thing`, `person`, `place`, `pose`, `move`, `film`) |
 | `parts <name> --look` | Render multi-angle preview sheet for a part |
 | `check-plan <plan.json> [--look]` | Validate a 3D plan and optionally render scene thumbnails |
+| `import <folder or zip>` | Add downloaded 3D models with size, clay look, licence note and a face |
+| `find <words>` | Search everything the 3D studio has |
+| `build <name> "what it is"` | Build a new object or place from a recipe |
+| `series [name]`, `packs` | Series with a memory, business packs |
 | `make <plan.json>` | Build voice, 3D scenes / visuals, captions, music, and final MP4 |
 | `voices [en\|te\|hi\|ta]` | List available TTS voices |
 | `set <key> <value>` | Configure settings (e.g. `stage_quality draft\|auto\|good\|high\|best`) |

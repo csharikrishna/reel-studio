@@ -57,7 +57,7 @@ jobs:
           import ast, pathlib, re, sys
           needs = {"thing": ("build",), "person": (), "place": ("build",), "pose": ("hands",), "move": (), "film": ("build",)}
           bad = []
-          for f in sorted(pathlib.Path("parts").glob("*.py")):
+          for f in sorted(pathlib.Path("parts").rglob("*.py")):
               if f.name.startswith("_"):
                   continue
               if not re.fullmatch(r"[a-z][a-z0-9_]{1,23}", f.stem):
