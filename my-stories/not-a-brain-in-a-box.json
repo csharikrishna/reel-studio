@@ -1,0 +1,215 @@
+{
+  "title": "Not a Brain in a Box",
+  "language": "en",
+  "music": "playful",
+  "tempo": "natural",
+  "voice": "story:5",
+  "voice_style": "A friendly, witty little clay robot explaining AI with calm humour and warmth",
+  "sets": {
+    "office": { "wall": "teal", "floor": "tiles" },
+    "classroom": { "wall": "cream", "floor": "wood" }
+  },
+  "players": {
+    "bot": { "type": "robot", "colour": "sky" },
+    "brain": { "type": "brain" },
+    "globe": { "type": "globe" },
+    "raju": { "type": "teen_boy", "colour": "orange" },
+    "teacher": { "type": "teacher" },
+    "student": { "type": "student" },
+    "truck": { "type": "truck_red" }
+  },
+  "scenes": [
+    {
+      "say": "Everyone thinks I have a real brain inside. I really don't.",
+      "acting": "proud at first, then suddenly sheepish",
+      "strong": "don't",
+      "stage": {
+        "place": "office",
+        "time": "day",
+        "light": "spot",
+        "shot": "close",
+        "angle": "eye",
+        "focus": "bot",
+        "people": [{ "who": "bot", "at": "center", "face": "proud", "on": true }],
+        "then": {
+          "on": "don't.",
+          "people": [{ "who": "bot", "face": "shocked" }]
+        }
+      }
+    },
+    {
+      "say": "Real brains feel, wonder, and forget where they left their keys.",
+      "acting": "warm and amused",
+      "stage": {
+        "place": "office",
+        "time": "day",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          { "who": "bot", "at": "left", "face": "calm", "look": "brain", "on": true },
+          { "who": "brain", "at": "right", "face": "thinking", "enters": "walk" }
+        ]
+      }
+    },
+    {
+      "say": "I pack millions of word patterns inside one giant suitcase.",
+      "acting": "clever and upbeat",
+      "strong": "patterns",
+      "stage": {
+        "place": "office",
+        "time": "day",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          { "who": "bot", "at": "left", "face": "happy", "pose": "point", "on": true },
+          { "who": "raju", "at": "right", "face": "surprised" }
+        ],
+        "things": [{ "what": "suitcase", "at": "front", "size": 1.4 }]
+      }
+    },
+    {
+      "say": "Show me a rubber duck, and I guess what comes next.",
+      "acting": "playful, confident",
+      "strong": "guess",
+      "stage": {
+        "place": "office",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          { "who": "raju", "at": "left", "face": "happy", "holds": "rubber_duck", "look": "bot" },
+          { "who": "bot", "at": "right", "face": "happy", "look": "raju", "on": true }
+        ],
+        "then": {
+          "on": "next.",
+          "people": [{ "who": "bot", "face": "wink" }]
+        }
+      }
+    },
+    {
+      "say": "No feelings. No magic. Just fast pattern math on wheels.",
+      "acting": "matter-of-fact with a grin",
+      "strong": "math",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "low",
+        "people": [
+          { "who": "bot", "at": "left", "face": "determined", "on": true },
+          { "who": "truck", "at": "right", "face": "proud" }
+        ]
+      }
+    },
+    {
+      "say": "People ask a question, and I stitch likely words together.",
+      "acting": "clear and curious",
+      "stage": {
+        "place": "classroom",
+        "time": "day",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          { "who": "teacher", "at": "left", "face": "happy", "pose": "point" },
+          { "who": "student", "at": "right", "face": "thinking", "holds": "book" }
+        ]
+      }
+    },
+    {
+      "say": "Sometimes I sound confident even when I guess completely wrong.",
+      "acting": "dry comedy, caught out",
+      "strong": "wrong",
+      "pause": 0.25,
+      "stage": {
+        "place": "classroom",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "angle": "eye",
+        "focus": "globe",
+        "people": [{ "who": "globe", "at": "center", "face": "proud" }],
+        "then": {
+          "on": "wrong.",
+          "people": [{ "who": "globe", "face": "shocked" }]
+        }
+      }
+    },
+    {
+      "say": "That is why humans still check every single answer.",
+      "acting": "clear and helpful",
+      "stage": {
+        "film": "clay_words",
+        "text": "CHECK FACTS",
+        "colour": "orange"
+      }
+    },
+    {
+      "say": "Think of AI like a bright lantern, not the traveller.",
+      "acting": "warm and gentle",
+      "strong": "lantern",
+      "stage": {
+        "place": "indian_home",
+        "time": "night",
+        "light": "lamp",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          { "who": "raju", "at": "left", "face": "happy", "holds": "lantern", "holds_on": true },
+          { "who": "bot", "at": "right", "face": "calm", "look": "raju", "on": true }
+        ]
+      }
+    },
+    {
+      "say": "You bring the spark, the taste, and the real goal.",
+      "acting": "encouraging and sincere",
+      "strong": "spark",
+      "stage": {
+        "place": "indian_home",
+        "time": "night",
+        "light": "glow",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [{ "who": "raju", "at": "center", "face": "happy", "holds": "brass_diya", "holds_on": true }]
+      }
+    },
+    {
+      "say": "Guessing words is easy. Actually caring is your superpower.",
+      "acting": "heartfelt, soft smile",
+      "strong": "superpower",
+      "pause": 0.25,
+      "stage": {
+        "place": "indian_home",
+        "time": "night",
+        "light": "lamp",
+        "shot": "close",
+        "angle": "eye",
+        "focus": "brain",
+        "people": [{ "who": "brain", "at": "center", "face": "happy" }],
+        "then": {
+          "on": "superpower.",
+          "people": [{ "who": "brain", "face": "love" }]
+        }
+      }
+    },
+    {
+      "say": "So use me wisely. We make a great team.",
+      "acting": "bright, warm ending",
+      "stage": {
+        "place": "office",
+        "time": "day",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          { "who": "bot", "at": "left", "face": "happy", "pose": "wave", "on": true },
+          { "who": "brain", "at": "right", "face": "happy" }
+        ]
+      }
+    }
+  ]
+}
