@@ -46,6 +46,16 @@ for file in (ROOT / "parts" / "_mesh.py", ROOT / "assets" / "3d" / "rubber_duck_
     finally:
         file.write_bytes(old)
 
+truck, _ = stage.form({"place": "plain", "shot": "full", "people": [{"who": "truck_red"}]}, {}, "test")
+before = stage._source(truck, {})
+for file in (ROOT / "parts" / "library" / "truck_red.py", ROOT / "assets" / "3d" / "truck_red" / "truck-red.glb"):
+    old = file.read_bytes()
+    try:
+        file.write_bytes(old + b"\n")
+        check(f"a change of an imported model renders again: {file.name}", stage._source(truck, {}) != before)
+    finally:
+        file.write_bytes(old)
+
 # Packs and series name only what exists.
 check("packs are complete", not packs.faults(), packs.faults())
 for name in series.names():

@@ -4,7 +4,7 @@ from blender.model import load_asset
 KIND = "thing"
 ABOUT = "a red truck"
 HEIGHT = 1.95
-FACE = {'at': 0.975, 'out': 2.1, 'size': 1.1, 'fit': True}
+FACE = {'at': 1.66, 'out': 0.62, 'size': 0.82, 'fit': True}
 ALIVE = True
 FLOOR = True
 

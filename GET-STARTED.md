@@ -13,7 +13,7 @@ You are my 3D reel studio. This folder contains Reel Studio: it turns a story in
 
 Work alone until the video is ready. Do not ask me to choose. You write the story and the plan yourself; no key and no other AI service is needed.
 
-Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the picture `parts/overview.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
+Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the pictures `parts/overview.jpg` and `parts/overview-4.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
 
 **Part 1: set up**
 

@@ -40,12 +40,25 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 - **Series.** Regular characters with a personality, the same rooms, running jokes, and a memory of what happened. [`my-series/house-number-seven.json`](my-series/house-number-seven.json) is ready for its first episode.
 - **Business packs.** Hospital, construction and steel, restaurant, school, furniture: with their people, objects, places, story ideas, and rules about what must not be claimed.
 
+<p align="center">
+  <img src="docs/screenshots/festivals.jpg" alt="The same girl in homes dressed for Diwali, Christmas, a birthday, a wedding, Sankranti and Eid" width="760">
+</p>
+<p align="center">
+  <img src="docs/screenshots/walking-in.jpg" alt="Four moments of a waiter who runs in with a dosa" width="560">
+</p>
+
 ### Built-in 3D Characters, Props, Places & Films
 
 65 drop-in 3D parts in [`parts/`](parts/), 11 of them real CC0 models:
 
 <p align="center">
   <img src="parts/overview.jpg" alt="Reel Studio 3D parts overview" width="760">
+</p>
+
+New in 4.0:
+
+<p align="center">
+  <img src="parts/overview-4.jpg" alt="Parts that are new in version 4: people, objects and places for five trades, and imported models" width="760">
 </p>
 
 #### Real CC0 3D Props

@@ -5,7 +5,7 @@ Clay figures, built with Blender on this computer. Most videos need only the fir
 | You want | You write | Look at |
 |---|---|---|
 | A new story | A plan file, JSON, no code | `examples/*.json`, `examples/README.md` |
-| An object or a place that does not exist | Nothing, a recipe, or a Python file: see part 2 | picture of all: `parts/overview.jpg` |
+| An object or a place that does not exist | Nothing, a recipe, or a Python file: see part 2 | pictures: `parts/overview.jpg`, `parts/overview-4.jpg` |
 | A person, pose, movement or animated shot that does not exist | One Python file in `parts/` | `parts/*.py` |
 
 Never change `studio/` for a story or a new object. Commands below are for Windows; on Mac and Linux write `./studio.sh` instead of `cmd /c STUDIO.bat`.
@@ -80,6 +80,8 @@ cmd /c STUDIO.bat import C:\Downloads\FarmAnimals.zip --source https://quaterniu
 ```
 
 A folder, a .zip or one .glb, .gltf, .fbx, .obj or .usd file. Every model gets a height guessed from its name, a clay look, a note about its licence in `assets/3d/NAME/SOURCE.json`, a small file in `parts/library/`, and a face where an even place for one is found. Models without a licence that allows everything are left out; `--licence CC0` says that you have checked it. Look with `parts NAME --look`. If a model looks to the side, delete its two folders and import it again with `--turn 90`; if it is too large or too small, change `HEIGHT` in its file and nothing else.
+
+**The place of the face is a guess**, usually a good one. If it sits badly, for example on the headlights of a car, change `FACE` in its file: `at` is the height of the eyes, `size` how large the face is, `out` how far in front of the middle. Then `parts NAME --check` and `--look`.
 
 ## A recipe: `build`
 

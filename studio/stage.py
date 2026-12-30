@@ -426,7 +426,7 @@ def _source(one=None, used=None):
         for name in set(re.findall(r"\w+", text)) & set(helpers):
             seen[name] = helpers[name].read_text(encoding="utf-8-sig")
         for folder in {ROOT / "assets" / "3d" / m for m in re.findall(r"[\"']([\w.-]+)/[^\"'\n]+\.(?:glb|gltf|obj|fbx|usd|usda|usdc)[\"']", text)}:  # and the models they load
-            seen[folder.name] = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.rglob("*")) if p.is_file()]
+            seen[f"model {folder.name}"] = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in sorted(folder.rglob("*")) if p.is_file()]
     return [fingerprint(sorted(seen.items())), *(fingerprint((ROOT / "studio" / "blender" / name).read_text(encoding="utf-8")) for name in ("kit.py", "people.py", "things.py", "places.py", "scene.py", "extra.py", "model.py", "recipe.py", "festival.py"))]
 
 
