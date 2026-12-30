@@ -15,7 +15,7 @@ TEMPO = {"calm": {"speed": 0.90, "lead": 0.35, "rest": 0.80, "breath": 0.34, "cu
          "natural": {"speed": 0.97, "lead": 0.25, "rest": 0.45, "breath": 0.16, "cut": None, "end": 1.8, "pace": 0.78},
          "brisk": {"speed": 1.06, "lead": 0.20, "rest": 0.26, "breath": 0.0, "cut": None, "end": 0.7, "pace": 1.0}}
 MUSIC = ("tender", "warm", "upbeat", "calm", "tense", "playful", "curious", "none")
-EFFECTS = ("", "riser", "hit", "silence")  # sound and picture effects at the turns of a story
+EFFECTS = ("", "riser", "hit", "silence", "punch")  # sound and picture effects at the turns of a story
 CAMERAS = ("auto", "push_in", "pull_out", "slide_left", "slide_right", "rise", "orbit")
 VISUALS = ("auto", "ai", "photo")
 IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -28,8 +28,8 @@ MAX_REFERENCES = 4
 
 # A scene shows `media` as it is. With `picture` (a description) a new picture is created,
 # and `references` are real photos whose subject the new picture must keep.
-SCENE_KEYS = {"say", "title", "media", "picture", "references", "take", "camera", "motion", "search", "visuals", "recording", "roman", "strong", "sound", "cast", "pause", "effect", "acting", "stage"}
-PLAN_KEYS = {"title", "language", "shape", "look", "music", "voice", "voice_style", "style", "visuals", "brand", "scenes", "end", "idea", "post", "mix", "cast", "captions", "letters", "tempo", "players", "sets", "wishes", "series"}
+SCENE_KEYS = {"say", "title", "media", "picture", "references", "take", "camera", "motion", "search", "visuals", "recording", "roman", "strong", "sound", "cast", "pause", "effect", "acting", "stage", "speaker"}
+PLAN_KEYS = {"title", "language", "shape", "look", "music", "voice", "voice_style", "style", "visuals", "brand", "scenes", "end", "idea", "post", "mix", "cast", "captions", "letters", "tempo", "players", "sets", "wishes", "series", "narrator", "voices", "narrator_is", "engine", "retell"}
 
 
 def _text(value, name, limit):
@@ -111,6 +111,10 @@ def check(raw, base):
     from . import stage
     plan["players"], faults = stage.players(raw.get("players"))
     _text(raw.get("series"), "series", 60)
+    plan["narrator"] = _text(raw.get("narrator"), "narrator", 24).lower()
+    if plan["narrator"] and plan["narrator"] not in plan["players"]:
+        faults.append(f"\"narrator\" {plan['narrator']!r} must be one of the players, or empty for a voice from outside.")
+    plan["voices"] = {str(k).lower(): _text(v, f"voice of {k}", 60) for k, v in raw["voices"].items()} if isinstance(raw.get("voices"), dict) else {}
     plan["sets"], wrong = stage.sets(raw.get("sets"))
     faults += wrong
     scenes = raw.get("scenes")
@@ -144,12 +148,19 @@ def check(raw, base):
             "visuals": _choice(scene.get("visuals"), f"{where} visuals", VISUALS, plan["visuals"]),
         }
         entry["stage"] = None
+        entry["speaker"] = _text(scene.get("speaker"), f"{where} speaker", 24).lower()
+        if entry["speaker"] and entry["speaker"] not in plan["players"]:
+            faults.append(f"{where}: \"speaker\" {entry['speaker']!r} must be one of the players: {', '.join(plan['players']) or 'there are none'}.")
         if scene.get("stage"):
             entry["stage"], wrong = stage.form(scene["stage"], plan["players"], where)
             faults += wrong
             style = {**plan["sets"].get("all", {}), **plan["sets"].get(entry["stage"].get("place"), {})}
             if style and not entry["stage"].get("film"):
                 entry["stage"]["set"] = style
+            if entry["speaker"]:
+                for person in entry["stage"].get("people") or []:
+                    if person["who"] == entry["speaker"]:
+                        person["speaks"] = True              # the mouth follows the voice, see stage.StageShot
         if not (entry["say"] or entry["title"] or entry["media"] or entry["picture"] or entry["stage"]):
             raise StudioError(f"{where} is empty. Give it something to say, a title or a photo.")
         plan["scenes"].append(entry)

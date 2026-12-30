@@ -23,9 +23,9 @@ SARVAM = [("sarvam:neha", "Neha, female", "female"), ("sarvam:priya", "Priya, fe
           ("sarvam:shubh", "Shubh, male", "male"), ("sarvam:ratan", "Ratan, male", "male"), ("sarvam:rohan", "Rohan, male", "male"), ("sarvam:ashutosh", "Ashutosh, male", "male"), ("sarvam:aditya", "Aditya, male", "male"), ("sarvam:rahul", "Rahul, male", "male")]
 SARVAM_FIRST = {"te": ("neha", "shubh"), "hi": ("priya", "shubh"), "ta": ("ishita", "ratan"), "en": ("ishita", "ratan")}  # recommended by Sarvam for each language
 SIMPLE = {
-    "en": [("story:2", "Storyteller, warm female", "female"), ("story:0", "Storyteller, soft female", "female"), ("story:5", "Storyteller, male", "male"), ("story:8", "Storyteller, deep male", "male"), ("af_heart", "Heart, female", "female"), ("am_michael", "Michael, male", "male"), ("bf_emma", "Emma, British female", "female"),
+    "en": [("story:2", "Storyteller, warm female", "female"), ("story:0", "Storyteller, soft female", "female"), ("story:5", "Storyteller, male", "male"), ("story:8", "Storyteller, deep male", "male"), ("story:1", "Storyteller 1, female", "female"), ("story:3", "Storyteller 3, female", "female"), ("story:4", "Storyteller 4, female", "female"), ("story:6", "Storyteller 6, male", "male"), ("story:7", "Storyteller 7, male", "male"), ("story:9", "Storyteller 9, male", "male"), ("af_heart", "Heart, female", "female"), ("am_michael", "Michael, male", "male"), ("bf_emma", "Emma, British female", "female"),
            ("en-IN-NeerjaNeural", "Neerja, Indian female", "female"), ("en-IN-PrabhatNeural", "Prabhat, Indian male", "male")],
-    "hi": [("hf_alpha", "Alpha, female", "female"), ("hm_omega", "Omega, male", "male"), ("story:2", "Storyteller, warm female", "female"), ("story:5", "Storyteller, male", "male"), ("hi-IN-SwaraNeural", "Swara, female", "female"), ("hi-IN-MadhurNeural", "Madhur, male", "male")],
+    "hi": [("hf_alpha", "Alpha, female", "female"), ("hm_omega", "Omega, male", "male"), ("story:2", "Storyteller, warm female", "female"), ("story:5", "Storyteller, male", "male"), ("story:1", "Storyteller 1, female", "female"), ("story:3", "Storyteller 3, female", "female"), ("story:4", "Storyteller 4, female", "female"), ("story:6", "Storyteller 6, male", "male"), ("story:7", "Storyteller 7, male", "male"), ("story:9", "Storyteller 9, male", "male"), ("hi-IN-SwaraNeural", "Swara, female", "female"), ("hi-IN-MadhurNeural", "Madhur, male", "male")],
     "te": [("te-IN-ShrutiNeural", "Shruti, female", "female"), ("te-IN-MohanNeural", "Mohan, male", "male")],
     "ta": [("ta-IN-PallaviNeural", "Pallavi, female", "female"), ("ta-IN-ValluvarNeural", "Valluvar, male", "male")],
 }
@@ -74,10 +74,11 @@ def candidates(voice, language):
     return result
 
 
-def record(lines, voice, language, style, cache, acting=(), tempo="natural", tell=lambda text, part=0: None, cancelled=lambda: False):
+def record(lines, voice, language, style, cache, acting=(), tempo="natural", tell=lambda text, part=0: None, cancelled=lambda: False, slower=1.0):
     """Speak all lines with one voice. Returns ([(samples, words), ...], voice used, notes).
 
-    `acting` says for every line how it is said, `tempo` is one of plan.TEMPO."""
+    `acting` says for every line how it is said, `tempo` is one of plan.TEMPO. `slower` is for simple voices only:
+    dialogue.higher() then gives the voice another height at the usual pace."""
     notes, problem = [], None
     acting = [*acting, *[""] * len(lines)][:len(lines)]
     for name in candidates(voice, language):
@@ -91,7 +92,7 @@ def record(lines, voice, language, style, cache, acting=(), tempo="natural", tel
                 if cancelled():
                     raise Cancelled()
                 tell(f"Recording the voice ({number + 1} of {len(lines)})", number / len(lines))
-                spoken.append(speak(line, name, cache, language, tempo, feeling))
+                spoken.append(speak(line, name, cache, language, tempo, feeling, slower))
             return spoken, name, notes
         except StudioError as exc:
             problem = exc
@@ -99,9 +100,9 @@ def record(lines, voice, language, style, cache, acting=(), tempo="natural", tel
     raise StudioError(str(problem))
 
 
-def speak(text, voice, cache, language="en", tempo="natural", feeling=""):
+def speak(text, voice, cache, language="en", tempo="natural", feeling="", slower=1.0):
     """One line with a simple voice. Return (mono samples at 48 kHz, [(word, start, end), ...])."""
-    speed, breath = TEMPO[tempo]["speed"] * _mood(feeling), TEMPO[tempo]["breath"]
+    speed, breath = TEMPO[tempo]["speed"] * _mood(feeling) / slower, TEMPO[tempo]["breath"]
     work = {"edge": lambda: _edge(text, voice, speed), "story": lambda: _story(text, voice, language, speed, breath), "kokoro": lambda: _offline(text, voice, speed, breath)}[maker(voice)]
     return _stored(("voice-6", text, voice, language, round(speed, 3), breath), cache, work)
 

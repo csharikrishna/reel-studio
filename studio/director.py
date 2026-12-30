@@ -8,8 +8,8 @@ import re
 import cv2
 import numpy as np
 
-from . import brains, builder, everyday, packs, series as serial, stage, stage_guide, stories, voice
-from .common import StudioError
+from . import brains, builder, dialogue, drama, everyday, packs, series as serial, stage, stage_guide, stories, voice
+from .common import RUNTIME, SHAPES, StudioError, settings
 from .motion import load_photo
 from .plan import CAMERAS, EFFECTS, LANGUAGES, LOOKS, MUSIC, TEMPO
 
@@ -83,6 +83,7 @@ SHAPE = """{
   "genre": ["one or two of: emotional, funny, dark, mystery, science, tech, ai, business"],
   "retell": "the whole story in one plain sentence",
   "narrator": "who tells it, and why they care",
+  "engine": "WHO wants WHAT today, BUT ..., SO ..., BUT ..., UNTIL ...",
   "question": "what the viewer needs to know after the first line, and in which scene they learn it",
   "hooks": ["three", "different", "first lines"],
   "facts": [{"claim": "every claim about the real world", "check": "where a person can check it"}],
@@ -200,11 +201,12 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     if context["concept"]:
         notes.append(f"Story: {context['concept']['title']}. {context['concept']['plot'][:400]}")
     tell("Writing the story")
-    answer, who = brains.ask(system_for(context), request, images, tell, cancelled)
+    answer, who = brains.ask(system_for(context), request, images, tell, cancelled, craft=True)
     _settle_length(answer, context)
     _wishes(answer, context, tell, cancelled)
     answer, _ = _repair(answer, request, context, images, tell, cancelled)
     answer = polish(answer, context, tell, cancelled)
+    answer = silent(answer, context, tell, cancelled)
     left = problems(answer, context)
     if context["auto"]:
         notes.append(f"The director chose about {context['seconds']} seconds for this story.")
@@ -240,11 +242,11 @@ def _settle_length(answer, c):
 def polish(answer, c, tell=lambda t: None, cancelled=lambda: False):
     """A second pair of ears: a native dialogue writer goes through the lines. The better version stays."""
     scenes = [s for s in answer["scenes"] if isinstance(s, dict)]
-    lines = [{"n": n, "beat": s.get("beat", ""), "say": s.get("say", ""), "shows": _cut(s.get("picture"), 140)} for n, s in enumerate(scenes, 1)]
+    lines = [{"n": n, "beat": s.get("beat", ""), "say": s.get("say", ""), "who_speaks": s.get("speaker") or "narrator", "shows": drama.told(s) if c["world"] == "3d" else _cut(s.get("picture"), 140)} for n, s in enumerate(scenes, 1)]
     text = f"WHAT THE VIDEO IS ABOUT\n{c['idea'][:1500]}\n\nFOR WHOM\n{str(answer.get('viewer') or '')[:300]}\n\nTHE STORY\n{str(answer.get('retell') or '')[:400]}\n\nTOLD BY\n{str(answer.get('narrator') or '')[:200]}\n\nTITLE\n{answer.get('title')}\n\nLINES\n{json.dumps(lines, ensure_ascii=False)}\n\nINVITATION\n{(answer.get('end') or {}).get('say', '')}"
     tell("Watching it like a bored stranger")
     try:
-        better, _ = brains.ask(stories.VIEWER + everyday.editor(c["language"], LANGUAGES[c["language"]], c["mix"]), text, (), tell, cancelled, need="lines")
+        better, _ = brains.ask(stories.VIEWER + everyday.editor(c["language"], LANGUAGES[c["language"]], c["mix"]), text, (), tell, cancelled, need="lines", craft=True)
     except StudioError:
         return answer  # the lines are already usable
     fresh = json.loads(json.dumps(answer))
@@ -257,6 +259,8 @@ def polish(answer, c, tell=lambda t: None, cancelled=lambda: False):
         line = new.get(number)
         if not line or not str(line.get("say") or "").strip():
             continue
+        if scene.get("speaker") and dialogue.QUOTE.search(str(scene.get("say") or "")) and not dialogue.QUOTE.search(str(line["say"])):
+            continue                                            # it would no longer be clear who says what
         old = dict(scene)
         scene.update(say=_calm(str(line["say"])), roman=str(line.get("roman") or ""), strong=str(line.get("strong") or ""))
         if len(problems(fresh, c)) > before:  # this line got worse: keep the first version
@@ -271,9 +275,59 @@ def polish(answer, c, tell=lambda t: None, cancelled=lambda: False):
     return fresh
 
 
+WATCH = """You see the pictures of a short clay animation film, numbered in their order. There is no sound and no text. Say only what you can really see, do not be kind and do not guess what was meant.
+Answer with one JSON object: {"seen": [{"n": 1, "seen": "who, doing what, feeling what, in at most 15 words"}], "story": "what you think happens, in two or three sentences", "lost": ["where you could not follow, or saw nothing new, with the number"]}"""
+
+STAGE = """You are the director of this film. Somebody watched its pictures without the sound and told what they saw. Compare it with the story.
+Where the pictures do not carry the line, where a feeling cannot be read in the face, or where two pictures say the same, stage the scene anew. Change only the "stage" of the scenes that need it, at most half of them, and leave the lines alone. Use only the words of the form below. A word in "on" must stand in that scene's line.
+
+{manual}
+
+Answer with one JSON object: {{"better": [{{"n": 3, "why": "a few words", "stage": {{...the complete form of this scene...}}}}]}}. If everything can be read, "better" is []."""
+
+
+def silent(answer, c, tell=lambda t: None, cancelled=lambda: False):
+    """Watch the film without sound: small pictures of all scenes go to a model that does not know the story. Where it
+    does not understand them, the scenes are staged anew. Needs a model that can see, and costs a minute."""
+    if c["world"] != "3d" or not settings()["review"] or not settings()["silent_test"]:
+        return answer
+    scenes = [s for s in answer["scenes"] if isinstance(s, dict)]
+    cast = stage.players(answer.get("players"))[0]
+    forms = {n: stage.form(s["stage"], cast)[0] for n, s in enumerate(scenes, 1) if isinstance(s.get("stage"), dict)}
+    try:
+        tell("Watching it without sound")
+        pictures, _ = stage.stills(forms, cast, SHAPES["9:16"], RUNTIME / "looks", cancelled=cancelled)
+        if len(pictures) < len(scenes) * 0.7:
+            return answer
+        shown = [(f"Picture {n}", pictures[n].read_bytes()) for n in sorted(pictures)]
+        seen, _ = brains.ask(WATCH, "These are the pictures.", shown, tell, cancelled, need="seen", must_see=True)
+        script = [{"n": n, "line": s.get("say"), "stage": s.get("stage")} for n, s in enumerate(scenes, 1)]
+        text = f"THE STORY\n{answer.get('retell')}\n\nPLAYERS\n{json.dumps(answer.get('players'), ensure_ascii=False)}\n\nSCENES\n{json.dumps(script, ensure_ascii=False)}\n\nWHAT THE SILENT VIEWER SAW\n{json.dumps(seen, ensure_ascii=False)[:9000]}"
+        better, _ = brains.ask(STAGE.format(manual=stage_guide.manual(_subject(c))), text, (), tell, cancelled, need="better", craft=True)
+    except StudioError:
+        return answer                                            # the film is complete without this test
+    fresh = json.loads(json.dumps(answer))
+    fresh["scenes"] = [s for s in fresh["scenes"] if isinstance(s, dict)]
+    count = 0
+    for item in better["better"][:len(scenes) // 2 + 1] if isinstance(better["better"], list) else ():
+        if not isinstance(item, dict) or not isinstance(item.get("stage"), dict) or item.get("n") not in range(1, len(scenes) + 1):
+            continue
+        before, scene = len(problems(fresh, c)), fresh["scenes"][item["n"] - 1]
+        old, scene["stage"] = scene["stage"], item["stage"]
+        if len(problems(fresh, c)) > before:                     # not better after all
+            scene["stage"] = old
+        else:
+            count += 1
+    if count:
+        c.setdefault("granted", []).append(f"Watched without sound: {count} scenes were staged more clearly.")
+    return fresh
+
+
 def _remarks(found):
     """The leftover problems that a person should know about, in words for a person."""
     remarks = []
+    weak = [t for t in found if re.match(r"[A-Z]{3,9}\. ", t)]
+    remarks += [f"The story could be stronger. {t}" for t in weak[:2]]
     for text in found:
         numbers = re.match(r"These numbers are not in the brief: (.+?)\.", text)
         if numbers:
@@ -315,6 +369,8 @@ def _brief(c):
         parts.append(stories.brief(c["concept"]))
     else:
         parts.append("Before you write, invent six different stories for this brief in your head, throw away the obvious one, and take the one a stranger would send to a friend.")
+    if stories.explains(c):
+        parts.append(stories.EXPLAIN)
     parts.append(stories.craft(c["genres"]))
     parts.append(stories.truth(c["genres"]))
     if c["found"]:
@@ -422,6 +478,8 @@ def problems(answer, c):
             found.append("The last line is too long to be an ending. Say it in the fewest and simplest words, and let it answer the first line.")
         elif FAREWELL.search(last) and not is_business(answer, c):
             found.append("The last line is a moral, a summary or a request to the viewer. End inside the story: the first line comes back with a new meaning.")
+    if c["use"] != "as_is":
+        found += drama.findings(answer, c["language"], is_business(answer, c))
     if not str(answer.get("retell") or "").strip():
         found.append("\"retell\" is empty. If the story cannot be told in one plain sentence, it is not clear yet.")
     if c["world"] != "3d" and not str(answer.get("thread") or "").strip():
@@ -444,7 +502,7 @@ def _digits(text):
     return "".join(str(ord(ch) - ord(z)) if (z := next((b for b in "౦०௦" if ord(b) <= ord(ch) <= ord(b) + 9), None)) else ch for ch in text)
 
 
-def _repair(answer, request, c, images, tell, cancelled):
+def _repair(answer, request, c, images, tell, cancelled, again=True):
     """Ask once for a corrected version, and keep whichever version is better."""
     answer = _tidy(answer)
     wrong = problems(answer, c)
@@ -453,12 +511,14 @@ def _repair(answer, request, c, images, tell, cancelled):
     tell("Improving the plan")
     ask = f"{request}\n\nYOU ANSWERED\n{json.dumps(answer, ensure_ascii=False)}\n\nCORRECT THESE POINTS\n- " + "\n- ".join(wrong) + "\n\nKeep everything that was good. Answer with the complete corrected JSON object."
     try:
-        better = _tidy(brains.ask(system_for(c), ask, images, tell, cancelled)[0])
+        better = _tidy(brains.ask(system_for(c), ask, images, tell, cancelled, craft=True)[0])
         _settle_length(better, c)
         _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
         if len(remaining) < len(wrong):
             answer, wrong = better, remaining
+            if again and len(wrong) > 2:                        # it helps, so once more
+                return _repair(answer, request, c, images, tell, cancelled, again=False)
     except StudioError:
         pass  # the first version is still usable
     if not isinstance(answer.get("scenes"), list) or not any(str(s.get("say") or "").strip() for s in answer["scenes"] if isinstance(s, dict)):
@@ -487,7 +547,10 @@ def _tidy(answer):
 
 def _calm(text):
     """No quotes around the line and no exclamation marks, which make voices shout."""
-    text = re.sub(r"\.{3,}", "…", text.strip().strip('"“”')).replace("!", ".")
+    text = text.strip()
+    if re.fullmatch(r'["“][^"“”]*["”]?|[^"“”]*["”]', text):         # around the whole line; inside, they say who speaks
+        text = text.strip('"“”')
+    text = re.sub(r"\.{3,}", "…", text).replace("!", ".")
     return re.sub(r"([.?…।])\.+", r"\1", text)
 
 
@@ -524,6 +587,12 @@ def _pause(value):
         return 0.0
 
 
+def _teller(answer, cast):
+    """The player whose voice is the narrator's, when the narrator is one of them."""
+    name = re.sub(r"[^\w]+", "_", str(answer.get("narrator_is") or "")).strip("_").lower()
+    return name if name in cast else ""
+
+
 def _plan(answer, c, photos):
     scenes, cast = [], stage.players(answer.get("players"))[0] if c["world"] == "3d" else {}
     for scene in answer["scenes"][:MOST]:
@@ -541,7 +610,7 @@ def _plan(answer, c, photos):
         if photo:
             entry.update({"references": [photo]} if picture else {"media": photo})
         elif c["world"] == "3d":
-            entry.update(picture="", motion="", search="", stage=stage.form(scene.get("stage") or {}, cast)[0])
+            entry.update(picture="", motion="", search="", speaker=_speaker(scene, cast), stage=stage.form(scene.get("stage") or {}, cast)[0])
         if entry["say"] or entry["title"]:
             scenes.append(entry)
     scenes[0]["title"] = _cut(answer.get("title"), 48)
@@ -554,7 +623,7 @@ def _plan(answer, c, photos):
         "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300), **({"joke": _cut(answer.get("joke"), 200)} if c.get("series") and answer.get("joke") else {})}, "mix": c["mix"],
         "cast": _cut(answer.get("cast"), 400), "language": c["language"],
         "look": _pick(answer.get("look"), LOOKS, "warm"), "music": _pick(answer.get("music"), MUSIC, stories.GENRES[genres[-1]][2] if genres else "warm"),
-        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
+        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"narrator": _teller(answer, cast)} if _teller(answer, cast) else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
         "style": _cut(answer.get("style"), 680), "scenes": scenes,
         "end": {"say": _cut(end.get("say"), 190), "title": brand.get("name", ""), "button": brand.get("contact") or _cut(end.get("button"), 40)} if isinstance(end, dict) else {},
         "post": {"caption": str(post.get("caption") or "").strip()[:2000], "hashtags": [t for t in tags if t][:15]} if isinstance(post, dict) else {},
@@ -570,6 +639,11 @@ def _plan(answer, c, photos):
 
 CHANGE = """The person has a finished plan and wants a change. Change what they ask for and what must follow from it. Copy everything else exactly, letter by letter: unchanged scenes keep their finished pictures, clips and voice, changed ones are made again.
 Every scene has a number "n". Keep "n" for a scene that stays, even if you move it or edit it. Use "n": null for a new scene. Leave a scene out to delete it."""
+
+
+def _speaker(scene, cast):
+    name = str(scene.get("speaker") or "").strip().lower()
+    return name if name in cast else ""
 
 
 def _merge(old, scene, can_change, language="en", cast=None):
@@ -589,6 +663,8 @@ def _merge(old, scene, can_change, language="en", cast=None):
         entry["pause"] = _pause(scene["pause"])
     if "effect" in scene:
         entry["effect"] = _pick(scene["effect"], EFFECTS, "")
+    if "speaker" in scene:
+        entry["speaker"] = _speaker(scene, cast or {})
     if isinstance(scene.get("cast"), bool):
         entry["cast"] = scene["cast"]
     if entry.get("say") != old.get("say"):

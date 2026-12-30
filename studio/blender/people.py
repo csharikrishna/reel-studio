@@ -86,6 +86,8 @@ class Face:
         u, (eyes, inner, outer, (shape, wide, lift, gap)) = self.size, FACES.get(name, FACES["calm"])
         if mouth == "open":
             shape, gap, wide = "open", max(gap, 0.05), min(wide, 0.115)
+        elif mouth == "half":
+            shape, gap, wide = "open", 0.022, min(max(wide, 0.085), 0.125)
         elif mouth == "shut" and shape == "open":
             shape, gap = "line", 0
         if blink and eyes in ("open", "wide", "half"):

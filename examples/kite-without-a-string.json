@@ -53,7 +53,16 @@
       "look": "up",
       "pose": "give"
      }
-    ]
+    ],
+    "then": {
+     "on": "without",
+     "people": [
+      {
+       "who": "thatha",
+       "face": "love"
+      }
+     ]
+    }
    },
    "strong": "without"
   },
@@ -151,7 +160,7 @@
    "strong": "asked"
   },
   {
-   "say": "He said: your grandmother holds the other end.",
+   "say": "He said: “Your grandmother holds the other end.”",
    "acting": "as he says it, light, without sadness",
    "stage": {
     "place": "rooftop",
@@ -187,7 +196,8 @@
      ]
     }
    },
-   "strong": "grandmother"
+   "strong": "grandmother",
+   "speaker": "thatha"
   },
   {
    "say": "She died before I was born.",

@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import enlarge, motion, parts
+from . import dialogue, enlarge, motion, parts
 from .common import ROOT, RUNTIME, WINDOWS, Cancelled, StudioError, fingerprint, quiet_window, settings, write_json
 
 HOME = RUNTIME / "blender"
@@ -362,6 +362,9 @@ def _trim_cache(cache, keep=(), limit=CACHE_LIMIT):
     """Delete oldest unused stage-* cache folders when total size exceeds `limit`."""
     if not cache.is_dir():
         return
+    for left in cache.glob("stage-job-*.json"):              # from a render that was stopped hard
+        if time.time() - left.stat().st_mtime > 86400:
+            left.unlink(missing_ok=True)
     keep_set = {Path(p).resolve() for p in keep}
     entries = []
     total = 0
@@ -663,7 +666,7 @@ class _Phase:
         self.flames, self.light, self.actors = flames or [], light, []
         for one in info:
             load = lambda p: _Patch(base, enlarge.read(folder / p["file"]), p["at"], factor)
-            self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) for m in one["move"]]})
+            self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) if m else None for m in one["move"]], "who": one.get("who", "")})
 
 
 def moment(scene):
@@ -699,6 +702,7 @@ class StageShot(motion.PhotoShot):
         super().__init__(cv2.resize(base, big, interpolation=cv2.INTER_AREA if factor < 1 else cv2.INTER_LINEAR), near, size, camera, (0.5, 0.5), strength=0.8)
         self.glow = None
         self.phases, self.words = [_Phase(folder, base, info["actors"], factor, info["flames"], info["light"])], scene["words"]
+        self.mouths = scene.get("mouths") or {}
         self.seed = scene["index"] * 7 + 3
         self.outside_rain = info["weather"] == "rain" and not info["inside"]
         self.steps, self.turn, then = [], None, info.get("then")
@@ -763,9 +767,17 @@ class StageShot(motion.PhotoShot):
             at += 2.0 + 2.6 * chance.random() if chance.random() > 0.15 else 0.28
         return False
 
+    def _level(self, who, now):
+        """How far the mouth of somebody is open now, from the sound of their voice."""
+        start, levels = self.mouths.get(who) or (0, ())
+        at = int((now - start + 0.02) * dialogue.SHARPNESS)     # lips move a little before the sound is heard
+        return int(levels[at]) if 0 <= at < len(levels) and now >= start - 0.02 else 0
+
     def _move(self, order, count, t):
         """Which picture of a movement is shown now: (number or None, strength)."""
         if order == "speech":
+            if self.mouths:
+                return (0, 1.0) if self._level("*", t) >= 2 else (None, 0)
             for _, start, end in self.words:
                 if start <= t < end:
                     beat = (t - start) % 0.24
@@ -787,11 +799,19 @@ class StageShot(motion.PhotoShot):
             at -= length
         return None, 0
 
-    def _state(self, phase, t):
-        """What is laid over the picture now, as a key that can be kept."""
-        out = []
+    def _state(self, phase, t, now=None):
+        """What is laid over the picture now, as a key that can be kept. `t` counts from the last change, `now` from
+        the beginning of the scene, like the voice."""
+        out, now = [], t if now is None else now
         for number, actor in enumerate(phase.actors):
-            which, strength = self._move(actor["order"], len(actor["move"]), t if actor["order"] == "speech" else t - 0.13 * number)  # not all at once
+            if actor["order"] == "voice":
+                level = self._level(actor["who"], now)
+                if level and actor["move"][level - 1] is not None:
+                    out.append((number, level - 1, 1.0))
+                if level < 3 and actor["blink"] and self._blinks(number, t):
+                    out.append((number, "blink", 1.0))
+                continue
+            which, strength = self._move(actor["order"], len(actor["move"]), now if actor["order"] == "speech" else t - 0.13 * number)  # not all at once
             if which is not None and which < len(actor["move"]):
                 out.append((number, which, round(strength * 12) / 12))
             elif actor["blink"] and self._blinks(number, t):
@@ -863,8 +883,8 @@ class StageShot(motion.PhotoShot):
             step = int(since / 0.075)
             if step < len(self.steps):
                 return self._alive(first, self._picture(("step", step), ()), t)
-            return self._alive(second, self._picture(1, self._state(second, since)), t)
-        after = self._alive(second, self._picture(1, self._state(second, since)), t)
+            return self._alive(second, self._picture(1, self._state(second, since, t)), t)
+        after = self._alive(second, self._picture(1, self._state(second, since, t)), t)
         darker = second.light in ("dark", "glow", "spot") and first.light not in ("dark", "glow", "spot")
         if darker:  # the light fails: off, on, off
             k = 0.75 if since < 0.07 else 0.15 if since < 0.17 else 0.9 if since < 0.23 else 0.3 if since < 0.30 else _soft(0.6 + (since - 0.30) / 0.3)

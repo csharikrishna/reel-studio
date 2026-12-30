@@ -122,9 +122,12 @@ def _fetch(request, timeout, cancelled):
         return body
 
 
+DAILY = re.compile(r"PerDay|per day|limit: 0\b")
+
+
 def _delay(exc, text):
     """How long the service asks us to wait. None when it does not say, or when a daily limit is used up."""
-    if re.search(r"PerDay|per day|limit: 0\b", text):
+    if DAILY.search(text):
         return None
     header = exc.headers.get("Retry-After") or ""
     if header.isdigit():
@@ -150,7 +153,9 @@ def _explain(service, code, text):
     if code == 402:
         return ServiceError(f"{service} needs payment for this.{extra}", "quota")
     if code == 429:
-        return ServiceError(f"The free limit of {service} is used up for now.{extra}", "quota")
+        problem = ServiceError(f"The free limit of {service} is used up for now.{extra}", "quota")
+        problem.daily = bool(DAILY.search(text))    # a limit per minute is over soon
+        return problem
     if code == 404 or (code == 400 and re.search(r"model", message, re.I) and re.search(r"not found|not supported|does not exist|unknown|invalid", message, re.I)):
         return ServiceError(f"{service} does not offer this model.{extra}", "model")
     if code in (400, 422) and re.search(r"safety|policy|blocked|prohibited|filter", text, re.I):

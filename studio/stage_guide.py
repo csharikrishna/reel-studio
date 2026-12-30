@@ -39,10 +39,14 @@ The pictures come from a 3D studio with clay figures. You do not describe a pict
   "enters" and "leaves": walk or run. They really come in from the side, or go out at the end of the scene. It takes long to render, so use it at most twice in a video, for the moment that matters: somebody arrives, somebody goes. Only with a pose on two feet, in a wide or full shot; "leaves" not together with "then".
   "does", a small movement during the scene: {stage.about(stage.MOVES)}.
 - "things": up to 4 objects without a part: "what": {_list(stage.offer(stage.THINGS, text))}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2).
+- "speaker", beside "say", not in the form: the player who speaks this line. What stands in quotation marks is said by them, the rest by the narrator: "say": "She said: “Eat. It is hot only once.”", "speaker": "ammamma". Without quotation marks the whole line is theirs. They get a voice of their own, and their mouth moves with it, so they must be in the picture. Use it for the two to four sentences that matter most.
+- "narrator_is", once beside "players": the player who tells the story, if it is one of them. When they also speak in a scene, it is the same voice.
 - "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds" or "on", "things" with a new "on". Use it in a third to half of all scenes.{_films()}
 
 STAGING WELL
 - The picture tells what the words leave out. "She was fine." while she hides her face is a story. "She was sad." with a sad face is a caption.
+- What is named must be seen: when the line says "his phone", the phone is in his hand. When the line speaks of a feeling, show what the feeling does.
+- A listener is as strong as a speaker: during an important sentence show the face of the one who hears it.
 - For a joke: the words stay calm and polite, the picture shows the disaster. The change comes ON the last word.
 - Reaction shots: after something happens to one, show the face of the other.
 - Keep one place for most of the story. Go somewhere else only when the story does.
@@ -50,7 +54,7 @@ STAGING WELL
 - The lower third of the picture belongs to the captions."""
 
 
-FORM = """    {"beat": "hook | build | quiet | turn | answer | last", "feeling": "one word", "say": "...", "roman": "...", "strong": "...", "acting": "how this line is said", "pause": 0, "effect": "", "title": "",
+FORM = """    {"beat": "hook | build | quiet | turn | answer | last", "feeling": "one word", "say": "...", "roman": "...", "strong": "...", "speaker": "", "acting": "how this line is said", "pause": 0, "effect": "", "title": "",
      "camera": "push_in | pull_out | slide_left | slide_right | rise | orbit",
      "stage": {"place": "...", "time": "...", "weather": "clear", "light": "...", "shot": "...", "angle": "eye", "focus": "", "people": [{"who": "...", "at": "", "face": "...", "look": "camera", "pose": "...", "holds": "", "does": ""}], "things": [{"what": "...", "at": "..."}], "then": {"on": "a word from say", "people": [{"who": "...", "face": "..."}]}}}"""
 

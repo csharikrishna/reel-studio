@@ -24,6 +24,8 @@ MOVES = {
     "wave": ([{"hand": (0.20, 0, 0.06)}, {"hand": (-0.16, 0, 0.10)}], "swing"), "jump": ([{"up": 0.16}, {"up": 0.34}], "hop"), "look_around": ([{"head": (0, -0.42, 0), "look": (-1, 0)}, {"head": (0, 0.42, 0), "look": (1, 0)}], "search"),
     "type": ([{"hands": (0.03, 0, 0.07)}], "quick"), "breathe": ([{"up": a} for a in (0.009, 0.018, 0.027)], "slow"), "bounce": ([{"up": 0.09}], "cycle"), "": ([], ""),
 }
+# Somebody who speaks: half open, open, and open with a small nod. The voice decides which one is seen.
+SPEAK = [{"mouth": "half"}, {"mouth": "open"}, {"mouth": "open", "head": (0.075, 0.03, 0.0)}]
 SIT = {"stand": "sit", "wave": "sit_wave", "hold": "sit_hold", "think": "sit_think", "hide": "sit_hide", "cheer": "sit_cheer"}
 
 
@@ -69,7 +71,7 @@ class Actor:
             self.handle.scale = (self.size * scale,) * 3
             if self.thing.face:
                 face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
-                self.thing.face.set(face, move.get("look") or self._look(form), blink, move.get("mouth"))
+                self.thing.face.set(face, move.get("look") or self._look(form), blink, move.get("mouth") or ("shut" if form.get("speaks") else None))
                 self.thing.mood = face
             return
         fig = self.figure
@@ -103,7 +105,7 @@ class Actor:
             spots[f"hand{side}"], spots[f"elbow{side}"] = hand, (side * 0.66, -0.22, min(root[2], hand[2]) - 0.20)
             shade = Vector((hand[0], hand[1] - 0.04, low))
         face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
-        fig.pose(spots, face, move.get("look") or self._look(form), blink, move.get("mouth"))
+        fig.pose(spots, face, move.get("look") or self._look(form), blink, move.get("mouth") or ("shut" if form.get("speaks") else None))
         self.handle = fig.handle
         self.handle.location = self.home + Vector((0, 0, move.get("up", 0)))
         self.handle.rotation_euler = (0, 0, self.turn)
@@ -577,13 +579,13 @@ class Scene:
             before = self._corners(self._watch)
             out["blink"] = self.patch(folder, f"{name}-blink", patch_samples, before, lambda: actor.apply(form, blink=True))
             actor.apply(form)
-        steps, order = MOVES.get(form.get("does") or "", ([], ""))
+        steps, order = (SPEAK, "voice") if form.get("speaks") else MOVES.get(form.get("does") or "", ([], ""))
         out["order"] = order
         for n, move in enumerate(steps):
             self._watch = actor.moving(move)
             before = self._corners(self._watch)
             picture = self.patch(folder, f"{name}-move{n}", patch_samples, before, lambda move=move: actor.apply(form, move=move))
-            if picture:
+            if picture or order == "voice":                       # here every place in the list has its meaning
                 out["move"].append(picture)
             actor.apply(form)
         bpy.context.view_layer.update()

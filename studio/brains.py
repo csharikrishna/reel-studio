@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import re
+import time
 
 from .common import settings
 from .net import ServiceError, call
@@ -14,7 +15,11 @@ NVIDIA = "https://integrate.api.nvidia.com/v1"
 OLLAMA = "http://127.0.0.1:11434/v1"
 
 # Ordered by latency, free-tier reliability, and JSON quality. Names change often, so each list is compared with what the service offers today.
+# For small jobs: fast and with a large free allowance.
 GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-lite-latest")
+# For inventing and writing the story, where a better model is heard in every line. The free allowance is small (some 20
+# requests a day), so nothing else uses them; when it is used up, the fast models take over.
+GEMINI_WRITERS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash")
 NVIDIA_MODELS = ("moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b", "deepseek-ai/deepseek-v4.1-flash", "nvidia/nemotron-3-ultra-550b-a55b")
 SEES = re.compile(r"gemini|kimi-k3|glm-5|minimax-m3|-vl|vision|gemma-?[34]|qwen3\.?\d*-?(vl|omni)|gpt-[45]|claude|llava|pixtral", re.I)
 
@@ -61,16 +66,19 @@ def available(quick=False):
 BLIND = "\n\nThe pictures cannot be shown to you. Use only what the text says about them and do not guess details of a photo."
 
 
-def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False, need="scenes", must_see=False):
+def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
     """One question, answered as a JSON object that has the field `need`. Returns (answer, who answered).
 
-    `images` are (label, JPEG bytes) pairs. With must_see only models that can look at pictures are asked."""
+    `images` are (label, JPEG bytes) pairs. With must_see only models that can look at pictures are asked.
+    With craft the answer is worth waiting for: the best writers are asked first."""
     brains = available()
     if not brains:
         raise ServiceError("To plan a reel from an idea, the studio needs a language model. Add a free Gemini or NVIDIA key in Settings.", "key")
     problems, line = [], []
     for brain in brains:
         models = list(brain.models)
+        if craft and brain.name == "Gemini":
+            models = [m for m in dict.fromkeys((*GEMINI_WRITERS, *models)) if m not in GEMINI_WRITERS or _tired.get(m, 0) < time.monotonic()]
         if len(models) != 1:
             try:
                 offered = brain.offered()
@@ -81,7 +89,7 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
                     continue
         if images:  # a model that can see goes first
             models.sort(key=lambda m: not SEES.search(m))
-        line += [(brain, m) for m in models[:5] if SEES.search(m) or not must_see]
+        line += [(brain, m) for m in models[:7 if craft else 5] if SEES.search(m) or not must_see]
     if images and not must_see:  # any model that can see is better than a blind one
         line.sort(key=lambda pair: not SEES.search(pair[1]))
     lost = set()
@@ -92,12 +100,14 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         tell(f"{brain.name} is thinking ({model.split('/')[-1]})")
         last = not any(other.name not in lost for other, _ in line[number + 1:])
         try:
-            answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last)
+            answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last, craft)
             if need not in answer:
                 raise ServiceError(f"{brain.name} gave an incomplete answer.", "busy")
             return answer, f"{brain.name}, {model}"
         except ServiceError as exc:
             problems.append(f"{model.split('/')[-1]}: {exc}")
+            if craft and getattr(exc, "daily", False):
+                _tired[model] = time.monotonic() + 1800      # used up for today: do not knock again for half an hour
             if exc.kind in ("key", "network"):
                 lost.add(brain.name)
     if not problems:
@@ -105,14 +115,17 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
     raise ServiceError("No language model could answer. " + " | ".join(dict.fromkeys(problems[-3:])), "quota")
 
 
-def _chat(brain, model, system, user, images, cancelled, patient):
+_tired = {}
+
+
+def _chat(brain, model, system, user, images, cancelled, patient, craft=False):
     content = user
     if images:
         content = [{"type": "text", "text": user}]
         for label, data in images:
             content += [{"type": "text", "text": label}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(data).decode()}}]
     payload = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}], "max_tokens": 32000, "response_format": {"type": "json_object"}}
-    timeout = 180 if patient or brain.name == "Ollama" else 60
+    timeout = 180 if patient or craft or brain.name == "Ollama" else 60
     attempts = 3 if patient else 2
     for option in ("response_format", "max_tokens", None):  # some models do not know an option: leave it out and ask again
         try:

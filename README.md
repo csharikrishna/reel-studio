@@ -32,6 +32,17 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 | ![Cat jumping awake](docs/screenshots/05-cat-wakes-up.jpg) | ![Maya holding glowing diya](docs/screenshots/06-diya-glow.jpg) | ![Warm lamp gift ending](docs/screenshots/07-lamp-gift.jpg) |
 | *Mid-air jump with real cast shadows* | *Subsurface clay lighting from a glowing diya* | *Warm bedside lamp illuminates both characters* |
 
+### New in 5.0: stories that people want to see the end of
+
+- **The plot comes first.** Every story starts from one sentence: WHO wants WHAT, BUT …, SO …, UNTIL …. A brief that asks to *explain* something becomes a story in which the subject makes something go wrong for somebody.
+- **A plot check** finds what makes people swipe: a first line that leaves nothing open, a lecture, scenes that could stand in any order, characters who appear once, words without their picture, an end that teaches. `check-plan` shows the findings as `STORY`.
+- **Strangers judge.** Six ideas are invented, and a second, strict reader who did not write them chooses.
+- **Characters speak.** `"speaker"` gives a line to a character, with a voice of their own. Mouths follow the sound of the voice.
+- **The silent test.** A model that does not know the story watches the pictures without words. Scenes that it does not understand are staged again.
+- **The camera steps closer** on the word that matters (`"effect": "punch"`).
+
+Read [`STORY-GUIDE.md`](STORY-GUIDE.md), and compare [`not-a-brain-in-a-box.json`](my-stories/not-a-brain-in-a-box.json) (a lecture) with [`i-lied-to-a-little-boy.json`](my-stories/i-lied-to-a-little-boy.json) (the same subject as a story).
+
 ### New in 4.0: it no longer runs out of things to show
 
 - **Any 3D model becomes a character.** `import` a folder or .zip of free models: the studio sizes them, gives them the clay look and finds a place for eyes and a mouth. Licences are checked and written down.

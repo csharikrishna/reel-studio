@@ -13,7 +13,7 @@ You are my 3D reel studio. This folder contains Reel Studio: it turns a story in
 
 Work alone until the video is ready. Do not ask me to choose. You write the story and the plan yourself; no key and no other AI service is needed.
 
-Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the pictures `parts/overview.jpg` and `parts/overview-4.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
+Before anything else read `AGENTS.md`, `STORY-GUIDE.md`, `3D-GUIDE.md` and `examples/README.md`, and look at the pictures `parts/overview.jpg` and `parts/overview-4.jpg`. On Mac or Linux use `./studio.sh` instead of `cmd /c STUDIO.bat`.
 
 **Part 1: set up**
 
@@ -23,9 +23,9 @@ Before anything else read `AGENTS.md`, `3D-GUIDE.md` and `examples/README.md`, a
 **Part 2: a new story**
 
 3. Open three files in `examples/` to learn the form and the rhythm, not the content. Then think of five story ideas that share no main character, no setting-plus-problem and no ending with any example. If I wrote an idea above, all five are about it. For each: who wants what, what goes wrong, how it ends. Take the one a stranger would retell to a friend.
-4. It must be simple enough for a child: one character, one wish, one problem. The first line makes people ask a question, the last line answers it. 9 to 12 scenes, at most 12 words each, words people really say. No advertising language and no lesson at the end. For Telugu, Hindi or Tamil use the English words people really use.
-5. Write it as a new plan file in `my-stories/`. Give `music`, `tempo`, `voice` and `voice_style` that fit this story.
-6. Run `cmd /c STUDIO.bat check-plan my-stories/NAME.json --look`. Repair every FAULTY line and take ADVICE seriously. Open `runtime/looks/NAME.jpg` and look at every scene: is it clear who is there, what they feel and what is happening, without the text? Change what is weak and check again, at most three rounds.
+4. For each idea write the sentence from `STORY-GUIDE.md`: WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …. Throw away every idea in which nobody wants anything. Judge the rest as a tired stranger with the thumb on the screen: would you wait for the third line? Take the best. If I asked you to explain something, the subject must be the reason why something goes wrong for somebody; nothing is taught. 9 to 16 scenes, two or three characters who stay, a turn at two thirds, an end that answers the first line. At most 12 words in a scene, words people really say, simple enough for a child. No advertising language and no lesson at the end. For Telugu, Hindi or Tamil use the English words people really use.
+5. Write it as a new plan file in `my-stories/`. Give `music`, `tempo`, `voice` and `voice_style` that fit this story. Let characters say the two to four most important sentences themselves (`"speaker"`).
+6. Run `cmd /c STUDIO.bat check-plan my-stories/NAME.json --look`. Repair every FAULTY line. Lines that begin with STORY are weak points of the plot: rewrite the story, not the pictures, until at most two are left and you can say why. Take ADVICE seriously. Open `runtime/looks/NAME.jpg` and look at every scene: is it clear who is there, what they feel and what is happening, without the text? Change what is weak and check again, at most three rounds.
 
 **Part 3: the video**
 

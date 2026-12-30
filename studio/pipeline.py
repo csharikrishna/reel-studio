@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-from . import ai, brains, cloud, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
+from . import ai, brains, cloud, dialogue, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
 from .common import FPS, RATE, SHAPES, Cancelled, StudioError, fingerprint, run_ffmpeg, settings, write_json
 
 GOES_ON = re.compile(r"^(and|but|so|because|then|or|కానీ|అందుకే|మరి|అప్పుడు|और|लेकिन|इसलिए|फिर|पर|ஆனா|அதனால|அப்புறம்)\b", re.I)  # this line continues the last one
@@ -155,28 +155,66 @@ def make(folder, tell=None, cancelled=None):
 # ------------------------------------------------------------------- voice
 
 def _speech(plan, cache, progress, notes):
-    """Voice for every scene and the closing card: own recordings first, one voice for all the rest."""
+    """Voice for every scene and the closing card: own recordings first, then the narrator, then every character.
+    Returns {scene: (samples, words, who speaks when)} and the same for the card."""
     end = plan["end"]["say"] if plan["end"] else ""
-    spoken = {i: voice.recording(s["recording"], s["say"], cache) for i, s in enumerate(plan["scenes"]) if s["recording"]}
-    lines = {i: s["say"] for i, s in enumerate(plan["scenes"]) if s["say"] and i not in spoken}
+    spoken = {}
+    for i, s in enumerate(plan["scenes"]):
+        if s["recording"]:
+            audio, words = voice.recording(s["recording"], s["say"], cache)
+            spoken[i] = (audio, words, [(s["speaker"], 0.0, len(audio) / RATE)])
+    lines = {i: [(s["speaker"] if theirs else "", text) for theirs, text in dialogue.parts(s["say"], s["speaker"])] for i, s in enumerate(plan["scenes"]) if s["say"] and i not in spoken}
+    lines = {i: parts for i, parts in lines.items() if parts}
     if end:
-        lines[-1] = end
+        lines[-1] = [("", end)]
     if plan["voice"] == "none" or not lines:
         return spoken, None
+    acting = {i: plan["scenes"][i]["acting"] if i >= 0 else "" for i in lines}
+    made, narrator = {}, plan["narrator"]
+
+    def read(who, wanted, slower=1.0, pitch=1.0):
+        """All lines of one voice. `who` are the names that use it."""
+        mine = [(i, n) for i, parts in lines.items() for n, (name, _) in enumerate(parts) if name in who]
+        if not mine:
+            return wanted
+        parts, used, remarks = voice.record([dialogue.spoken(lines[i][n][1]) for i, n in mine], wanted, plan["language"], plan["voice_style"] if "" in who else "", cache, [acting[i] for i, _ in mine], plan["tempo"], progress.say, progress.stopped, slower)
+        notes.extend(r for r in remarks if r not in notes)
+        made.update({key: dialogue.higher(*part, pitch) for key, part in zip(mine, parts)})
+        return used
+
     try:
-        parts, used, remarks = voice.record(list(lines.values()), plan["voice"], plan["language"], plan["voice_style"], cache,
-                                             [plan["scenes"][i]["acting"] if i >= 0 else "" for i in lines], plan["tempo"], progress.say, progress.stopped)
-        plan["voice"] = used
-        notes += remarks
-        spoken.update(zip(lines, parts))
+        plan["voice"] = read({"", narrator}, plan["voice"])
+        for name, (wanted, pitch) in dialogue.cast(plan["players"], narrator, plan["voices"], plan["voice"], plan["language"]).items():
+            if name == narrator:
+                continue
+            simple = voice.maker(wanted) not in ("gemini", "sarvam", "server")
+            pitch = pitch if simple else min(max(pitch, 0.95), 1.10)
+            try:
+                read({name}, wanted, pitch if simple else 1.0, pitch)
+            except voice.Cancelled:
+                raise
+            except StudioError as exc:
+                notes.append(f"{name.capitalize()} is spoken by the narrator: {exc}")
+                read({name}, plan["voice"])
+    except voice.Cancelled:
+        raise
     except StudioError as exc:
         # One missing voice must not cost the whole video.
         notes.append(f"Made without a voice: {exc}")
+        return spoken, None
+    for i, parts in lines.items():
+        spoken[i] = dialogue.join([(name, text, *made[(i, n)]) for n, (name, text) in enumerate(parts)])
     return {i: v for i, v in spoken.items() if i >= 0}, spoken.get(-1)
 
 
 def _read_time(text):
     return max(SILENT_SCENE, 0.9 + 0.36 * len(text.split()))
+
+
+def _span(turns, who):
+    """From when to when somebody speaks in a line."""
+    mine = [(a, b) for name, a, b in turns if name == who]
+    return min(a for a, _ in mine), max(b for _, b in mine)
 
 
 def _timeline(plan, speech, end_speech, beat):
@@ -186,15 +224,16 @@ def _timeline(plan, speech, end_speech, beat):
         step /= 2  # the breath of the voice matters more than the beat
     timeline, now = [], 0.0
     for index, scene in enumerate(plan["scenes"]):
-        entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0}
+        entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0, "mouths": {}}
         if index in speech:
-            audio, words = speech[index]
+            audio, words, turns = speech[index]
             lead = (0.12 if index == 0 and plan["tempo"] == "brisk" else 0.45 if index == 0 and plan["tempo"] == "calm" else tempo["lead"]) + scene["pause"]
             following = plan["scenes"][index + 1]["say"] if index + 1 < len(plan["scenes"]) else ""
             length = lead + len(audio) / RATE + tempo["rest"] * (0.6 if GOES_ON.match(following) else 1)
             entry["said"] = now + lead + len(audio) / RATE
             entry["speech"] = (audio, now + lead)
             entry["words"] = [(w, a + lead, b + lead) for w, a, b in words]
+            entry["mouths"] = {"*": (lead, dialogue.mouth(audio)), **{who: (lead, dialogue.mouth(audio, *_span(turns, who))) for who in {t[0] for t in turns} if who}}
             entry["turn"] = lead  # the moment when the first word falls
         elif scene["say"]:
             length = _read_time(scene["say"]) + scene["pause"]
@@ -212,7 +251,7 @@ def _timeline(plan, speech, end_speech, beat):
     if plan["end"]:
         length = END_CARD
         entry = {"say": plan["end"]["say"], "title": "", "media": None, "camera": "push_in", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "pause": 0.0, "effect": "", "turn": 0.0, "visuals": "photo", "index": len(timeline),
-                 "start": now, "words": [], "speech": None, "end": True}
+                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}}
         if end_speech:
             entry["speech"] = (end_speech[0], now + 0.55)
             length = max(length, 0.55 + len(end_speech[0]) / RATE + 0.9)
@@ -508,6 +547,17 @@ def _scene_picture(parts, now, length):
     return shot.frame((now - at) / max(until - at, 0.1), now)
 
 
+def _word(scene):
+    """When the word falls that this line is about: its strong word, else the change in the picture, else its last word."""
+    plain = lambda t: re.sub(r"[^\w\u0900-\u0dff]", "", str(t).lower())
+    for word, start, _ in scene["words"]:
+        if plain(scene["strong"]) and plain(word) == plain(scene["strong"]):
+            return start
+    if (scene.get("stage") or {}).get("then"):
+        return stage.moment(scene)
+    return scene["words"][-1][1] if scene["words"] else scene["length"] / 2
+
+
 def _logo(file, size):
     if file is None:
         return None
@@ -554,8 +604,12 @@ def _draw(plan, timeline, shots, total, size, accent, sound, target, progress, c
         if index and local < overlap:
             before = timeline[index - 1]
             old = _scene_picture(shots[index - 1], before["length"] + local, before["length"] + overlap)
+            if before["effect"] == "punch":
+                old = render.closer(old, before["length"] + local - _word(before), size, calm=plan["tempo"] == "calm")
             picture = render.blend(old, picture, (local + 1 / FPS) / overlap, change, size)
-        if scene["effect"] == "hit" and local >= scene["turn"] - 0.03:
+        if scene["effect"] == "punch":
+            picture = render.closer(picture, local - _word(scene), size, calm=plan["tempo"] == "calm")
+        elif scene["effect"] == "hit" and local >= scene["turn"] - 0.03:
             picture = render.jolt(picture, local - scene["turn"] + 0.03, size)
         elif index == 0 and now < 0.5 and plan["tempo"] != "calm":
             picture = render.arrive(picture, now, size)

@@ -157,6 +157,15 @@ def jolt(picture, since, size):
     return cv2.warpAffine(picture, np.float32([[zoom, 0, w * (1 - zoom) / 2 + x], [0, zoom, h * (1 - zoom) / 2 + y]]), size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 
+def closer(picture, since, size, calm=False):
+    """The camera steps closer on one word, and stays there: look at this."""
+    if since <= 0:
+        return picture
+    k = min(since / (0.9 if calm else 0.16), 1.0)
+    zoom, w, h = 1 + (0.10 if calm else 0.17) * (1 - (1 - k) ** 3), *size
+    return cv2.warpAffine(picture, np.float32([[zoom, 0, w * (1 - zoom) / 2], [0, zoom, h * 0.42 * (1 - zoom)]]), size, flags=cv2.INTER_LINEAR)
+
+
 def arrive(picture, now, size):
     """The first half second: the picture snaps into place instead of fading in."""
     k = max(0.0, 1 - now / 0.5) ** 3
