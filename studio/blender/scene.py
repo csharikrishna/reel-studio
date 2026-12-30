@@ -149,7 +149,8 @@ class Actor:
         if self.person:
             if self.form.get("holds") == "umbrella":
                 return self.figure.head_z + self.figure.lift + 1.62
-            return 1.62 if self.figure.base == "lie" else self.figure.head_z + self.figure.lift + 0.72
+            high = 0.30 if self.figure.style == "spiky" or {"turban", "helmet", "crown"} & set(self.figure.extras) else 0.22 if self.figure.style in ("puffs", "wisp") else 0.0
+            return 1.62 if self.figure.base == "lie" else self.figure.head_z + self.figure.lift + 0.72 + high
         return self.thing.height * self.size
 
     def wide(self):
@@ -586,7 +587,10 @@ class Scene:
         shown = {p: p.hide_render for p in parts}
         for p in parts:
             p.hide_render = True
-        area = self.area(here, 0.05)
+        def around(corners):                                     # with its shadow, which falls to the right
+            spot = self.area(corners, 0.03)
+            return spot and [max(spot[0] - 0.04, 0), min(spot[1] + 0.22, 1), max(spot[2] - 0.07, 0), min(spot[3] + 0.03, 1)]
+        area = around(here)
         self._shoot(folder / f"{name}-bare.png", samples, area)
         out = {"bare": {"file": f"{name}-bare.png", "at": [round(area[0] * self.width), round((1 - area[3]) * self.height)]}, "steps": [], "rate": RATE, "leaving": leaving}
         for p, hidden in shown.items():
@@ -613,7 +617,7 @@ class Scene:
 
         far = 0.0
         while far < 9:                                           # from where nothing of them is in the picture
-            far += 0.3
+            far += 0.12
             place(far, 0)
             spots = self._corners(kit.family(actor.handle))
             if min(c.x for c in spots) > 1.01 or max(c.x for c in spots) < -0.01:
@@ -622,7 +626,7 @@ class Scene:
         for k in range(count):
             part = (k + 1) / count if leaving else k / count
             place(far * part if leaving else far * (1 - part), k / RATE)
-            spot = self.area(self._corners(kit.family(actor.handle)), 0.03)
+            spot = around(self._corners(kit.family(actor.handle)))
             if spot is None:
                 out["steps"].append(None)
                 continue

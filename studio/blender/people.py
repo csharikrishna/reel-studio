@@ -475,6 +475,8 @@ class Figure:
                 y, z = -long + 2 * long * a / math.pi, 0.0
             else:
                 y, z = long * math.cos(a - math.pi), high * math.sin(a - math.pi)
+            if self.clothes in ("saree", "dress"):               # small steps under a skirt
+                y, z = y * (0.40 if self.clothes == "saree" else 0.7), z * 0.3
             spots[f"leg{s}"] = ((s * 0.18, 0.0, hip + 0.02), (s * 0.19, y * 0.5 - 0.06 - z * 0.9, hip * 0.52 + z * 0.55), (s * 0.19, y + 0.06, 0.16 + z))
             spots[f"foot{s}"] = (s * 0.20, y, 0.11 + z)
             if free:                                              # the arms swing against the legs

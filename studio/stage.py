@@ -558,7 +558,7 @@ def _large(image, box, factor):
 class _Patch:
     """A piece of picture that covers what moved, with soft edges and nothing where nothing changed."""
 
-    def __init__(self, base, small, at, factor):
+    def __init__(self, base, small, at, factor, fade=0):
         x, y = at
         h, w = min(small.shape[0], base.shape[0] - y), min(small.shape[1], base.shape[1] - x)
         small = small[:h, :w]
@@ -570,6 +570,15 @@ class _Patch:
             if sizes[n, cv2.CC_STAT_AREA] < 24:
                 found[labels == n] = 0
         mask = cv2.dilate(found, np.ones((7, 7), np.uint8))
+        if fade:  # a soft shadow may reach the edge of the piece: let it end gently there, but not at the edge of the picture
+            ramp_x, ramp_y = np.ones(w, np.float32), np.ones(h, np.float32)
+            up = np.linspace(0, 1, fade, dtype=np.float32)
+            for ramp, long, first, last in ((ramp_x, w, x > 0, x + w < base.shape[1]), (ramp_y, h, y > 0, y + h < base.shape[0])):
+                if long > 2 * fade:
+                    ramp[:fade] = up if first else ramp[:fade]
+                    ramp[-fade:] = up[::-1] if last else ramp[-fade:]
+            soft = (ramp_y[:, None] * ramp_x)[..., None]
+            small = (small * soft + base[y:y + h, x:x + w] * (1 - soft) + 0.5).astype(np.uint8)
         self.empty = not mask.any()
         if self.empty:
             return
@@ -684,12 +693,12 @@ class StageShot(motion.PhotoShot):
     @staticmethod
     def _walk(folder, base, walk, number, factor, length):
         """Somebody on the way in or out: the place without them, and the pictures of their steps."""
-        bare = _Patch(base, enlarge.read(folder / walk["bare"]["file"]), walk["bare"]["at"], factor)
+        bare = _Patch(base, enlarge.read(folder / walk["bare"]["file"]), walk["bare"]["at"], factor, base.shape[1] // 14)
         empty = base.copy()
         if not bare.empty:
             x, y, w, h = bare.small_at
             empty[y:y + h, x:x + w] = bare.whole
-        steps = [_Patch(empty, enlarge.read(folder / s["file"]), s["at"], factor) if s else None for s in walk["steps"]]
+        steps = [_Patch(empty, enlarge.read(folder / s["file"]), s["at"], factor, base.shape[1] // 14) if s else None for s in walk["steps"]]
         lasts = len(steps) / walk["rate"]
         start = max(length - lasts - 0.45, 0.4) if walk["leaving"] else 0.25
         return {"actor": number, "leaving": walk["leaving"], "bare": bare, "steps": steps, "rate": walk["rate"], "start": start, "end": start + lasts}
