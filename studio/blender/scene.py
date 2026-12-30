@@ -423,8 +423,12 @@ class Scene:
     def _render_setup(self):
         scene = self.scene
         scene.render.engine = "CYCLES"
-        scene.cycles.use_denoising, scene.cycles.max_bounces = True, 7
-        scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.03
+        scene.cycles.use_denoising, scene.cycles.max_bounces = True, 4
+        scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 2, 2
+        scene.cycles.transmission_bounces, scene.cycles.transparent_max_bounces = 4, 4
+        scene.cycles.volume_bounces = 0
+        scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
+        scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.05
         scene.cycles.sample_clamp_indirect = 6
         scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = self.width, self.height, 100
         scene.render.use_persistent_data = True
@@ -432,7 +436,7 @@ class Scene:
         scene.view_settings.look = "AgX - Medium High Contrast"
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGB"
-        scene.render.image_settings.compression = 15
+        scene.render.image_settings.compression = 1
 
     def _shoot(self, path, samples, part=None, percent=100):
         render = self.scene.render
@@ -567,17 +571,18 @@ class Scene:
         out = {"who": actor.name, "blink": None, "move": [], "order": ""}
         face = actor.figure.face if actor.person else actor.thing.face
         mood = form.get("face") or "calm"
+        patch_samples = max(samples * 2 // 3, 16) if samples > 16 else samples
         if face and people.FACES.get(mood, ("open",))[0] in ("open", "wide", "half"):
             self._watch = actor.moving({"blink": 1})
             before = self._corners(self._watch)
-            out["blink"] = self.patch(folder, f"{name}-blink", samples, before, lambda: actor.apply(form, blink=True))
+            out["blink"] = self.patch(folder, f"{name}-blink", patch_samples, before, lambda: actor.apply(form, blink=True))
             actor.apply(form)
         steps, order = MOVES.get(form.get("does") or "", ([], ""))
         out["order"] = order
         for n, move in enumerate(steps):
             self._watch = actor.moving(move)
             before = self._corners(self._watch)
-            picture = self.patch(folder, f"{name}-move{n}", samples, before, lambda move=move: actor.apply(form, move=move))
+            picture = self.patch(folder, f"{name}-move{n}", patch_samples, before, lambda move=move: actor.apply(form, move=move))
             if picture:
                 out["move"].append(picture)
             actor.apply(form)
@@ -634,6 +639,7 @@ class Scene:
             spots = self._corners(kit.family(actor.handle))
             if min(c.x for c in spots) > 1.01 or max(c.x for c in spots) < -0.01:
                 break
+        walk_samples = max(samples // 2, 16) if samples > 16 else samples
         count = min(max(round(far / speed * RATE), 5), 30)
         for k in range(count):
             part = (k + 1) / count if leaving else k / count
@@ -642,7 +648,7 @@ class Scene:
             if spot is None:
                 out["steps"].append(None)
                 continue
-            self._shoot(folder / f"{name}-{k}.png", samples, spot)
+            self._shoot(folder / f"{name}-{k}.png", walk_samples, spot)
             out["steps"].append({"file": f"{name}-{k}.png", "at": [round(spot[0] * self.width), round((1 - spot[3]) * self.height)]})
             tell()
         actor.home, actor.turn = home, turn
@@ -668,6 +674,7 @@ class Scene:
                 out["actors"].append(again._act(folder, f"b{number}", samples, actor, actor.form))
             return out
         moving = [a for a in self.actors if later[a.name] is not a.form]
+        patch_samples = max(samples * 2 // 3, 16) if samples > 16 else samples
         for step in range(1, STEPS + 1):
             t = step / STEPS
             t = t * t * (3 - 2 * t)
@@ -677,7 +684,7 @@ class Scene:
             def set_all(t=t):
                 for a in moving:
                     a.apply(later[a.name], blend=a.form, t=t)
-            picture = self.patch(folder, f"then{step}", samples, before + getattr(self, "_whole", []), set_all)
+            picture = self.patch(folder, f"then{step}", patch_samples, before + getattr(self, "_whole", []), set_all)
             self._whole = before + getattr(self, "_whole", [])
             if picture:
                 out["steps"].append(picture)

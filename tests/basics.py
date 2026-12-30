@@ -106,4 +106,16 @@ bad_lic = library._doc_safe('CC0\n"""bad\\path\\')
 part_src = library.PART.format(title="test", licence=bad_lic, name="test_box", about="a test", height=1.0, extra="", file="test.glb", clay=True, turn="", widest="")
 check("generated part escapes licence text", bool(ast.parse(part_src)))
 
+# Shared stage cache trims oldest unused folders while preserving active ones.
+import os, tempfile  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    troot = Path(tmp)
+    a, b, c = troot / "stage-old", troot / "stage-keep", troot / "stage-new"
+    for idx, folder in enumerate((a, b, c)):
+        folder.mkdir()
+        (folder / "f.bin").write_bytes(b"x" * 100)
+        os.utime(folder, (1000 + idx * 10, 1000 + idx * 10))
+    stage._trim_cache(troot, keep=(b,), limit=200)
+    check("shared stage cache trims oldest unused folders", not a.exists() and b.exists() and c.exists())
+
 sys.exit(1 if wrong else 0)

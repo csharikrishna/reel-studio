@@ -53,7 +53,7 @@ def _open(folder):
 def _created(plan, folder, size, progress, budget, notes):
     """Create the pictures the plan asks for and note what every scene shows, for the storyboard."""
     forms = {i: s["stage"] for i, s in enumerate(plan["scenes"]) if s["stage"]}
-    built = stage.render(forms, plan["players"], size, folder / "cache", progress.say, progress.stopped, notes)
+    built = stage.render(forms, plan["players"], size, stage.CACHE, progress.say, progress.stopped, notes)
     for index, place in built.items():
         plan["scenes"][index].update(stage_folder=place, media=place / "base.png", picture="", references=[])
     made = makers.create(plan, folder, size, progress.say, progress.stopped, budget, notes)
@@ -87,11 +87,24 @@ def make(folder, tell=None, cancelled=None):
     plan, size = _open(folder)
     cache, notes, budget = folder / "cache", plan["notes"], cloud.Budget(folder)
 
-    progress.stage(0.0, 0.08)
-    speech, end_speech = _speech(plan, cache, progress, notes)
-    beat = music.beat_seconds(plan["music"] if isinstance(plan["music"], str) else "warm")
-    progress.stage(0.08, 0.26)
-    _created(plan, folder, size, progress, budget, notes)
+    has_stage = any(s["stage"] for s in plan["scenes"])
+    if has_stage:
+        # Voice synthesis runs on CPU while Blender renders 3D scenes on the GPU.
+        speech_notes = []
+        voice_progress = Progress(lambda text, part: None, progress.stopped)
+        progress.stage(0.0, 0.26)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            voice_job = pool.submit(_speech, plan, cache, voice_progress, speech_notes)
+            beat = music.beat_seconds(plan["music"] if isinstance(plan["music"], str) else "warm")
+            _created(plan, folder, size, progress, budget, notes)
+            speech, end_speech = voice_job.result()
+        notes += speech_notes
+    else:
+        progress.stage(0.0, 0.08)
+        speech, end_speech = _speech(plan, cache, progress, notes)
+        beat = music.beat_seconds(plan["music"] if isinstance(plan["music"], str) else "warm")
+        progress.stage(0.08, 0.26)
+        _created(plan, folder, size, progress, budget, notes)
     timeline, total = _timeline(plan, speech, end_speech, beat)
 
     progress.stage(0.26, 0.32)

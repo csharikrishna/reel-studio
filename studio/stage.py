@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 from collections import OrderedDict
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -352,7 +353,35 @@ def _known():
 
 
 # The short side in pixels and the samples. Smaller pictures are made sharp and large afterwards.
-QUALITY = {"draft": (432, 12), "good": (540, 24), "high": (720, 40), "best": (1080, 56)}
+QUALITY = {"draft": (432, 12), "good": (540, 24), "high": (720, 28), "best": (1080, 48)}
+CACHE = RUNTIME / "stage-cache"     # shared across projects so recurring series shots reuse renders instantly
+CACHE_LIMIT = 2_500_000_000         # bytes
+
+
+def _trim_cache(cache, keep=(), limit=CACHE_LIMIT):
+    """Delete oldest unused stage-* cache folders when total size exceeds `limit`."""
+    if not cache.is_dir():
+        return
+    keep_set = {Path(p).resolve() for p in keep}
+    entries = []
+    total = 0
+    for item in cache.iterdir():
+        if not item.is_dir() or not item.name.startswith("stage-"):
+            continue
+        try:
+            size = sum(f.stat().st_size for f in item.rglob("*") if f.is_file())
+            mtime = item.stat().st_mtime
+        except OSError:
+            continue
+        total += size
+        entries.append((mtime, size, item))
+    for _, size, item in sorted(entries):
+        if total <= limit:
+            break
+        if item.resolve() in keep_set:
+            continue
+        shutil.rmtree(item, ignore_errors=True)
+        total -= size
 
 
 def quality():
@@ -375,12 +404,19 @@ def render(shots, cast, size, cache, tell, cancelled, notes):
     short, samples = quality()
     scale = short / min(size)
     width, height = (round(v * scale / 2) * 2 for v in size)
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
     folders, missing = {}, {}
     for number, one in shots.items():
         used = {p["who"]: cast[p["who"]] for p in one["people"] if p["who"] in cast}
         folder = cache / f"stage-{fingerprint('stage', VERSION, _source(one, used), _still(one), used, width, height, samples)}"
         folders[number] = folder
-        if not (folder / "scene.json").is_file():
+        if (folder / "scene.json").is_file():
+            try:
+                os.utime(folder, None)
+            except OSError:
+                pass
+        else:
             missing.setdefault(folder, (number, {"id": number, "folder": str(folder), "form": one}))
     device, began, done = "auto", time.monotonic(), 0
     total = len(missing)
@@ -405,6 +441,7 @@ def render(shots, cast, size, cache, tell, cancelled, notes):
         if missing:
             reason = next(iter(failed.values()), "") or _last_words()
             raise StudioError(f"{len(missing)} of {total} 3D scenes could not be made. {reason} Details are in runtime/blender.log.")
+    _trim_cache(cache, keep=folders.values())
     return folders
 
 
@@ -503,7 +540,9 @@ def _last_words():
 
 def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None, measure=None):
     """Start Blender once for all scenes and pass on what it says."""
-    job = cache / "stage-job.json"
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    job = cache / f"stage-job-{os.getpid()}-{time.time_ns()}.json"
     write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "measure": measure, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
     with open(LOG, "wb") as log:
         process = subprocess.Popen([str(python()), str(ROOT / "studio" / "blender" / "worker.py"), str(job)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, env=_environment(), **quiet_window())
@@ -534,6 +573,7 @@ def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=Fal
                 except subprocess.TimeoutExpired:
                     process.kill()
             process.wait()
+            job.unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------- movement
