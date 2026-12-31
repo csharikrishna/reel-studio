@@ -255,4 +255,19 @@ check("judge pick updates hook, opening, and answer together without being overr
       and picked_c["answer"] == "On Sunday I fished it out.",
       picked_c)
 
+# 8. Fix 4 (5.3): Explainer vs story detection
+for story_idea in (
+    "a girl who wants to learn swimming",
+    "a boy asks how to say sorry to his father",
+    "tips a waiter gets on a rainy night",
+):
+    check(f"NOT an explainer: {story_idea}", not stories.explains({"idea": story_idea}), story_idea)
+for exp_idea in (
+    "explain why the sky is blue",
+    "how does a fridge work",
+    "why do we yawn",
+    "పెరుగు ఎలా తోడుకుంటుంది",
+):
+    check(f"IS an explainer: {exp_idea}", stories.explains({"idea": exp_idea}), exp_idea)
+
 sys.exit(1 if wrong else 0)

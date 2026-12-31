@@ -240,7 +240,7 @@ def _judged(ranked, tell, cancelled, language="en"):
     return [item for _, item in sorted(enumerate(ranked, 1), key=lambda pair: (-points[pair[0]], pair[0]))]
 
 
-ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
+ASKS = re.compile(r"\b(explain|explains|explaining|explainer|difference between|teach (?:me|us|how)|facts? about|benefits? of|tips (?:for|on|to)|myths? about)\b|^\W*(?:how to|what (?:is|are)|why (?:do|does|is|are))\b|\b(?:how (?:do|does|is|are|can)|why (?:do|does|is|are))\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
 
 SCIENCE_CLAIM = re.compile(
     r"\b(tannins?|absorption|molecules?|wavelengths?|scattering|atmosphere|photons?|gravity|electrons?|atoms?|neurons?|"
