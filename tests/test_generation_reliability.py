@@ -189,12 +189,20 @@ class TestDirectorHygiene(unittest.TestCase):
         self.assertEqual(checked["narrator"], "seller")
 
     def test_teller_explicit_and_inferred(self):
-        cast = {"seller": {"type": "man"}, "boy": {"type": "boy"}}
+        cast = {"seller": {"type": "man"}, "boy": {"type": "boy"}, "grandma": {"type": "grandma"}}
         self.assertEqual(director._teller({"narrator_is": "boy", "narrator": "The seller speaks"}, cast), "boy")
         self.assertEqual(director._teller({"narrator": "The tea seller remembering it"}, cast), "seller")
+        self.assertEqual(director._teller({"narrator": "the tea seller"}, cast), "seller")
+        self.assertEqual(director._teller({"narrator": "the boy himself"}, cast), "boy")
         self.assertEqual(director._teller({"narrator": "The young boy himself"}, cast), "boy")
+        self.assertEqual(director._teller({"narrator": "the grandmother, years later"}, cast), "grandma")
         self.assertEqual(director._teller({"narrator": "Both the seller and the boy"}, cast), "")
         self.assertEqual(director._teller({"narrator": "An unseen storyteller"}, cast), "")
+        # Mentions of another player MUST return ""
+        self.assertEqual(director._teller({"narrator": "a neighbour who watches the boy"}, cast), "")
+        self.assertEqual(director._teller({"narrator": "a warm storyteller who loves the boy"}, cast), "")
+        self.assertEqual(director._teller({"narrator": "an old friend of grandma"}, cast), "")
+        self.assertEqual(director._teller({"narrator": "his mother, talking about the boy"}, cast), "")
 
     def test_calm_tempo_scene_budget(self):
         calm_45 = director.scene_count(45, tempo="calm")
