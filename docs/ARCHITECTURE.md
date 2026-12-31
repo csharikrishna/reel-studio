@@ -23,16 +23,19 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `STUDIO.bat` / `STUDIO.command` / `studio.sh` | Cross-platform launchers (auto-bootstrap `uv`, Python venv, and dependencies) |
-| `studio/` | Core application modules (`pipeline.py`, `stage.py`, `voice.py`, `render.py`, `quality.py`, `parts.py`, `workshop.py`, `hardware.py`, etc.) |
-| `studio/blender/` | Blender 5.x Python scene builder (`kit.py`, `people.py`, `things.py`, `places.py`, `festival.py`, `model.py`, `recipe.py`, `check.py`) |
+| `studio/` | Core application modules (`pipeline.py`, `mastering.py`, `stage.py`, `stage_guide.py`, `voice.py`, `voice_acting.py`, `voice_align.py`, `director.py`, `director_checks.py`, `continuity.py`, `timing.py`, `thumbnail.py`, `metadata.py`, `render.py`, `quality.py`, `parts.py`, `workshop.py`, `hardware.py`, `server.py`, `common.py`, `net.py`, `text.py`, `sfx.py`, `music.py`, `stock.py`, etc.) |
+| `studio/blender/` | Blender 5.x Python scene builder (`kit.py`, `people.py`, `things.py`, `places.py`, `festival.py`, `model.py`, `recipe.py`, `interactions.py`, `scene.py`, `check.py`, `worker.py`, `extra.py`) |
 | `parts/` | Drop-in 3D extensions (1 Python file per character, object, place, pose, move, or animated film). Auto-discovered at runtime |
 | `examples/` | 16 complete reference JSON story plans |
 | `parts/library/`, `parts/built/` | Imported 3D models, and things the studio built for a story |
 | `packs/` | Business packs: people, objects, places, story ideas and claims to avoid for a trade |
 | `my-series/` | Series: regular characters, their rooms, running jokes and what happened so far |
-| `my-stories/` | User-authored story plans (includes `fridge-scared-of-dark.json`) |
+| `my-stories/` | User-authored and reference story plans (`fridge-scared-of-dark.json`, `i-lied-to-a-little-boy.json`, `not-a-brain-in-a-box.json`) |
 | `assets/` | Bundled Anek fonts (Latin, Devanagari, Telugu, Tamil, Clay) and Real-ESRGAN ONNX upscaler |
 | `sample/` | Sample photos, clips, and demo plans |
+| `docs/architecture/` | Focused architecture docs: [System Overview](architecture/SYSTEM_OVERVIEW.md), [Module Boundaries](architecture/MODULE_BOUNDARIES.md), [Data Flow](architecture/DATA_FLOW.md), [Dependency Rules](architecture/DEPENDENCY_RULES.md), and [ADRs](architecture/decisions/0001-incremental-modularization.md) |
+| `docs/TESTING.md` | Test suites, Blender vs non-Blender runs, and CI guardrails |
+| `docs/reports/` | Historical audit, benchmark, and release reports (e.g., [ARCHITECTURE_BASELINE.md](reports/ARCHITECTURE_BASELINE.md), [DEPENDENCY_GRAPH.md](reports/DEPENDENCY_GRAPH.md), [REPOSITORY_STRUCTURE_AUDIT.md](reports/REPOSITORY_STRUCTURE_AUDIT.md)) |
 | `docs/screenshots/` | Showcase renders from the 3D clay video |
 | `runtime/` *(ignored)* | Isolated local environment: Blender, Python venv, voice models, AI engines, logs, and lookbooks |
 | `projects/` *(ignored)* | Finished renders (`video.mp4`, `cover.jpg`, `plan.json`, `result.json`, scene cache) |

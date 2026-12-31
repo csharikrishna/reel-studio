@@ -141,8 +141,10 @@ def faults(answer):
         found.append("\"players\" is empty. Name everybody who plays a part, with a type.")
     shots, changes, same, before, films, walks = [], 0, 0, None, 0, 0
     scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
+    checked_forms = []
     for number, scene in enumerate(scenes, 1):
         form, wrong = stage.form(scene.get("stage"), cast, f"Scene {number}")
+        checked_forms.append(form if form else (scene.get("stage") if isinstance(scene.get("stage"), dict) else {}))
         found += wrong[:3]
         if not form:
             continue
@@ -191,7 +193,7 @@ def faults(answer):
     visible_in = {name: [] for name in cast}
     meeting_scenes = 0
     for number, scene in enumerate(scenes, 1):
-        sform = scene.get("stage") if isinstance(scene.get("stage"), dict) else {}
+        sform = checked_forms[number - 1]
         if not sform or sform.get("film"):
             continue
         vis = set()

@@ -427,7 +427,7 @@ def pick_hook(candidates, language="en"):
 def explains(context):
     """Does the brief want something explained? Then the story has to carry it."""
     genres = context.get("genres") or (context.get("concept") or {}).get("genre") or []
-    return bool(ASKS.search(context.get("idea") or "") or any(g in FACTUAL for g in genres))
+    return factual_prompt(context.get("idea") or "", genres)
 
 
 def tidy(item):

@@ -2,7 +2,12 @@
 
 This document explains why Reel Studio's 3D clay renders take **~5–7 minutes per 9-scene video** on an `NVIDIA GeForce GTX 1650` (`4.0 GB` VRAM) while using only **0.3–0.5 GB of VRAM**, what is already optimized, and a concrete ranked roadmap for speeding up rendering without losing visual quality.
 
-> **Status:** Reference & implementation plan. No engine changes have been applied from this document yet.
+> **Status:** Reference & implemented PR #6 optimizations (covered by [`tests/test_render_opt.py`](../tests/test_render_opt.py)). Key optimizations now live in the codebase:
+> - `studio/blender/scene.py`: `expose(folder, limit=2)` (capped exposure iterations), `_shoot_with_depth(folder, samples)` (single-pass compositor Z-depth extraction), `_change(..., previous_actors=None)` (reuses unchanged actor patches), `_render_setup(engine="cycles")` (supports optional `eevee`).
+> - `studio/blender/worker.py`: automatic backend priority `OPTIX` -> `CUDA` -> `HIP` -> `METAL` -> `ONEAPI` -> `CPU`.
+> - `studio/stage.py`: `QUALITY` presets (`draft`/`good`/`high`/`best`), `_trim_cache()` LRU eviction, and optional `stage_workers` (1–2 workers).
+>
+> Sections below retain the original pre-PR #6 baseline measurements and analysis for historical context.
 
 ---
 
@@ -29,7 +34,7 @@ Low VRAM usage **does not** mean the GPU is idle:
 
 ---
 
-## 2. Where Every Scene Spends Its Time
+## 2. Where Every Scene Spends Its Time (Pre-PR #6 Baseline)
 
 Each 3D scene runs serially inside one Blender process (`studio/blender/worker.py`, lines 73–87) and triggers multiple separate `bpy.ops.render.render(write_still=True)` calls (`studio/blender/scene.py`):
 
@@ -58,7 +63,7 @@ Every separate `bpy.ops.render.render()` pays fixed overhead: depsgraph/BVH sync
 
 ---
 
-## 4. Ranked Optimization Roadmap
+## 4. Optimization Roadmap (Historical Plan vs Implemented PR #6)
 
 ### Priority 1 — Zero-Loss Cycles Wins (Keep Exact Visual Quality)
 

@@ -339,6 +339,30 @@ def test_interaction_specs_are_atomic_on_late_failure():
     check("later invalid action did not detach book", book.handle.parent is book_parent and book_parent is sc.names["amma"].handle)
 
 
+def test_anchor_world_patch_seam():
+    print("[11] Scene._anchor_world patch seam is respected by _interaction_specs()")
+    from mathutils import Vector
+    from unittest import mock
+
+    sc = _make_scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [{"who": "raju", "at": "left"}],
+        "things": [{"what": "book", "at": "centre"}],
+    })
+    sentinel = Vector((1.23, -2.34, 0.77))
+    with mock.patch.object(bscene.Scene, "_anchor_world", return_value=sentinel) as mocked:
+        specs = sc._interaction_specs(
+            {"people": [{"who": "raju", "action": "pick_up", "target": "book"}]},
+            {},
+        )
+    check("patched Scene._anchor_world was called", mocked.called)
+    check(
+        "pick_up spec uses patched anchor coordinates",
+        len(specs) == 1 and (specs[0]["end"] - sentinel).length < 1e-4,
+        str(specs),
+    )
+
+
 def main():
     test_drop_ownership()
     test_put_down_table()
@@ -350,6 +374,7 @@ def main():
     test_mixed_multi_interaction_full_change()
     test_non_human_prop_custody_rejected()
     test_interaction_specs_are_atomic_on_late_failure()
+    test_anchor_world_patch_seam()
     print(f"\nALL {passed} BLENDER INTERACTION TESTS PASSED.")
 
 

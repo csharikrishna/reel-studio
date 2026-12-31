@@ -37,6 +37,7 @@ class Studio:
     def __init__(self):
         self.lock = threading.Lock()
         self.jobs = []
+        self._seq = 0
         self.wake = threading.Event()
         self.stop = threading.Event()
         self.look_around()
@@ -48,47 +49,101 @@ class Studio:
         self.directors = [b.name for b in brains.available()]
         self.abilities = create.abilities()
 
-    def add(self, kind, label, work, project=None):
+    def jobs_snapshot(self):
+        """Return a thread-safe copy of job metadata without callable work objects."""
         with self.lock:
+            return [{k: v for k, v in j.items() if k != "work"} for j in self.jobs]
+
+    def update_job(self, job_id, **changes):
+        """Update a job by ID under lock so concurrent pruning is safe."""
+        with self.lock:
+            for job in self.jobs:
+                if job["id"] == job_id:
+                    job.update(changes)
+                    return True
+        return False
+
+    def has_running_job(self, project):
+        """Return True if the given project currently has a waiting or running job."""
+        with self.lock:
+            return any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs)
+
+    def _project_folder(self, project):
+        """Resolve an existing project directory; kept as a seam for deterministic concurrency tests."""
+        return projects.find(project)
+
+    def delete_project(self, project):
+        """Atomically block deletion if the project has a waiting/running job, then remove its directory."""
+        with self.lock:
+            if any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs):
+                raise StudioError("Stop the video first.")
+            folder = self._project_folder(project)
+            return shutil.rmtree(folder)
+
+    def _enqueue(self, kind, label, make_work, project=None):
+        with self.lock:
+            # Resolve project-backed jobs under the same lock as delete_project().
+            # Either enqueue wins and deletion is refused, or deletion wins and this
+            # lookup rejects the job instead of queuing work for a deleted directory.
+            if project is not None:
+                self._project_folder(project)
             same = next((j for j in self.jobs if j["kind"] == kind and project and j["project"] == project and j["state"] in ("waiting", "running")), None)
             if same:
                 return same["id"]
-            number = f"{time.time_ns()}"
+            self._seq += 1
+            number = f"{time.time_ns()}-{self._seq}"
+            work = make_work(number)
             self.jobs.append({"id": number, "kind": kind, "label": label, "project": project, "state": "waiting", "text": "Waiting", "part": 0.0, "error": None, "work": work})
         self.wake.set()
         return number
+
+    def add(self, kind, label, work, project=None):
+        return self._enqueue(kind, label, lambda _job_id: work, project)
 
     def _work(self):
         while True:
             self.wake.wait()
             self.wake.clear()
-            while job := next((j for j in list(self.jobs) if j["state"] == "waiting"), None):
-                self.stop.clear()
-                job.update(state="running", text="Starting")
+            while True:
+                with self.lock:
+                    job = next((j for j in self.jobs if j["state"] == "waiting"), None)
+                    if not job:
+                        break
+                    job_id = job["id"]
+                    work_fn = job["work"]
+                    self.stop.clear()
+                    job.update(state="running", text="Starting")
 
-                def tell(text, part=0.0, job=job):
-                    job.update(text=text, part=round(part, 4))
+                def tell(text, part=0.0, job_id=job_id):
+                    self.update_job(job_id, text=text, part=round(part, 4))
 
                 try:
-                    job["work"](tell, self.stop.is_set)
-                    job.update(state="done", part=1.0)
+                    work_fn(tell, self.stop.is_set)
+                    self.update_job(job_id, state="done", part=1.0)
                 except Cancelled:
-                    job.update(state="stopped", text="Stopped")
+                    self.update_job(job_id, state="stopped", text="Stopped")
                 except StudioError as exc:
-                    job.update(state="failed", error=str(exc))
+                    self.update_job(job_id, state="failed", error=str(exc))
                 except Exception as exc:
                     traceback.print_exc()
-                    job.update(state="failed", error=f"Something unexpected went wrong ({type(exc).__name__}: {exc}). The window behind the app shows the details.")
-                self.jobs[:] = self.jobs[-12:]
+                    self.update_job(job_id, state="failed", error=f"Something unexpected went wrong ({type(exc).__name__}: {exc}). The window behind the app shows the details.")
+                with self.lock:
+                    # Keep ALL waiting/running jobs; prune only completed-job history to the latest 12 finished records.
+                    active = [j for j in self.jobs if j["state"] in ("waiting", "running")]
+                    finished = [j for j in self.jobs if j["state"] not in ("waiting", "running")][-12:]
+                    active_ids = {j["id"] for j in active}
+                    keep_ids = active_ids | {j["id"] for j in finished}
+                    self.jobs[:] = [j for j in self.jobs if j["id"] in keep_ids]
 
     def cancel(self, number):
-        for job in self.jobs:
-            if job["id"] == number:
-                if job["state"] == "waiting":
-                    job.update(state="stopped", text="Stopped")
-                elif job["state"] == "running":
-                    job["text"] = "Stopping"
-                    self.stop.set()
+        with self.lock:
+            for job in self.jobs:
+                if job["id"] == number:
+                    if job["state"] == "waiting":
+                        job.update(state="stopped", text="Stopped")
+                    elif job["state"] == "running":
+                        job["text"] = "Stopping"
+                        self.stop.set()
 
     # ------------------------------------------------------------- jobs
 
@@ -125,12 +180,13 @@ class Studio:
             self.look_around()
         save_settings(brand=brand)
 
-        def work(tell, stopped):
-            folder = create.from_idea(options, tell, stopped)
-            job["project"] = folder.name
-            (self.draw if data.get("hold") else self.render)(folder)
-        number = self.add("plan", "Planning your video", work)
-        job = next(j for j in self.jobs if j["id"] == number)
+        def make_work(job_id):
+            def work(tell, stopped):
+                folder = create.from_idea(options, tell, stopped)
+                self.update_job(job_id, project=folder.name)
+                (self.draw if data.get("hold") else self.render)(folder)
+            return work
+        number = self._enqueue("plan", "Planning your video", make_work)
         return {"job": number}
 
     def change(self, data):
@@ -149,16 +205,17 @@ class Studio:
             folder.mkdir()
             file = file.replace(folder / f"{re.sub(r'[^A-Za-z0-9 _-]+', '', Path(str(data.get('name') or '')).stem)[:60] or 'model'}.glb")
 
-        def work(tell, stopped):
-            try:
-                result = library.bring(file, tell, stopped, licence="CC0, said by the person who added it" if data.get("free") else "", source=str(data.get("name") or "")[:120])
-            finally:
-                file.unlink(missing_ok=True)
-                if file.suffix.lower() == ".glb":
-                    shutil.rmtree(file.parent, ignore_errors=True)
-            job["text"] = library.told(result)
-        number = self.add("models", "Adding 3D models", work)
-        job = next(j for j in self.jobs if j["id"] == number)
+        def make_work(job_id):
+            def work(tell, stopped):
+                try:
+                    result = library.bring(file, tell, stopped, licence="CC0, said by the person who added it" if data.get("free") else "", source=str(data.get("name") or "")[:120])
+                finally:
+                    file.unlink(missing_ok=True)
+                    if file.suffix.lower() == ".glb":
+                        shutil.rmtree(file.parent, ignore_errors=True)
+                self.update_job(job_id, text=library.told(result))
+            return work
+        number = self._enqueue("models", "Adding 3D models", make_work)
         return {"job": number}
 
     def new_series(self, data):
@@ -186,7 +243,7 @@ class Studio:
         stage.refresh()  # parts may have been added while the app is open
         return {
             "version": __version__, "installed": install.status(), "computer": self.computer,
-            "jobs": [{k: v for k, v in j.items() if k != "work"} for j in self.jobs],
+            "jobs": self.jobs_snapshot(),
             "videos": projects.listing(),
             "voices": {language: [{"id": i, "name": n, "maker": m} for i, n, _, m in voice.catalog(language)] for language in plans.LANGUAGES},
             "directors": self.directors, "abilities": self.abilities,
@@ -325,10 +382,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length") or 0)
-        if not self._trusted(True) or length > LARGEST_UPLOAD:
+        try:
+            length = _parse_post_length(self.headers, LARGEST_UPLOAD)
+        except StudioError as exc:
             self.close_connection = True
-            return self._send(403, {"error": "Not allowed, or the file is larger than 600 MB."})
+            return self._send(400, {"error": str(exc)})
+        if not self._trusted(True):
+            self.close_connection = True
+            return self._send(403, {"error": "Not allowed."})
         address = urllib.parse.urlsplit(self.path)
         studio = self.studio
         if address.path == "/api/upload":
@@ -355,9 +416,7 @@ class Handler(BaseHTTPRequestHandler):
             if name == "/api/again":
                 return {"project": data["project"], "job": studio.render(projects.find(data["project"]))}
             if name == "/api/delete":
-                if any(j["project"] == data["project"] and j["state"] == "running" for j in studio.jobs):
-                    raise StudioError("Stop the video first.")
-                return shutil.rmtree(projects.find(data["project"]))
+                return studio.delete_project(data["project"])
             if name == "/api/cancel":
                 return studio.cancel(data["id"])
             if name == "/api/models":
@@ -412,6 +471,24 @@ class Handler(BaseHTTPRequestHandler):
                 target.unlink()
                 raise StudioError(str(exc).replace(target.name, name)) from exc
         return {"file": target.name}
+
+
+def _parse_post_length(headers, max_bytes=LARGEST_UPLOAD):
+    """Strictly validate HTTP POST framing headers and return Content-Length as int."""
+    if headers.get_all("Transfer-Encoding"):
+        raise StudioError("Unsupported Transfer-Encoding header.")
+    values = headers.get_all("Content-Length")
+    if not values or len(values) != 1:
+        raise StudioError("Missing or duplicate Content-Length header.")
+    raw = values[0]
+    if not isinstance(raw, str) or not re.fullmatch(r"[0-9]+", raw):
+        raise StudioError("Invalid Content-Length header.")
+    # Bound digits BEFORE calling int() so >4300-digit headers never hit Python 3.11's ValueError limit.
+    norm = raw.lstrip("0") or "0"
+    max_str = str(max_bytes)
+    if len(norm) > len(max_str) or (len(norm) == len(max_str) and norm > max_str):
+        raise StudioError(f"The file is larger than {max_bytes // (1024 * 1024)} MB.")
+    return int(norm)
 
 
 def _plan(folder):
