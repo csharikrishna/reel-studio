@@ -200,4 +200,59 @@ check("clarity_issues skips Telugu plans", not drama.clarity_issues(te_plan))
 check("clarity_issues skips Hindi plans", not drama.clarity_issues({"language": "hi", "scenes": [{"say": "आज।"}, {"say": "कल।"}]}))
 check("clarity_issues skips Tamil plans", not drama.clarity_issues({"language": "ta", "scenes": [{"say": "இன்று."}, {"say": "நாளை."}]}))
 
+# 7. Fix 3 (5.3): hook, opening, and answer move together; judge is not overruled; non-English hooks skip EN word lists
+from unittest import mock  # noqa: E402
+from studio import brains  # noqa: E402
+
+check("ROOM schema requires answer inside each hook option", '"answer":' in stories.ROOM.split('"hooks":')[1])
+te_hook = stories.score_hook("నేను ప్రతి రోజు school కి late గా వెళ్తాను.", "Boy sitting worried.", language="te")
+check("Telugu hook is not penalized by English word lists", not any("weak tension" in r for r in te_hook["reasons"]) and te_hook["score"] >= 7, te_hook)
+
+# Judge picks hook 3 -> hook, opening, AND answer all update to option 3, NOT overruled by pick_hook()
+fake_concepts = {
+    "concepts": [
+        {
+            "title": "Test Hook Sync",
+            "genre": ["emotional"],
+            "hook": "Original hook.",
+            "opening": "Original opening.",
+            "answer": "Original answer.",
+            "hooks": [
+                {"hook": "My worst customer had thirty minutes left.", "opening": "Shop closeup.", "answer": "My best customer had thirty minutes left."},
+                {"hook": "Every morning he drank tea and left a key.", "opening": "Key on table.", "answer": "Today the key opened my new shop."},
+                {"hook": "I threw his brass coin away twice.", "opening": "Coin in bin.", "answer": "On Sunday I fished it out."},
+            ],
+            "plot": "A seller learns why a customer leaves small objects.",
+            "engine": "Seller wants payment.",
+            "feelings": ["doubt", "warmth"],
+            "facts": [],
+            "stop": 7, "stay": 7, "send": 7,
+        },
+        {"title": "Other 1", "genre": ["emotional"], "hook": "He ran away.", "opening": "Street.", "answer": "He came back.", "plot": "Plot 1.", "hooks": []},
+        {"title": "Other 2", "genre": ["emotional"], "hook": "She hid the box.", "opening": "Room.", "answer": "She opened the box.", "plot": "Plot 2.", "hooks": []},
+    ],
+    "best": 1,
+}
+fake_verdicts = {
+    "verdicts": [
+        {"n": 1, "hook": 3, "guess": "x", "wants": "payment", "lecture": False, "points": 9, "better": ""},
+        {"n": 2, "hook": 1, "guess": "x", "wants": "home", "lecture": False, "points": 5, "better": ""},
+        {"n": 3, "hook": 1, "guess": "x", "wants": "secret", "lecture": False, "points": 4, "better": ""},
+    ]
+}
+
+
+def fake_hook_ask(system, user, images=(), tell=lambda t: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
+    return (fake_concepts if need == "concepts" else fake_verdicts), "mock"
+
+
+ctx_hk = {"idea": "a tea seller", "language": "en", "mix": "everyday", "genres": ["emotional"], "brand": {}, "photos": 0, "seconds": 45, "auto": False, "world": "3d"}
+with mock.patch.object(brains, "ask", side_effect=fake_hook_ask):
+    picked_c = stories.concepts(ctx_hk)[0]
+check("judge pick updates hook, opening, and answer together without being overruled",
+      picked_c["hook"] == "I threw his brass coin away twice."
+      and picked_c["opening"] == "Coin in bin."
+      and picked_c["answer"] == "On Sunday I fished it out.",
+      picked_c)
+
 sys.exit(1 if wrong else 0)
