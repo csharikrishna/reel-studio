@@ -39,7 +39,8 @@ FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 INLINE_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 REF_DEF_RE = re.compile(r"^\s*\[([^\]]+)\]:\s*(\S+)")
-REF_USE_RE = re.compile(r"\[[^\]]+\]\[([^\]]+)\]")
+REF_USE_RE = re.compile(r"!?\[([^\]]+)\]\[([^\]]*)\]")
+REF_SHORTCUT_RE = re.compile(r"!?\[([^\]]+)\](?!\s*(?:\(|\[))")
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 
 
@@ -211,13 +212,19 @@ def _slugify(text: str) -> str:
     return re.sub(r"-+", "-", s).strip("-")
 
 
+def _normalize_reference_label(label: str) -> str:
+    """Normalize Markdown reference labels (case-insensitive, collapsed whitespace)."""
+    return " ".join(label.split()).casefold()
+
+
 def _strip_code_fences_and_extract(md_text: str):
-    """Return (headings_set, links_list, undefined_refs) skipping fenced code blocks and inline code."""
+    """Return (headings_set, links_list, undefined_refs), skipping code blocks and inline code."""
     headings = set()
     seen_counts = {}
     links = []
-    ref_defs = set()
+    ref_defs = {}
     ref_uses = []
+    shortcut_uses = []
     in_fence = None
     for lineno, line in enumerate(md_text.splitlines(), 1):
         fm = FENCE_RE.match(line)
@@ -242,14 +249,37 @@ def _strip_code_fences_and_extract(md_text: str):
         cleaned = INLINE_CODE_RE.sub("", line)
         for m in INLINE_LINK_RE.finditer(cleaned):
             links.append((lineno, m.group(1).strip()))
+
         rm = REF_DEF_RE.match(cleaned)
         if rm:
-            ref_defs.add(rm.group(1).strip().lower())
-            links.append((lineno, rm.group(2).strip()))
+            label = _normalize_reference_label(rm.group(1))
+            # CommonMark uses the first definition when labels are duplicated.
+            ref_defs.setdefault(label, rm.group(2).strip())
+            continue
+
+        for um in REF_USE_RE.finditer(cleaned):
+            # For [text][id], use id. For collapsed [text][], use text.
+            text_label, explicit_label = um.group(1), um.group(2)
+            ref_uses.append((lineno, _normalize_reference_label(explicit_label or text_label)))
+
+        for sm in REF_SHORTCUT_RE.finditer(cleaned):
+            # A shortcut is a link only if its label has a matching definition.
+            shortcut_uses.append((lineno, _normalize_reference_label(sm.group(1))))
+
+    undefined_refs = []
+    for lineno, label in ref_uses:
+        target = ref_defs.get(label)
+        if target is None:
+            undefined_refs.append((lineno, label))
         else:
-            for um in REF_USE_RE.finditer(cleaned):
-                ref_uses.append((lineno, um.group(1).strip()))
-    undefined_refs = [(ln, lbl) for ln, lbl in ref_uses if lbl.lower() not in ref_defs]
+            links.append((lineno, target))
+
+    # Without a definition, [bracketed text] is ordinary prose, not a broken link.
+    for lineno, label in shortcut_uses:
+        target = ref_defs.get(label)
+        if target is not None:
+            links.append((lineno, target))
+
     return headings, links, undefined_refs
 
 
@@ -452,13 +482,23 @@ class TestArchitectureGuardrailFixtures(unittest.TestCase):
             known, top_adj, _, _ = build_import_graph(pkg, "pkg")
             self.assertEqual(find_sccs(known, top_adj), [frozenset({"pkg.a", "pkg.b"})])
 
-    def test_fixture_undefined_reference_link_detected(self):
+    def test_fixture_full_collapsed_and_shortcut_reference_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            (root / "guide.md").write_text("# Guide\n\nRead [this][missing-ref].\n", encoding="utf-8")
+            (root / "target.md").write_text("# Target\n", encoding="utf-8")
+            (root / "guide.md").write_text(
+                "# Guide\n\n"
+                "Full [this][missing-ref] and collapsed [missing collapsed][].\n"
+                "Valid [case check][  GUIDE   LINK ] and [guide link][].\n"
+                "Shortcut [guide link] and ordinary [bracketed text].\n\n"
+                "[Guide Link]: target.md\n",
+                encoding="utf-8",
+            )
             broken = check_markdown_links(root)
-            self.assertEqual(len(broken), 1)
-            self.assertIn("missing-ref", broken[0])
+            self.assertEqual(len(broken), 2, broken)
+            self.assertTrue(any("missing-ref" in item for item in broken), broken)
+            self.assertTrue(any("missing collapsed" in item for item in broken), broken)
+
 
 
 if __name__ == "__main__":
