@@ -132,7 +132,7 @@ def speech_rate_report(word_timings, durations):
     return report
 
 
-def _is_protected_scene(index, total_scenes, scene):
+def is_protected_scene(index, total_scenes, scene):
     """True for scenes that carry essential dramatic beats (hook, turn, climax, payoff, end)."""
     if index == 0 or index >= total_scenes - 2:
         return True
@@ -144,6 +144,9 @@ def _is_protected_scene(index, total_scenes, scene):
     if scene.get("effect") in ("hit", "silence", "riser", "punch"):
         return True
     return False
+
+
+_is_protected_scene = is_protected_scene
 
 
 def reconcile_timing(
@@ -241,7 +244,7 @@ def reconcile_timing(
         excess = now - target
 
         # 1. Trim optional pauses first (non-dramatic before dramatic).
-        order = sorted(range(n), key=lambda i: (scenes[i].get("effect") == "silence", _is_protected_scene(i, n, scenes[i]), i))
+        order = sorted(range(n), key=lambda i: (scenes[i].get("effect") == "silence", is_protected_scene(i, n, scenes[i]), i))
         for i in order:
             if excess <= 0.05:
                 break
