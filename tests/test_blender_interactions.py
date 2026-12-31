@@ -298,6 +298,40 @@ def test_non_human_prop_custody_rejected():
     check("cup remains owned by raju after rejected robot actions", "cup" in sc.names["raju"].held)
 
 
+def test_interaction_specs_are_atomic_on_late_failure():
+    print("[10] interaction spec preparation is atomic when a later action is invalid")
+    cast = {
+        "raju": {"type": "boy", "colour": "blue"},
+        "amma": {"type": "woman", "colour": "red"},
+        "bot": {"type": "robot", "colour": "teal"},
+    }
+    sc = bscene.Scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [
+            {"who": "raju", "at": "left", "pose": "hold", "holds": "cup"},
+            {"who": "amma", "at": "centre", "pose": "hold", "holds": "book"},
+            {"who": "bot", "at": "right"},
+        ],
+        "things": [],
+    }, cast, 360, 640)
+    cup = sc.names["raju"].held["cup"]
+    book = sc.names["amma"].held["book"]
+    cup_parent = cup.handle.parent
+    book_parent = book.handle.parent
+    raised = False
+    try:
+        sc._interaction_specs({"people": [
+            {"who": "raju", "action": "drop", "target": "cup"},
+            {"who": "amma", "action": "pass", "target": "book", "to": "bot"},
+        ]}, {})
+    except ValueError:
+        raised = True
+    check("late invalid interaction raises ValueError", raised)
+    sc._assert_ownership_invariant([cup, book])
+    check("earlier valid action did not detach cup", cup.handle.parent is cup_parent and cup_parent is sc.names["raju"].handle)
+    check("later invalid action did not detach book", book.handle.parent is book_parent and book_parent is sc.names["amma"].handle)
+
+
 def main():
     test_drop_ownership()
     test_put_down_table()
@@ -308,6 +342,7 @@ def main():
     test_adversarial_ownership_and_conflicts()
     test_mixed_multi_interaction_full_change()
     test_non_human_prop_custody_rejected()
+    test_interaction_specs_are_atomic_on_late_failure()
     print(f"\nALL {passed} BLENDER INTERACTION TESTS PASSED.")
 
 
