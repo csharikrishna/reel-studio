@@ -54,8 +54,8 @@ Someone is telling this to one person, late in the evening. They are not reading
 EXPLAIN = """WHEN THE BRIEF ASKS TO EXPLAIN SOMETHING
 People do not watch explanations, and they remember what happened to somebody. So never explain the subject: let it be the reason why something goes wrong for somebody we like. When the trouble is over, the viewer has understood it, and nobody has taught them.
 - Find the ONE thing about the subject that people get wrong. Leave out all the rest.
-- ACCURACY IS NON-NEGOTIABLE: the story MUST actually answer the core question accurately for the target age group (for example, why the sky is blue must mention that shorter blue light scatters more than red light in air, not just "the air wraps us"). A metaphor may show the mechanism, never replace it or contradict real science.
-- Never end an explainer with a false poetic claim (for example, "the dark stays outside so we stay warm").
+- ACCURACY IS NON-NEGOTIABLE: the story MUST actually answer the core question accurately for the target age group. A metaphor may show the real mechanism, never replace it or contradict real science.
+- Never end an explainer with a false poetic claim that contradicts the real reason.
 - Find the everyday moment where exactly this hurts, embarrasses or saves somebody. The subject acts, as a character with a face or through what it does.
 - Use one comparison at most, and only if it can be seen in the picture.
 - Not one sentence may be true for everybody ("people", "you can", "AI is"). Every sentence is about this one, on this day.
@@ -213,14 +213,6 @@ def _judged(ranked, tell, cancelled):
 
 ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
 
-FACTUAL_TOPICS = re.compile(
-    r"\b(science|scientific|physics|chemistry|biology|astronomy|space|planet|earth|atmosphere|sky|light|wavelength|scatter\w*|gravity|energy|weather|climate|ocean|brain|dna|cell|atom|molecule|"
-    r"tech|technology|computer|software|hardware|internet|phone|battery|algorithm|code|coding|cyber|wifi|gps|"
-    r"ai|artificial intelligence|machine learning|llm|robot|neural|chatgpt|model|"
-    r"medical|medicine|health|nutrition|vitamin|tannin\w*|iron|disease|symptom|vaccine|study|research|journal|statistics?|percent)\b",
-    re.I,
-)
-
 SCIENCE_CLAIM = re.compile(
     r"\b(tannins?|absorption|molecules?|wavelengths?|scattering|atmosphere|photons?|gravity|electrons?|atoms?|neurons?|"
     r"journal|clinical|study|research|who report|britannica|nasa|harvard|mit|percent|%|increases? .* risk|blocks? iron|reduces? .* absorption)\b",
@@ -256,19 +248,17 @@ Answer with one JSON object:
 {"hooks": [{"hook": "short opening line", "opening": "concrete first visual in English", "why": "why the thumb stops"}]}"""
 
 
-def factual_prompt(text):
-    """True when the user brief explicitly asks for an explanation or factual/science/tech/AI topic."""
+def factual_prompt(text, requested_genres=()):
+    """True when the user brief explicitly asks to explain something or requests a factual genre."""
     s = str(text or "").strip()
-    if not s:
-        return False
-    return bool(ASKS.search(s) or FACTUAL_TOPICS.search(s))
+    return bool((s and ASKS.search(s)) or any(g in FACTUAL for g in clean(requested_genres)))
 
 
 def guard_genres(chosen_genres, user_idea="", requested_genres=()):
     """Prevent non-factual drama prompts from leaking into science/tech/ai genres."""
     cleaned = clean(chosen_genres)
     requested = set(clean(requested_genres))
-    if requested or factual_prompt(user_idea):
+    if requested or factual_prompt(user_idea, requested_genres):
         return cleaned
     kept = [g for g in cleaned if g not in FACTUAL or g in requested]
     return kept or ["emotional"]
@@ -277,8 +267,7 @@ def guard_genres(chosen_genres, user_idea="", requested_genres=()):
 def guard_facts(facts, user_idea="", requested_genres=()):
     """Remove unrequested science/medical facts on pure fiction prompts. Returns (kept, dropped)."""
     items = [f for f in (facts or []) if isinstance(f, dict) and f.get("claim")]
-    requested = set(clean(requested_genres))
-    if factual_prompt(user_idea) or any(g in FACTUAL for g in requested):
+    if factual_prompt(user_idea, requested_genres):
         return items, []
     kept, dropped = [], []
     for f in items:
@@ -302,37 +291,21 @@ def _story_text(plan_or_concept):
 
 
 def fact_flags(plan_or_concept, context=None):
-    """Fast deterministic factual sanity checks for explainers (no LLM call)."""
+    """Fast deterministic factual sanity check for explainers (no hard-coded topic answers)."""
     ctx = context if isinstance(context, dict) else {}
     idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
-    text = _story_text(plan_or_concept)
-    low_idea = idea.lower()
-    low_text = text.lower()
     flags = []
-
-    if re.search(r"\bsky\b.*\bblue\b|\bblue\b.*\bsky\b", low_idea):
-        has_scatter = bool(re.search(r"\bscatter\w*|\bbounce\w*|\bspread\w*", low_text))
-        has_blue_short = bool(
-            re.search(r"\bshort\w*\s+(?:\w+\s+){0,2}(?:blue|wavelength\w*|light)\b", low_text)
-            or re.search(r"\bblue\s+(?:light|wavelength\w*)\s+(?:\w+\s+){0,4}(?:scatter\w*|bounce\w*|more)\b", low_text)
-            or re.search(r"\bblue\b.{0,30}\bmore\b.{0,20}\bred\b", low_text)
-        )
-        if not (has_scatter and has_blue_short):
-            flags.append("FACT. Explainer about why the sky is blue omits the core mechanism (shorter blue wavelengths scatter more than red light in air).")
-        if re.search(r"dark stays outside so we stay warm", low_text):
-            flags.append("FACT. Ending falsely claims the dark stays outside so we stay warm instead of explaining blue light scattering.")
-
     if explains({**ctx, "idea": idea}) and isinstance(plan_or_concept, dict):
         facts = plan_or_concept.get("facts")
         if facts is None and isinstance(plan_or_concept.get("idea"), dict):
             facts = plan_or_concept["idea"].get("facts")
-        if not facts and not factual_prompt(low_text):
-            flags.append("FACT. Explainer has no grounded factual claim or mechanism.")
+        if not facts:
+            flags.append("FACT. Explainer has no grounded factual claim in \"facts\".")
     return flags
 
 
 def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=lambda: False):
-    """Verify factual accuracy of an explainer via LLM plus deterministic red-flag checks."""
+    """Verify factual accuracy of an explainer via a fast model plus local grounded-claim check."""
     ctx = context if isinstance(context, dict) else {}
     idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
     local_flags = fact_flags(plan_or_concept, ctx)
@@ -343,7 +316,7 @@ def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=l
     }
     tell("Checking facts")
     try:
-        answer, _ = brains.ask(FACT_CHECK, json.dumps(payload, ensure_ascii=False), (), tell, cancelled, need="answered")
+        answer, _ = brains.ask(FACT_CHECK, json.dumps(payload, ensure_ascii=False), (), tell, cancelled, need="answered", craft=False)
     except StudioError:
         return {"ok": not local_flags, "answered": None if not local_flags else False, "accurate": None if not local_flags else False, "missing": local_flags, "issues": [], "correction": local_flags[0] if local_flags else "", "skipped": True}
     answered = bool(answer.get("answered"))

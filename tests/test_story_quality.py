@@ -34,8 +34,11 @@ check("Tamil explainer keyword detected", stories.explains({"idea": "வான�
 # 2. Genre guard & stray fact stripping (V2 tea seller regression)
 check("pure drama prompt is not factual", not stories.factual_prompt("a tea seller and a customer who never pays"))
 check("schoolboy drama prompt is not factual", not stories.factual_prompt("a boy is late for school every day"))
+check("phone loss drama is not factual", not stories.factual_prompt("a boy loses his phone"))
+check("afraid of dark drama is not factual", not stories.factual_prompt("a girl afraid of the dark waits for light"))
 check("explainer prompt is factual", stories.factual_prompt("explain why the sky is blue"))
-check("AI prompt is factual", stories.factual_prompt("how AI guesses words"))
+check("explain AI prompt is factual", stories.factual_prompt("explain how AI guesses words"))
+check("AI genre makes prompt factual", stories.factual_prompt("how AI guesses words", requested_genres=["ai"]))
 
 check(
     "genre guard strips unrequested science from pure drama",

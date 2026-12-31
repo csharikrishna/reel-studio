@@ -209,7 +209,20 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     answer, who = brains.ask(system_for(context), request, images, tell, cancelled, craft=True)
     _settle_length(answer, context)
     _wishes(answer, context, tell, cancelled)
-    answer, _ = _repair(answer, request, context, images, tell, cancelled)
+    fact_wrong = []
+    if stories.explains(context):
+        checked = stories.verify_facts(answer, context, tell, cancelled)
+        if checked.get("skipped"):
+            notes.append("Check the facts before you post: automatic fact verification could not answer.")
+        elif not checked.get("ok"):
+            for item in checked.get("missing") or []:
+                fact_wrong.append(f"FACT. Missing explanation: {item}")
+            for issue in checked.get("issues") or []:
+                if isinstance(issue, dict) and (issue.get("problem") or issue.get("fix")):
+                    fact_wrong.append(f"FACT. {issue.get('claim') or 'Claim'}: {issue.get('problem') or ''} {issue.get('fix') or ''}".strip())
+            if checked.get("correction"):
+                fact_wrong.append(f"FACT. Fix: {checked['correction']}")
+    answer, _ = _repair(answer, request, context, images, tell, cancelled, extra=fact_wrong)
     answer = polish(answer, context, tell, cancelled)
     answer = silent(answer, context, tell, cancelled)
     left = problems(answer, context)
@@ -523,10 +536,10 @@ def _digits(text):
     return "".join(str(ord(ch) - ord(z)) if (z := next((b for b in "౦०௦" if ord(b) <= ord(ch) <= ord(b) + 9), None)) else ch for ch in text)
 
 
-def _repair(answer, request, c, images, tell, cancelled, again=True):
+def _repair(answer, request, c, images, tell, cancelled, again=True, extra=()):
     """Ask once for a corrected version, and keep whichever version is better."""
     answer = _tidy(answer)
-    wrong = problems(answer, c)
+    wrong = problems(answer, c) + list(extra or ())
     if not wrong:
         return answer, []
     tell("Improving the plan")
@@ -536,7 +549,7 @@ def _repair(answer, request, c, images, tell, cancelled, again=True):
         _settle_length(better, c)
         _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
-        if len(remaining) < len(wrong):
+        if len(remaining) < len(wrong) or (extra and len(remaining) <= len(problems(answer, c))):
             answer, wrong = better, remaining
             if again and len(wrong) > 2:                        # it helps, so once more
                 return _repair(answer, request, c, images, tell, cancelled, again=False)
