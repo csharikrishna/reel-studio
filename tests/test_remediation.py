@@ -142,6 +142,12 @@ def test_action_contract_and_validation():
         "then": {"on": "now", "people": [{"who": "raju", "action": "pass", "target": "cup", "to": "bot"}]},
     }, robot_cast)
     check("pass to non-human receiver rejected in stage.form", any("non-human" in f.lower() for f in faults_bot_pass), f"faults={faults_bot_pass}")
+    _, faults_bot_inferred = stage.form({
+        "place": "living",
+        "people": [{"who": "raju", "holds": "cup"}, {"who": "bot"}],
+        "then": {"on": "now", "people": [{"who": "raju", "action": "pass", "target": "cup"}]},
+    }, robot_cast)
+    check("pass auto-inference rejects a non-human receiver", any("non-human" in f.lower() for f in faults_bot_inferred), f"faults={faults_bot_inferred}")
 
     # Conflicting two actions on the same prop in one `then` block rejected.
     _, faults = stage.form({
@@ -264,6 +270,32 @@ def test_voice_provider_performance_and_identity():
         cloud_mod.server_speech("Hello.", "en", instructions="urgent, breathless", speed=1.06)
     check("server_speech transmits instructions and speed", server_payloads and server_payloads[0].get("instructions") == "urgent, breathless" and server_payloads[0].get("speed") == 1.06, str(server_payloads))
 
+    # Contrasting server lines must be synthesized individually with their own instructions and speed.
+    with tempfile.TemporaryDirectory() as tmp_server:
+        cache_server = Path(tmp_server)
+        server_wav = np.full(int(0.5 * RATE), 0.1, dtype=np.float32)
+        server_calls = []
+        mapped_controls = iter([
+            {"instructions": "whisper sadly", "speed": 0.82, "pause_before": 0.0, "pause_after": 0.0},
+            {"instructions": "shout angrily", "speed": 1.14, "pause_before": 0.0, "pause_after": 0.0},
+            {"instructions": "calm reassurance", "speed": 0.97, "pause_before": 0.0, "pause_after": 0.0},
+        ])
+        def fake_server_line(text, language, cancelled, instructions=None, speed=None):
+            server_calls.append((text, instructions, speed))
+            return b"FAKE"
+        with mock.patch("studio.voice.map_performance", side_effect=lambda *a, **kw: next(mapped_controls)), \\
+             mock.patch("studio.voice.cloud.server_speech", side_effect=fake_server_line), \\
+             mock.patch("studio.voice._decode", return_value=server_wav), \\
+             mock.patch("studio.voice.settings", return_value={"speech_url": "http://localhost:8000/v1", "speech_voice": "Ahana"}):
+            voice._together(
+                ["Open the door.", "Get down!", "It is safe now."],
+                "server:Ahana", "en", "", cache_server,
+                ["sad whisper", "angry shout", "calm reassurance"],
+                "natural", lambda: False,
+            )
+        check("contrasting server lines sent as three requests", [c[0] for c in server_calls] == ["Open the door.", "Get down!", "It is safe now."], str(server_calls))
+        check("contrasting server instructions and speeds stay per-line", [(c[1], c[2]) for c in server_calls] == [("whisper sadly", 0.82), ("shout angrily", 1.14), ("calm reassurance", 0.97)], str(server_calls))
+
     # Sarvam client-side pause padding actually lengthens output when pause_after > 0.
     with tempfile.TemporaryDirectory() as tmp2:
         cache2 = Path(tmp2)
@@ -339,6 +371,23 @@ def test_metadata_enhancer_filtering_and_logging():
     check("enhancer mixed grounded/ungrounded compounds stripped", "quantum tea" not in m["keywords"] and "crypto chai" not in m["keywords"], str(m["keywords"]))
     check("enhancer spam/long/ungrounded keywords stripped", "trending" not in m["keywords"] and "quantum physics" not in m["keywords"] and all(len(k) <= 40 for k in m["keywords"]), str(m["keywords"]))
     check("enhancer ungrounded title/hook/description rejected", m["title"] == "The Chai Wallah" and "alien" not in m["hook"].lower() and "rockets" not in m["description"].lower(), str(m))
+
+    baseline = meta_mod.build_metadata(plan)
+    mixed_grounding = meta_mod.build_metadata(
+        plan,
+        enhancer=lambda draft, p: {
+            "title": "Chai Mars Invasion",
+            "hook": "Warm tea stall welcomes alien visitors.",
+            "description": "The warm tea stall story becomes a Martian invasion.",
+            "long_description": "A warm tea stall story turns into an orbital battle beyond Earth.",
+        },
+    )
+    for field in ("title", "hook", "description", "long_description"):
+        check(
+            f"partly grounded enhanced {field} rejected",
+            mixed_grounding[field] == baseline[field],
+            f"enhanced={mixed_grounding[field]!r}; baseline={baseline[field]!r}",
+        )
 
     # Exception falls back cleanly and logs a warning.
     with mock.patch.object(meta_mod.logger, "warning") as warn_mock:
