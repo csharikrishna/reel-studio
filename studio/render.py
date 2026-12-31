@@ -480,7 +480,27 @@ def mix(total, speech, track, moves, places=(), silences=()):
 
 # Measured on uncompressed frames: practically the quality of "faster" at the same number, in little more than half the time.
 PLAIN = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-profile:v", "high")
-CARD = ("-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "20", "-b:v", "0", "-maxrate", "16M", "-bufsize", "24M", "-spatial-aq", "1", "-profile:v", "high")
+# Measured on 1080x1920 clay frames (face/caption/dark): cq 28 maxrate 6M cuts 77.5 MB -> 25.1 MB (29.5 MB / 45 s) at 42.4-43.6 dB PSNR with no visible loss.
+CARD = ("-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "28", "-b:v", "0", "-maxrate", "6M", "-bufsize", "9M", "-spatial-aq", "1", "-profile:v", "high")
+
+
+def share(project):
+    """Write a compact sharing copy (PROJECT-small.mp4: 540 wide, libx264, crf 28, aac 96k). Leaves video.mp4 intact."""
+    folder = Path(project).resolve()
+    src = folder / "video.mp4" if folder.is_dir() else folder
+    if not src.is_file():
+        raise StudioError(f"Video not found: {src}")
+    name = folder.name if folder.is_dir() else src.stem
+    dst = (folder.parent if folder.is_dir() else src.parent) / f"{name}-small.mp4"
+    run_ffmpeg(
+        "-i", src,
+        "-vf", "scale=540:-2:flags=lanczos",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "28", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "96k",
+        "-movflags", "+faststart",
+        dst,
+    )
+    return dst
 
 
 @lru_cache(maxsize=1)

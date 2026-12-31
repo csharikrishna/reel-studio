@@ -1,0 +1,426 @@
+{
+  "title": "Why is my sky black",
+  "idea": {
+    "text": "explain why the sky is blue",
+    "seconds": 45,
+    "chosen": false,
+    "genre": [
+      "science",
+      "emotional"
+    ],
+    "story": "An astronaut on the moon realizes that Earth's atmosphere makes the sky blue by scattering sunlight.",
+    "narrator": "the astronaut child standing on the moon",
+    "facts": [
+      {
+        "claim": "The moon has no atmosphere to scatter sunlight, so its sky appears black even during daytime.",
+        "check": "NASA Solar System Exploration - Moon Atmosphere"
+      },
+      {
+        "claim": "Earth's atmosphere scatters shorter blue wavelengths of sunlight in all directions, creating a blue sky.",
+        "check": "NASA Climate Kids - Why Is the Sky Blue?"
+      }
+    ],
+    "thread": "the astronaut child on grey moon dust, looking up into dark space and then at glowing blue Earth",
+    "notes": [
+      "Directed by Gemini, gemini-3.6-flash.",
+      "Story: The Black Daytime. On the moon, an astronaut child stands under the shining sun, yet the sky around it is completely black. Back on Earth, an ocean of invisible air gases sits above our heads. When sunlight hits those tiny air particles, it scatters short blue light in every direction. Without air to bounce the light around, space has no light scatter at all. The sky needs air to catch the light and turn blue.",
+      "New in your studio, built for this story: planet earth.",
+      "Watched without sound: 4 scenes were staged more clearly.",
+      "Check before you post: The moon has no atmosphere to scatter sunlight, so its sky appears black even during daytime. (NASA Solar System Exploration - Moon Atmosphere)",
+      "Check before you post: Earth's atmosphere scatters shorter blue wavelengths of sunlight in all directions, creating a blue sky. (NASA Climate Kids - Why Is the Sky Blue?)",
+      "The story could be stronger. RHYTHM. Every line has 7 to 10 words. That sounds like reading aloud. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant (“He ran.” / “No duck.” is good; “Swollen hands.” is bad)."
+    ]
+  },
+  "mix": "everyday",
+  "cast": "",
+  "language": "en",
+  "look": "clean",
+  "music": "curious",
+  "voice": "auto-male",
+  "voice_style": "Speaking softly late at night, full of wonder and discovery, pausing gently after big thoughts.",
+  "tempo": "calm",
+  "players": {
+    "astronaut": {
+      "type": "astronaut",
+      "colour": "white",
+      "second": "blue"
+    }
+  },
+  "narrator": "astronaut",
+  "engine": "An astronaut child wants to see a blue daytime sky on the moon, BUT the moon has no air to scatter light, SO sunlight travels in a straight line through space, BUT space stays pitch black around him, UNTIL he looks back at Earth where the thin blanket of air catches blue light.",
+  "retell": "An astronaut on the moon realizes that Earth's atmosphere makes the sky blue by scattering sunlight.",
+  "sets": {
+    "moon": {
+      "wall": "black"
+    }
+  },
+  "style": "",
+  "scenes": [
+    {
+      "say": "The sun is up, but my sky is pitch black.",
+      "title": "Why is my sky black",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "puzzled, looking straight up into deep darkness",
+      "strong": "black",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "spot",
+        "shot": "close",
+        "angle": "low",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "confused",
+            "does": "tilt",
+            "pose": "stand",
+            "at": "center",
+            "look": "up"
+          }
+        ],
+        "things": [
+          {
+            "what": "planet_earth",
+            "at": "back"
+          }
+        ],
+        "focus": "astronaut"
+      }
+    },
+    {
+      "say": "I am standing right in the bright sunlight.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_right",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "looking down at his shadow on the moon ground",
+      "strong": "sunlight",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "full",
+        "angle": "low",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "surprised",
+            "does": "breathe",
+            "pose": "stand",
+            "at": "center",
+            "look": "down"
+          }
+        ],
+        "things": [],
+        "then": {
+          "people": [
+            {
+              "who": "astronaut",
+              "face": "thinking"
+            }
+          ],
+          "on": "sunlight"
+        }
+      }
+    },
+    {
+      "say": "Back home, sunlight turns the whole morning blue.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "orbit",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "remembering softly, holding hands near chest",
+      "strong": "blue",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "thinking",
+            "does": "breathe",
+            "pose": "think",
+            "at": "center",
+            "look": "up"
+          }
+        ],
+        "things": [],
+        "focus": "astronaut"
+      }
+    },
+    {
+      "say": "Here, there is no air to trap the light.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "pointing around at the empty silent space",
+      "strong": "air",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "spot",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "thinking",
+            "does": "shake",
+            "pose": "point",
+            "at": "center",
+            "look": "left"
+          }
+        ],
+        "things": [],
+        "focus": "astronaut"
+      }
+    },
+    {
+      "say": "So light just travels straight past me.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_left",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "following a light path with his gaze",
+      "strong": "straight",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "surprised",
+            "does": "nod",
+            "pose": "stand",
+            "at": "center",
+            "look": "right"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "Nothing bounces those blue rays to my eyes.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "rise",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.4,
+      "effect": "",
+      "acting": "realizing the true cause with wide eyes",
+      "strong": "nothing",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "spot",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "sad",
+            "does": "shake",
+            "pose": "stand",
+            "at": "center",
+            "look": "camera"
+          }
+        ],
+        "things": [],
+        "focus": "astronaut"
+      }
+    },
+    {
+      "say": "Then I turned and looked back at Earth.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "pull_out",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "turning around toward distant Earth",
+      "strong": "Earth",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "dark",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "calm",
+            "does": "look_around",
+            "pose": "stand",
+            "at": "left",
+            "look": "left"
+          }
+        ],
+        "things": [
+          {
+            "what": "planet_earth",
+            "at": "right"
+          }
+        ],
+        "then": {
+          "people": [
+            {
+              "who": "astronaut",
+              "face": "surprised",
+              "look": "right"
+            }
+          ],
+          "on": "turned"
+        }
+      }
+    },
+    {
+      "say": "There it was, that thin blue shell of air.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 1.0,
+      "effect": "",
+      "acting": "speaking in absolute awe, staring at Earth's glowing halo",
+      "strong": "shell",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "dark",
+        "shot": "close",
+        "angle": "low",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "love",
+            "does": "breathe",
+            "pose": "stand",
+            "at": "center",
+            "look": "up"
+          }
+        ],
+        "things": [],
+        "focus": "astronaut"
+      }
+    },
+    {
+      "say": "The sun was shining. And home caught the light.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "pull_out",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.8,
+      "effect": "",
+      "acting": "smiling peacefully back at home",
+      "strong": "home",
+      "roman": "",
+      "speaker": "astronaut",
+      "stage": {
+        "place": "moon",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "astronaut",
+            "face": "happy",
+            "does": "nod",
+            "pose": "stand",
+            "at": "center",
+            "look": "camera"
+          }
+        ],
+        "things": [],
+        "focus": "astronaut"
+      }
+    }
+  ],
+  "end": {},
+  "post": {
+    "caption": "Ever wondered why daytime space is pitch black while Earth has a bright blue sky? Without air to catch and bounce sunlight, light travels straight past you!",
+    "hashtags": [
+      "whyistheskyblue",
+      "spacefacts",
+      "astronomy",
+      "scienceexplained",
+      "moonview",
+      "earthatmosphere",
+      "stemtok",
+      "learnscience"
+    ]
+  },
+  "shape": "9:16",
+  "letters": "spoken"
+}

@@ -77,7 +77,7 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
     brains = available()
     if not brains:
         raise ServiceError("To plan a reel from an idea, the studio needs a language model. Add a free Gemini or NVIDIA key in Settings.", "key")
-    problems, line, backup = [], [], []
+    problems, line, backup, daily_backup = [], [], [], []
     now = time.monotonic()
     for brain in brains:
         models = list(brain.models)
@@ -94,16 +94,21 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         if images:  # a model that can see goes first
             models.sort(key=lambda m: not SEES.search(m))
         allowed = [m for m in models[:7 if craft else 5] if SEES.search(m) or not must_see]
-        fresh = [m for m in allowed if _tired.get(m, 0) <= now]
-        if fresh:
-            line += [(brain, m) for m in fresh]
-        else:
-            backup += [(brain, m) for m in allowed]
-    if not line and backup:
-        # Every model of every provider is locked: try them anyway, soonest-to-free first.
-        line = sorted(backup, key=lambda pair: _tired.get(pair[1], 0))
+        for m in allowed:
+            if _tired.get(m, 0) <= now:
+                _daily_locked.discard(m)
+                line.append((brain, m))
+            elif m in _daily_locked:
+                daily_backup.append((brain, m))
+            else:
+                backup.append((brain, m))
     if images and not must_see:  # any model that can see is better than a blind one
         line.sort(key=lambda pair: not SEES.search(pair[1]))
+    # Put non-daily locked models at the end of the line, soonest free first.
+    if backup:
+        line += sorted(backup, key=lambda pair: _tired.get(pair[1], 0))
+    elif not line and daily_backup:
+        line = sorted(daily_backup, key=lambda pair: _tired.get(pair[1], 0))
     lost = set()
     for number, (brain, model) in enumerate(line):
         if brain.name in lost:
@@ -112,19 +117,25 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         tell(f"{brain.name} is thinking ({model.split('/')[-1]})")
         last = not any(other.name not in lost for other, _ in line[number + 1:])
         started = time.monotonic()
+        _counts["attempts"] += 1
         try:
             answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last, craft)
             if need not in answer:
                 raise ServiceError(f"{brain.name} gave an incomplete answer.", "incomplete")
+            _counts["ok"] += 1
             _record_health(brain.name, model, ok=True, latency_s=time.monotonic() - started)
+            _daily_locked.discard(model)
             return answer, f"{brain.name}, {model}"
         except ServiceError as exc:
+            _counts["failed"] += 1
             safe_msg = _scrub(str(exc), brain.secret)
             problems.append(f"{model.split('/')[-1]}: {safe_msg}")
             wait = cooldown_for(exc)
             until = time.monotonic() + wait if wait else 0.0
             if wait:
                 _tired[model] = until
+                if getattr(exc, "daily", False):
+                    _daily_locked.add(model)
             _record_health(brain.name, model, ok=False, latency_s=time.monotonic() - started, error=safe_msg, kind=getattr(exc, "kind", ""), cooldown_until=until)
             if exc.kind in ("key", "network"):
                 lost.add(brain.name)
@@ -134,7 +145,19 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
 
 
 _tired = {}
+_daily_locked = set()
 _health = {}
+_counts = {"ok": 0, "failed": 0, "attempts": 0}
+
+
+def reset_counts():
+    """Reset per-video LLM request counters."""
+    _counts.update(ok=0, failed=0, attempts=0)
+
+
+def counts():
+    """Return a copy of the current LLM request counters: {ok, failed, attempts}."""
+    return dict(_counts)
 
 
 def _scrub(text, secret=""):
@@ -207,7 +230,9 @@ def health():
 def reset_health():
     """Clear in-memory cooldowns and health counters."""
     _tired.clear()
+    _daily_locked.clear()
     _health.clear()
+    reset_counts()
 
 
 def _chat(brain, model, system, user, images, cancelled, patient, craft=False):

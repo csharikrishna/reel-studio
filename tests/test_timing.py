@@ -89,4 +89,28 @@ with mock.patch.object(pipeline, "_measure_true_peak", side_effect=[0.1, -1.8]),
 check("limit_peak handles empty array", pipeline.limit_peak(np.zeros(0, np.float32)).size == 0)
 check("limit_peak handles all-zero array", float(np.max(np.abs(pipeline.limit_peak(np.zeros((2, 100), np.float32))))) == 0.0)
 
+# 4. Smaller nvenc CARD & share() command
+from studio import render  # noqa: E402
+
+card = list(render.CARD)
+cq = int(card[card.index("-cq") + 1])
+maxrate = card[card.index("-maxrate") + 1]
+check("CARD cq is tuned smaller than 20", 23 <= cq <= 29, cq)
+check("CARD maxrate is <= 8M", int(maxrate.rstrip("Mm")) <= 8, maxrate)
+check("render.share() exists", hasattr(render, "share"))
+if hasattr(render, "share"):
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        proj = Path(tmp) / "my-proj"
+        proj.mkdir()
+        vid = proj / "video.mp4"
+        vid.write_bytes(b"fake-video")
+        seen_args = []
+        with mock.patch.object(render, "run_ffmpeg", side_effect=lambda *args: (seen_args.append(args), Path(args[-1]).write_bytes(b"small"))):
+            out_path = render.share(proj)
+        check("share writes PROJECT-small.mp4 alongside project", out_path.name == "my-proj-small.mp4" and out_path.is_file(), out_path)
+        check("share leaves video.mp4 untouched", vid.read_bytes() == b"fake-video")
+        joined = " ".join(str(a) for a in seen_args[0])
+        check("share uses 540 wide libx264 crf 28 aac 96k", "scale=540:" in joined and "libx264" in joined and "-crf 28" in joined and "96k" in joined, joined)
+
 sys.exit(1 if wrong else 0)

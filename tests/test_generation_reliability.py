@@ -92,6 +92,30 @@ class TestBrainsReliability(unittest.TestCase):
             self.assertEqual(who2, "Gemini, gemini-3.8-flash")
             self.assertEqual(calls, ["gemini-3.8-flash"])
 
+    def test_locked_non_daily_models_tried_last_after_other_provider_fails(self):
+        gem = brains.Brain("Gemini", "https://gem.test/v1", "G-SECRET", ("gemini-fast", "gemini-daily"))
+        gem.offered = lambda timeout=20: ["gemini-fast", "gemini-daily"]
+        nv = brains.Brain("NVIDIA", "https://nv.test/v1", "N-SECRET", ("nv-model",))
+        nv.offered = lambda timeout=20: ["nv-model"]
+        now = time.monotonic()
+        brains._tired["gemini-fast"] = now + 50
+        brains._tired["gemini-daily"] = now + 1800
+        brains._daily_locked.add("gemini-daily") if hasattr(brains, "_daily_locked") else None
+        calls = []
+
+        def fake_chat(brain, model, system, user, images, cancelled, patient, craft=False):
+            calls.append((brain.name, model))
+            if brain.name == "NVIDIA":
+                raise ServiceError("NVIDIA answered with error 503", "busy")
+            return {"scenes": [{"say": "Saved by Gemini."}]}
+
+        with mock.patch.object(brains, "available", return_value=[gem, nv]), \
+             mock.patch.object(brains, "_chat", side_effect=fake_chat):
+            answer, who = brains.ask("sys", "user")
+            self.assertEqual(who, "Gemini, gemini-fast")
+            self.assertEqual(calls, [("NVIDIA", "nv-model"), ("Gemini", "gemini-fast")])
+            self.assertIn("scenes", answer)
+
     def test_503_puts_model_on_cooldown_and_falls_back(self):
         fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SUPER-SECRET-KEY-123", ("gemini-3.5-flash",))
         fake_brain.offered = lambda timeout=20: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
@@ -447,6 +471,22 @@ class TestLearningHelper(unittest.TestCase):
                  mock.patch.object(director.stage, "stills", return_value=stills_ret):
                 director.direct(prepared)
         self.assertLessEqual(len(calls), 8, f"Normal story used {len(calls)} requests (limit 8): {calls}")
+
+    def test_brains_tracks_request_counts_and_plan_stores_them(self):
+        brains.reset_health()
+        fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SKEY", ("m1", "m2"))
+        fake_brain.offered = lambda timeout=20: ["m1", "m2"]
+        def flaky(brain, model, system, user, images, cancelled, patient, craft=False):
+            if model == "m1":
+                raise ServiceError("503", "busy")
+            return {"scenes": [{"say": "ok"}]}
+        with mock.patch.object(brains, "available", return_value=[fake_brain]), \
+             mock.patch.object(brains, "_chat", side_effect=flaky):
+            brains.ask("sys", "user")
+        c = brains.counts()
+        self.assertEqual(c["ok"], 1, c)
+        self.assertEqual(c["attempts"], 2, c)
+        self.assertEqual(c["failed"], 1, c)
 
 
 if __name__ == "__main__":

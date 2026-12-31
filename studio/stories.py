@@ -126,8 +126,8 @@ Throw away every story in which nobody wants anything, that lists facts or advic
 Then judge the rest as a bored person of 22 with the thumb on the screen: "stop" (do I stop?), "stay" (do I need to know the end?), "send" (whom do I send this to?), each from 1 to 10. Be harsh: 8 is rare. Choose the best.
 
 Answer with one JSON object:
-{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture"}}, {{"hook": "option 2", "opening": "matching first picture"}}, {{"hook": "option 3", "opening": "matching first picture"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
-Write title, hook, hooks and plot in {language}{mix}."""
+{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 2", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 3", "opening": "matching first picture", "answer": "matching last line"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
+Write title, hook, hooks (including each answer) and plot in {language}{mix}."""
 
 
 def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), count=6):
@@ -167,14 +167,6 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
     found = [c for c in answer["concepts"] if isinstance(c, dict) and str(c.get("hook") or "").strip() and str(c.get("plot") or "").strip()] if isinstance(answer["concepts"], list) else []
     if not found:
         raise StudioError("The language model returned no usable stories. Try again.")
-    for item in found:
-        raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
-        if raw_hooks:
-            best_hook = pick_hook(raw_hooks)
-            if not best_hook["rejected"]:
-                item["hook"] = best_hook["hook"]
-                if best_hook["opening"]:
-                    item["opening"] = best_hook["opening"]
     best = answer.get("best")
     first = found[best - 1] if isinstance(best, int) and 1 <= best <= len(found) else None
 
@@ -183,7 +175,20 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
         return sum(p for p in points if isinstance(p, (int, float)))
     ranked = sorted(found, key=lambda item: (item is not first, -score(item)))
     if len(ranked) > 2:
-        ranked = _judged(ranked, tell, cancelled)
+        ranked = _judged(ranked, tell, cancelled, language=language)
+    # Only fall back to pick_hook() for items the judge did not assign a hook to.
+    for item in ranked:
+        if item.get("_judge_picked_hook"):
+            continue
+        raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+        if raw_hooks:
+            best_hook = pick_hook(raw_hooks, language=language)
+            if not best_hook["rejected"]:
+                item["hook"] = best_hook["hook"]
+                if best_hook["opening"]:
+                    item["opening"] = best_hook["opening"]
+                if best_hook.get("answer"):
+                    item["answer"] = best_hook["answer"]
     out = []
     for item in ranked:
         cleaned = tidy(item)
@@ -204,8 +209,8 @@ For every story you first get its candidate first lines and matching first pictu
 Answer with one JSON object: {"verdicts": [{"n": 1, "hook": 1, "guess": "...", "wants": "...", "lecture": false, "points": 5, "better": "..."}]}"""
 
 
-def _judged(ranked, tell, cancelled):
-    """Strangers judge the ideas and pick each idea's best hook (no extra request). Without an answer the order stays."""
+def _judged(ranked, tell, cancelled, language="en"):
+    """Strangers judge the ideas and pick each idea's best hook (hook + opening + answer move together, no extra request)."""
     listed = [{"n": n, "first_line": i.get("hook"), "first_picture": i.get("opening"), "hooks": i.get("hooks") or [], "plot": i.get("plot"), "last_lines": i.get("answer")} for n, i in enumerate(ranked, 1)]
     tell("Three strangers choose the story")
     try:
@@ -223,16 +228,19 @@ def _judged(ranked, tell, cancelled):
             pick_n = verdict.get("hook")
             if isinstance(pick_n, int) and 1 <= pick_n <= len(raw_hooks):
                 chosen = raw_hooks[pick_n - 1]
-                if not generic_hook(chosen["hook"]):
+                if not generic_hook(chosen["hook"], language=language):
                     item["hook"] = str(chosen["hook"]).strip()
                     if str(chosen.get("opening") or "").strip():
                         item["opening"] = str(chosen["opening"]).strip()
+                    if str(chosen.get("answer") or "").strip():
+                        item["answer"] = str(chosen["answer"]).strip()
+                    item["_judge_picked_hook"] = True
     if len(points) < len(ranked):
         return ranked
     return [item for _, item in sorted(enumerate(ranked, 1), key=lambda pair: (-points[pair[0]], pair[0]))]
 
 
-ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
+ASKS = re.compile(r"\b(explain|explains|explaining|explainer|difference between|teach (?:me|us|how)|facts? about|benefits? of|tips (?:for|on|to)|myths? about)\b|^\W*(?:how to|what (?:is|are)|why (?:do|does|is|are))\b|\b(?:how (?:do|does|is|are|can)|why (?:do|does|is|are))\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
 
 SCIENCE_CLAIM = re.compile(
     r"\b(tannins?|absorption|molecules?|wavelengths?|scattering|atmosphere|photons?|gravity|electrons?|atoms?|neurons?|"
@@ -338,26 +346,29 @@ def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=l
     return {"ok": answered and accurate and not missing and not issues, "answered": answered, "accurate": accurate, "missing": missing, "issues": issues, "correction": correction, "skipped": False}
 
 
-def generic_hook(text):
-    """Return a reason string if a hook uses a generic/cliche opener, else None."""
+def generic_hook(text, language="en"):
+    """Return a reason string if a hook uses a generic/cliche opener, else None. Skips English word lists for Indic languages."""
     s = " ".join(str(text or "").split())
     if not s:
         return "empty hook"
+    if language != "en" or re.search(r"[\u0900-\u0dff]", s):
+        return None
     for pattern, reason in GENERIC_OPENERS:
         if pattern.search(s):
             return reason
     return None
 
 
-def score_hook(hook, opening=""):
-    """Deterministically score a hook line and optional opening visual."""
+def score_hook(hook, opening="", answer="", language="en"):
+    """Score a hook option (hook, opening, answer). Never uses English word lists for Telugu, Hindi, or Tamil."""
     text = " ".join(str(hook or "").split())
     visual = " ".join(str(opening or "").split())
+    ending = " ".join(str(answer or "").split())
     reasons = []
     score = 5
-    bad = generic_hook(text)
+    bad = generic_hook(text, language=language)
     if bad:
-        return {"hook": text, "opening": visual, "score": 0, "rejected": True, "reasons": [bad]}
+        return {"hook": text, "opening": visual, "answer": ending, "score": 0, "rejected": True, "reasons": [bad]}
     words = text.split()
     if len(words) <= 9:
         score += 2
@@ -366,29 +377,33 @@ def score_hook(hook, opening=""):
     else:
         score -= 3
         reasons.append("too long (>12 words)")
-    if "?" in text or re.search(r"\b(never|only|last|worst|lied|secret|missing|gone|still|left|every night|every morning|before|until)\b", text, re.I):
-        score += 2
-    else:
-        reasons.append("weak tension or open question")
-    if re.search(r"\b(i|my|me|he|she|we|his|her|dadi|amma|grandma|mother|father|boy|girl|son|daughter|doctor|teacher)\b", text, re.I):
+    english = language == "en" and not re.search(r"[\u0900-\u0dff]", text)
+    if english:
+        if "?" in text or re.search(r"\b(never|only|last|worst|lied|secret|missing|gone|still|left|every night|every morning|before|until)\b", text, re.I):
+            score += 2
+        else:
+            reasons.append("weak tension or open question")
+        if re.search(r"\b(i|my|me|he|she|we|his|her|dadi|amma|grandma|mother|father|boy|girl|son|daughter|doctor|teacher)\b", text, re.I):
+            score += 1
+    elif "?" in text:
         score += 1
     if visual and len(visual.split()) >= 4:
         score += 1
     else:
         reasons.append("missing concrete first visual")
-    return {"hook": text, "opening": visual, "score": max(0, min(10, score)), "rejected": False, "reasons": reasons}
+    return {"hook": text, "opening": visual, "answer": ending, "score": max(0, min(10, score)), "rejected": False, "reasons": reasons}
 
 
-def pick_hook(candidates):
-    """Evaluate hook candidates (strings or dicts with hook/opening) and return the strongest non-generic pick."""
+def pick_hook(candidates, language="en"):
+    """Evaluate hook candidates (strings or dicts with hook/opening/answer) and return the strongest non-generic pick."""
     scored = []
     for item in candidates or []:
         if isinstance(item, dict):
-            scored.append(score_hook(item.get("hook"), item.get("opening")))
+            scored.append(score_hook(item.get("hook"), item.get("opening"), item.get("answer"), language=language))
         else:
-            scored.append(score_hook(item, ""))
+            scored.append(score_hook(item, "", "", language=language))
     if not scored:
-        return {"hook": "", "opening": "", "score": 0, "rejected": True, "reasons": ["no candidates"], "candidates": []}
+        return {"hook": "", "opening": "", "answer": "", "score": 0, "rejected": True, "reasons": ["no candidates"], "candidates": []}
     viable = [c for c in scored if not c["rejected"]]
     pool = viable if viable else scored
     best = max(pool, key=lambda c: (c["score"], len(c["opening"]) > 0, -len(c["hook"].split())))

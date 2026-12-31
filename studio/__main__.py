@@ -53,6 +53,8 @@ def main():
     sampler.add_argument("--3d", dest="stage", action="store_true", help="the 3D sample, a clock that lost its job (needs Blender, which is downloaded if missing)")
     maker = commands.add_parser("make", help="make a video from a plan file, or again from a video folder")
     maker.add_argument("plan", type=Path)
+    sharer = commands.add_parser("share", help="write a compact PROJECT-small.mp4 (540 wide, crf 28, aac 96k) for sending")
+    sharer.add_argument("project", type=Path)
     creator = commands.add_parser("create", help="make a video from an idea in plain words, with or without photos")
     creator.add_argument("idea", nargs="?", default="", help="what the video is about, with the facts it may use")
     creator.add_argument("--idea-file", type=Path, help="read the idea from a text file, best for long texts and other scripts")
@@ -146,6 +148,15 @@ def main():
         return serve(getattr(options, "port", 7788), not getattr(options, "no_browser", False))
     if options.command == "check":
         print(install.write_agent_facts())
+        return 0
+    if options.command == "share":
+        from . import render
+        target = options.project
+        if not target.exists() and (PROJECTS / target).exists():
+            target = PROJECTS / target
+        out = render.share(target)
+        size_mb = round(out.stat().st_size / 1e6, 2)
+        print(f"Saved: {out} ({size_mb} MB)")
         return 0
     if options.command == "learn":
         from . import learning

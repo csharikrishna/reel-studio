@@ -32,6 +32,14 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 | ![Cat jumping awake](docs/screenshots/05-cat-wakes-up.jpg) | ![Maya holding glowing diya](docs/screenshots/06-diya-glow.jpg) | ![Warm lamp gift ending](docs/screenshots/07-lamp-gift.jpg) |
 | *Mid-air jump with real cast shadows* | *Subsurface clay lighting from a glowing diya* | *Warm bedside lamp illuminates both characters* |
 
+### New in 5.3: stories as strong as the pictures
+
+- **Smaller files + `share` command:** `h264_nvenc` tuned to `cq 28`, `maxrate 6M` (`25.1 MB` for 38 s vs `77.5 MB`, ~`29.5 MB` for 45 s, zero visible loss). `STUDIO.bat share PROJECT` writes `PROJECT-small.mp4` (`540` wide, `libx264`, `crf 28`, `aac 96k`) for sending.
+- **Persistent fact checking:** fact findings pass through both repair rounds, are re-checked after repair on a fast model, and anything still wrong becomes a `"Do not post before you correct this: ..."` note in the app and `result.json`.
+- **Paired hooks & endings:** each of the 3 hook options carries its own matching `answer`; judge picks move `hook`, `opening`, and `answer` together without being overruled or using English word lists on Telugu/Hindi/Tamil.
+- **Stricter story guards:** unseen narrators/speakers, same-type twin characters (auto-diversified), missing non-narrator dialogue, named places/vehicles (`auto`, `shop`, `school`), dim dark close-ups (auto-lifted to `lamp`), and >4 s duration mismatches are caught and corrected by code.
+- **Request counts:** `result.json` now records `"requests": {"ok", "failed", "attempts"}`.
+
 ### New in 5.2: sharper reliability, opaque movement & verified facts
 
 - **Smarter model lock:** daily limits cool down for 30 min, 503/timeouts for at most 60 s, incomplete JSON never locks the best writer, and `ask()` never skips all providers.

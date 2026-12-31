@@ -126,4 +126,61 @@ def faults(answer):
             if shots[i] != "film" and shots[i] == shots[i - 1] == shots[i - 2]:
                 found.append(f"Scenes {i - 1}-{i + 1} all use the same shot size ({shots[i]}). Vary shot sizes for rhythm (no 3 identical shots in a row).")
                 break
-    return found[:12]
+    # Version 5.3 cast, narrator, dialogue & place/vehicle code checks
+    import math
+    import re
+    visible_in = {name: [] for name in cast}
+    meeting_scenes = 0
+    for number, scene in enumerate(scenes, 1):
+        sform = scene.get("stage") if isinstance(scene.get("stage"), dict) else {}
+        if not sform or sform.get("film"):
+            continue
+        vis = set()
+        for block in (sform, sform.get("then") if isinstance(sform.get("then"), dict) else {}):
+            for p in block.get("people") or []:
+                if isinstance(p, dict) and p.get("who"):
+                    vis.add(str(p["who"]).lower())
+            for t in block.get("things") or []:
+                if isinstance(t, dict) and t.get("what"):
+                    vis.add(str(t["what"]).lower())
+        if len([p for p in sform.get("people") or [] if isinstance(p, dict)]) >= 2:
+            meeting_scenes += 1
+        for name in cast:
+            if name in vis:
+                visible_in[name].append(number)
+        spoken_text = f"{scene.get('say') or ''} {scene.get('roman') or ''}".lower()
+        place = str(sform.get("place") or "").lower()
+        types_in = vis | {str((cast.get(v) or {}).get("type") or "").lower() for v in vis}
+        if re.search(r"\b(auto|rickshaw|auto_rickshaw)\b", spoken_text) and not any("auto" in t or "rickshaw" in t for t in types_in):
+            found.append(f"Scene {number}: names \"auto\" but no auto_rickshaw is shown in the scene.")
+        if re.search(r"\b(tea stall|chai shop|the shop|my shop)\b", spoken_text) and place != "shop":
+            found.append(f"Scene {number}: names a shop but place is {place!r}.")
+        if re.search(r"\b(school|classroom)\b", spoken_text) and place not in ("classroom", "playground"):
+            found.append(f"Scene {number}: names \"school\" but place is {place!r} (use classroom or playground).")
+    narrator = str(answer.get("narrator") or answer.get("narrator_is") or "").strip().lower()
+    if narrator in cast and scenes:
+        seen_n = visible_in[narrator]
+        if not seen_n:
+            found.append(f"Narrator {narrator!r} is never seen in the video.")
+        else:
+            if len(seen_n) < math.ceil(len(scenes) / 3):
+                found.append(f"Narrator {narrator!r} is seen in only {len(seen_n)} of {len(scenes)} scenes (needs at least a third).")
+            if len(scenes) >= 2 and not ({1, 2} & set(seen_n)):
+                found.append(f"Narrator {narrator!r} is not seen in the first two scenes.")
+    for spk in {str(s.get("speaker") or "").strip().lower() for s in scenes}:
+        if spk and spk in cast and not visible_in[spk]:
+            found.append(f"Character {spk!r} speaks but is never seen in the video.")
+    names_list = list(cast.items())
+    for i in range(len(names_list)):
+        for j in range(i + 1, len(names_list)):
+            (n1, l1), (n2, l2) = names_list[i], names_list[j]
+            if l1.get("type") == l2.get("type") and l1.get("type") in stage.PEOPLE:
+                same_col = not (l1.get("colour") and l2.get("colour")) or l1.get("colour") == l2.get("colour")
+                same_style = l1.get("clothes") == l2.get("clothes") and l1.get("hair_style") == l2.get("hair_style") and l1.get("hair") == l2.get("hair")
+                if same_col or same_style:
+                    found.append(f"Players {n1!r} and {n2!r} share type {l1.get('type')!r} and look too alike; give them different colour and hair or clothes.")
+    if len(cast) >= 2 and meeting_scenes >= 2:
+        non_narr_lines = sum(1 for s in scenes if (sp := str(s.get("speaker") or "").strip().lower()) in cast and sp != narrator)
+        if non_narr_lines < 2:
+            found.append(f"Two characters meet, but only {non_narr_lines} line(s) are spoken by a non-narrator character (need at least two lines).")
+    return found[:16]
