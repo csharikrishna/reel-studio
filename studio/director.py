@@ -34,7 +34,8 @@ Someone who watches without sound must still understand the story.
 - "thread": one object, person or place that the eye can follow from the first to the last picture, and how it changes on the way.
 - Each picture shows what the words do NOT say: the cause, the consequence, a face, a hand, a detail from before or after. Never just the noun that was spoken.
 - The opening picture is the one you would put on a cinema poster. Something is already happening in it, and something in it is wrong, in danger or unexplained.
-- "shot": wide shows where we are, medium shows what happens, close shows what it means, detail shows something the viewer would have missed. Never the same twice in a row.
+- "shot": wide shows where we are, medium shows what happens, close shows what it means, detail shows something the viewer would have missed. Never the same twice in a row, and never three identical shots in a row.
+- After an important line or reveal, cut to a listener reaction shot before moving on. Use "effect": "punch" only on the single biggest reveal word (at most once or twice in a video). Vary angles, lighting and locations when the story turns so it never feels stuck on one static backdrop.
 - "cast": if the same person appears in several pictures, describe them once: age, build, face, hair, skin tone, exact clothes. Set "cast": true in those scenes and write "the same woman" there, without describing her again. Otherwise "cast" is "".
 
 THE SPOKEN LINES ("say")
@@ -103,7 +104,7 @@ SHAPE = """{
   "end": {"say": "one short spoken invitation, or empty when the brief asks for no closing card", "button": "what to do now, at most 5 words"},
   "post": {"caption": "Instagram caption in {language}, 2 to 4 short sentences, first sentence works alone", "hashtags": ["8 to 12, specific, without #"]}
 }
-Use a scene "title" only when a short fact deserves to be read on screen, at most in two scenes besides the first."""
+Leave scene "title" empty ("") on all scenes after scene 1 unless the brief explicitly asks for an on-screen fact card."""
 
 EXAMPLE = """EXAMPLE OF THE PICTURES (a small advertisement, English, no photos: learn how pictures, movement and sound are described)
 Brief: Filter coffee powder from a small roaster. Roasted in small batches every morning. Home delivery in the city.
@@ -158,8 +159,11 @@ def _wishes(answer, c, tell=lambda t: None, cancelled=lambda: False):
 LONGEST, MOST = 90, 24  # seconds and scenes
 
 
-def scene_count(seconds, photos=0, keep_photos=False):
-    count = max(3, min(MOST - 2, round((seconds - 2) / 3.9)))
+def scene_count(seconds, photos=0, keep_photos=False, tempo=None):
+    if tempo == "calm":
+        count = max(3, min(MOST - 2, round((seconds - 2.5) / 4.8)))
+    else:
+        count = max(3, min(MOST - 2, round((seconds - 2) / 3.9)))
     return max(count, min(photos, 12)) if keep_photos else count
 
 
@@ -176,12 +180,13 @@ def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", c
     if not idea and not photos and not concept and not pack and not series and not [g for g in genres if g != "business"]:
         raise StudioError("Say in a few words what the video is about, choose a genre, or add photos.")
     brand = {k: v for k, v in (brand or {}).items() if v and k in ("name", "tagline", "contact")}
-    count = scene_count(seconds, len(photos), use == "as_is")
+    resolved_tempo = tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm"
+    count = scene_count(seconds, len(photos), use == "as_is", tempo=resolved_tempo)
     if study and study.get("cuts"):
         count = max(3, min(MOST - 2, round((seconds - 2) / min(max(study["cuts"], 2.2), 6))))
         count = max(count, min(len(photos), 12)) if use == "as_is" else count
     context = {"language": language, "mix": mix, "auto": auto, "photos": len(photos), "count": count, "seconds": seconds, "use": use, "can_create": can_create, "can_change": can_change,
-               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": tempo if tempo in TEMPO else stories.TEMPO_OF[genres[0]] if genres else "calm", "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study, "pack": pack or None, "series": series or None}
+               "facts": " ".join([idea, wish, *map(str, brand.values())]), "brand": brand, "idea": idea, "wish": wish, "genres": genres, "world": world if world in ("3d", "pictures") else "pictures", "tempo": resolved_tempo, "fixed_tempo": tempo in TEMPO, "closing": closing, "concept": stories.tidy(concept) if concept else None, "found": "", "study": study, "pack": pack or None, "series": series or None}
     images = [(f"Photo {n}", small(load_photo(p))) for n, p in enumerate(photos[:12], 1)]
     if study:
         images += [(f"Reference video, frame {n} of {len(study['frames'])}", small(f, 512)) for n, f in enumerate(study["frames"], 1)]
@@ -236,7 +241,7 @@ def _settle_length(answer, c):
     except (TypeError, ValueError):
         seconds = 45
     c["seconds"] = min(max(seconds, 20), LONGEST)
-    c["count"] = min(max(len(scenes), scene_count(c["seconds"]) - 2, 3), scene_count(c["seconds"], c["photos"], c["use"] == "as_is") + 3, MOST)
+    c["count"] = min(max(len(scenes), scene_count(c["seconds"], tempo=c["tempo"]) - 2, 3), scene_count(c["seconds"], c["photos"], c["use"] == "as_is", tempo=c["tempo"]) + 3, MOST)
 
 
 def polish(answer, c, tell=lambda t: None, cancelled=lambda: False):
@@ -255,17 +260,28 @@ def polish(answer, c, tell=lambda t: None, cancelled=lambda: False):
     before = len(problems(answer, c))
     if isinstance(better.get("retell"), str) and better["retell"].strip():
         fresh["retell"] = better["retell"]
+    total_before = sum(len(str(s.get("say") or "").split()) for s in fresh["scenes"])
     for number, scene in enumerate(fresh["scenes"], 1):
         line = new.get(number)
         if not line or not str(line.get("say") or "").strip():
             continue
-        if scene.get("speaker") and dialogue.QUOTE.search(str(scene.get("say") or "")) and not dialogue.QUOTE.search(str(line["say"])):
+        old_say = str(scene.get("say") or "")
+        new_say = _calm(str(line["say"]))
+        old_words = len(old_say.split())
+        new_words = len(new_say.split())
+        # Anti-gutting clarity guard: never chop a clear sentence into a cryptic fragment.
+        if old_words and (new_words < 0.6 * old_words or (old_words >= 6 and new_words < 4)):
+            continue
+        if scene.get("speaker") and dialogue.QUOTE.search(old_say) and not dialogue.QUOTE.search(str(line["say"])):
             continue                                            # it would no longer be clear who says what
         old = dict(scene)
-        scene.update(say=_calm(str(line["say"])), roman=str(line.get("roman") or ""), strong=str(line.get("strong") or ""))
+        scene.update(say=new_say, roman=str(line.get("roman") or ""), strong=str(line.get("strong") or ""))
         if len(problems(fresh, c)) > before:  # this line got worse: keep the first version
             scene.clear()
             scene.update(old)
+    total_after = sum(len(str(s.get("say") or "").split()) for s in fresh["scenes"])
+    if total_before > 0 and total_after < 0.75 * total_before:
+        return answer  # polish gutted the script's clarity/length: keep the original draft
     for key, value in (("title", better.get("title")), ("end", better.get("end"))):
         if isinstance(value, str) and value.strip():
             old = json.loads(json.dumps(fresh.get(key)))
@@ -372,7 +388,7 @@ def _brief(c):
     if stories.explains(c):
         parts.append(stories.EXPLAIN)
     parts.append(stories.craft(c["genres"]))
-    parts.append(stories.truth(c["genres"]))
+    parts.append(stories.truth(c["genres"], c["idea"]))
     if c["found"]:
         parts.append(f"FOUND FACTS\n{c['found']}")
     card = c["closing"] if c["closing"] is not None else None if not c["genres"] else "business" in c["genres"]
@@ -383,7 +399,10 @@ def _brief(c):
         length = ("You decide the length and write it in \"seconds\". A story needs room: 35 to 60 for most, up to 80 when the plot turns more than twice. An advertisement for a business: 25 to 40. Never under 20. Take the time to make people care, then cut every line that a stranger would not miss. "
                   f"One scene for every 4 to 5 seconds. Spoken words in total: at most {pace:.1f} for every second{'' if c['fixed_tempo'] else ' in this tempo (calm: ' + format(PACE[c['language']] * TEMPO['calm']['pace'], '.1f') + ', natural: ' + format(PACE[c['language']] * TEMPO['natural']['pace'], '.1f') + ', brisk: ' + format(PACE[c['language']], '.1f') + ')'}. Fewer is better.{least}")
     else:
-        length = f"Length: about {c['seconds']} seconds, the same number in \"seconds\". Exactly {c['count']} scenes. About {words} spoken words in total, around {each} per scene, never more than {max(each + 8, 16)} in one scene."
+        lo_words = max(20, round((c["seconds"] - 5) * 1.65))
+        hi_words = max(lo_words + 12, round((c["seconds"] - 2) * 2.15))
+        calm_note = f" Calm tempo uses longer pauses, so target about {lo_words} to {hi_words} spoken words in total using complete, clear sentences (never cryptic fragments)." if c["tempo"] == "calm" else ""
+        length = f"Length: about {c['seconds']} seconds, the same number in \"seconds\". Exactly {c['count']} scenes. About {words} spoken words in total, around {each} per scene, never more than {max(each + 8, 16)} in one scene.{calm_note}"
     parts.append(f"FORMAT\nLanguage: {LANGUAGES[c['language']]}. {length}" + (f" Tempo: {c['tempo']}." if c["fixed_tempo"] else ""))
     if c["photos"]:
         how = {"as_is": "Show every photo exactly as it is (\"picture\": \"\"), each in its own scene, best one first or where it hits hardest.",
@@ -441,7 +460,7 @@ def problems(answer, c):
             found.append(f"Scene {n}: \"{word}\" is a word from books. People say: {people_say}.")
         if n == 1 and len(say.split()) > 11:
             found.append("Scene 1: the first line is too long to stop anyone. Use at most 9 words.")
-        if n == 1 and FLAT.search(say):
+        if n == 1 and (FLAT.search(say) or stories.generic_hook(say)):
             found.append("Scene 1: the first line is a greeting, a topic or a general truth. Begin in the middle of the trouble, with a question the viewer must see answered.")
         if c["world"] == "3d":
             continue
@@ -478,6 +497,8 @@ def problems(answer, c):
             found.append("The last line is too long to be an ending. Say it in the fewest and simplest words, and let it answer the first line.")
         elif FAREWELL.search(last) and not is_business(answer, c):
             found.append("The last line is a moral, a summary or a request to the viewer. End inside the story: the first line comes back with a new meaning.")
+    if stories.explains(c):
+        found += stories.fact_flags(answer, c)
     if c["use"] != "as_is":
         found += drama.findings(answer, c["language"], is_business(answer, c))
     if not str(answer.get("retell") or "").strip():
@@ -588,9 +609,40 @@ def _pause(value):
 
 
 def _teller(answer, cast):
-    """The player whose voice is the narrator's, when the narrator is one of them."""
-    name = re.sub(r"[^\w]+", "_", str(answer.get("narrator_is") or "")).strip("_").lower()
-    return name if name in cast else ""
+    """The player whose voice is the narrator's, when the narrator is one of them.
+
+    Honours explicit `narrator_is` first; otherwise infers a unique match from `narrator` text
+    against player keys or player types (e.g. "the tea seller" -> "seller", "the boy himself" -> "boy")."""
+    if not cast:
+        return ""
+    explicit = re.sub(r"[^\w]+", "_", str(answer.get("narrator_is") or "")).strip("_").lower()
+    if explicit in cast:
+        return explicit
+    text = str(answer.get("narrator") or "").lower()
+    if not text:
+        return ""
+    # Skip clearly external / omniscient narrators unless a player key directly matches.
+    key_hits = [k for k in cast if re.search(rf"\b{re.escape(k.replace('_', ' '))}\b|\b{re.escape(k)}\b", text)]
+    if len(key_hits) == 1:
+        return key_hits[0]
+    if len(key_hits) > 1:
+        return ""
+    type_hits = []
+    for k, look in cast.items():
+        ptype = str((look or {}).get("type") or "").replace("_", " ").strip().lower()
+        if ptype and re.search(rf"\b{re.escape(ptype)}\b", text):
+            type_hits.append(k)
+    return type_hits[0] if len(type_hits) == 1 else ""
+
+
+def _dedupe_held_things(form):
+    """Never duplicate a prop in `things` when a character in the same scene already `holds` it."""
+    if not isinstance(form, dict):
+        return form
+    held = {str(p.get("holds") or "").strip().lower() for p in form.get("people") or [] if isinstance(p, dict) and p.get("holds")}
+    if held and isinstance(form.get("things"), list):
+        form["things"] = [t for t in form["things"] if not (isinstance(t, dict) and str(t.get("what") or "").strip().lower() in held)]
+    return form
 
 
 def _plan(answer, c, photos):
@@ -610,20 +662,37 @@ def _plan(answer, c, photos):
         if photo:
             entry.update({"references": [photo]} if picture else {"media": photo})
         elif c["world"] == "3d":
-            entry.update(picture="", motion="", search="", speaker=_speaker(scene, cast), stage=stage.form(scene.get("stage") or {}, cast)[0])
+            built_stage = _dedupe_held_things(stage.form(scene.get("stage") or {}, cast)[0])
+            entry.update(picture="", motion="", search="", speaker=_speaker(scene, cast), stage=built_stage)
         if entry["say"] or entry["title"]:
             scenes.append(entry)
-    scenes[0]["title"] = _cut(answer.get("title"), 48)
+    allow_mid_titles = bool(c.get("allow_scene_titles"))
+    for idx, entry in enumerate(scenes):
+        if idx == 0:
+            entry["title"] = _cut(answer.get("title"), 48)
+        elif not allow_mid_titles:
+            entry["title"] = ""
     end, brand, post = answer.get("end") or {}, c["brand"], answer.get("post") or {}
     genres = c["genres"] or stories.clean(answer.get("genre")) or (c["concept"] or {}).get("genre") or []
+    genres = stories.guard_genres(genres, c["idea"], c["genres"])
     if not (c["closing"] if c["closing"] is not None else "business" in genres):
         end = None  # a story ends with its last line
     tags = [re.sub(r"[#\s]", "", str(t)) for t in post.get("hashtags") or []] if isinstance(post, dict) else []
+    narrator_name = _teller(answer, cast)
+    engine_text = _cut(answer.get("engine"), 300)
+    retell_text = _cut(answer.get("retell"), 400)
+    raw_facts = [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else []
+    kept_facts, _ = stories.guard_facts(raw_facts, c["idea"], c["genres"])
     plan = {
-        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": _cut(answer.get("retell"), 400), "narrator": _cut(answer.get("narrator"), 200), "facts": [f for f in answer.get("facts") or [] if isinstance(f, dict)][:8] if isinstance(answer.get("facts"), list) else [], "thread": _cut(answer.get("thread"), 300), **({"joke": _cut(answer.get("joke"), 200)} if c.get("series") and answer.get("joke") else {})}, "mix": c["mix"],
+        "title": _cut(answer.get("title"), 100) or "My video", "idea": {"text": c["idea"], "seconds": c["seconds"], "chosen": c["auto"], "genre": genres, "story": retell_text, "narrator": _cut(answer.get("narrator"), 200), "facts": kept_facts, "thread": _cut(answer.get("thread"), 300), **({"joke": _cut(answer.get("joke"), 200)} if c.get("series") and answer.get("joke") else {})}, "mix": c["mix"],
         "cast": _cut(answer.get("cast"), 400), "language": c["language"],
         "look": _pick(answer.get("look"), LOOKS, "warm"), "music": _pick(answer.get("music"), MUSIC, stories.GENRES[genres[-1]][2] if genres else "warm"),
-        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"], **({"players": cast} if cast else {}), **({"narrator": _teller(answer, cast)} if _teller(answer, cast) else {}), **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
+        "voice": "auto-male" if _pick(answer.get("voice"), ("male", "female"), "female") == "male" else "auto", "voice_style": _cut(answer.get("voice_style"), 290), "tempo": c["tempo"],
+        **({"players": cast} if cast else {}),
+        **({"narrator": narrator_name} if narrator_name else {}),
+        **({"engine": engine_text} if engine_text else {}),
+        **({"retell": retell_text} if retell_text else {}),
+        **({"sets": answer["sets"]} if c["world"] == "3d" and isinstance(answer.get("sets"), dict) else {}),
         "style": _cut(answer.get("style"), 680), "scenes": scenes,
         "end": {"say": _cut(end.get("say"), 190), "title": brand.get("name", ""), "button": brand.get("contact") or _cut(end.get("button"), 40)} if isinstance(end, dict) else {},
         "post": {"caption": str(post.get("caption") or "").strip()[:2000], "hashtags": [t for t in tags if t][:15]} if isinstance(post, dict) else {},

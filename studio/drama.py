@@ -4,6 +4,7 @@ No program can say that a story is good. But the ways in which short videos fail
 line leaves nothing open, nobody wants anything, nothing leads to the next thing, characters appear once and vanish,
 the words speak of a thing that nobody sees, and the end teaches instead of answering. Every finding is written so that
 a writer, a person or a language model, can act on it."""
+from difflib import SequenceMatcher
 import re
 
 from . import stage
@@ -19,6 +20,35 @@ SMALL = set("the a an and but so then of to in on at for with from by is are was
 NOT_A_THING = {"light", "watch", "book", "clock", "plate", "box", "sun", "moon", "star", "heart", "brain", "letter", "bill", "letters"}   # often meant in another way: "at six o'clock", "by heart"
 ABSENT = re.compile(r"\b(no|not|never|nothing|without|where|gone|lost|missing|if|whose|than|like|\w+n't)\b", re.I)
 CALM = {"calm", "happy", ""}
+CHEERFUL_FACES = {"happy", "laughing", "excited", "smirk", "wink", "celebrating", "grin", "cheerful", "proud"}
+SAD_WORDS = re.compile(
+    r"\b(died|dead|death|funeral|grave|crying|cried|tears?|wept|weep|heartbroken|grief|grieving|passed away|alone|goodbye|gone forever|lost (him|her|my|our)|never came back|worst|sick|dying|pain|hurt|ashamed|sorry|regret)\b"
+    r"|చనిపో|మరణ|ఏడ్|కన్నీ|అలసి|దుఃఖ"
+    r"|मर गया|मर गई|मौत|रो रहा|रो रही|आंसू|दुख"
+    r"|இறந்|அழு|கண்ணீர்|வலி",
+    re.I,
+)
+RELIEF_WORDS = re.compile(
+    r"\b(smiled?|laugh\w*|glad|warm|relief|relieved|safe|saved|found|home|happy|love|together|better|forgave|thank|grateful|not a lie|peace)\b",
+    re.I,
+)
+ACTION_VERB = re.compile(
+    r"\b(am|is|are|was|were|be|been|do|does|did|have|has|had|can|could|will|would|shall|should|may|might|must|"
+    r"say|says|said|ask|asks|asked|tell|tells|told|pay|pays|paid|give|gives|gave|take|takes|took|make|makes|made|"
+    r"come|comes|came|go|goes|went|run|runs|ran|walk|walks|walked|sit|sits|sat|stand|stands|stood|stay|stays|stayed|"
+    r"leave|leaves|left|find|finds|found|lose|loses|lost|keep|keeps|kept|hold|holds|held|open|opens|opened|"
+    r"look|looks|looked|see|sees|saw|hear|hears|heard|feel|feels|felt|know|knows|knew|think|thinks|thought|want|wants|wanted|"
+    r"need|needs|needed|love|loves|loved|cry|cries|cried|smile|smiles|smiled|laugh|laughs|laughed|stop|stops|stopped|"
+    r"wait|waits|waited|watch|watches|watched|call|calls|called|help|helps|helped|bring|brings|brought|buy|buys|bought|"
+    r"eat|eats|ate|drink|drinks|drank|read|reads|write|writes|wrote|sleep|sleeps|slept|wake|wakes|woke|put|puts|set|sets|"
+    r"work|works|worked|carve|carves|carved|grab|grabs|grabbed|hand|hands|handed|hide|hides|hid|lie|lies|lied|guess|guesses|guessed|"
+    r"\w+ed|\w+ing)\b",
+    re.I,
+)
+DANGLING_PARTICIPLE = re.compile(
+    r"^\s*(made|built|carved|written|taken|given|found|lost|broken|spent|paid|saved|kept|left|done|sent|bought|brought|held|born)\b",
+    re.I,
+)
 
 
 def _words(text):
@@ -60,6 +90,112 @@ def _visible(form):
             if isinstance(thing, dict):
                 out.add(str(thing.get("what") or "").lower())
     return out - {"", "none"}
+
+
+def _tokens(text):
+    """Whitespace-preserving word tokens that keep Indic vowel marks intact."""
+    cleaned = re.sub(r"[^\w\s\u0900-\u0dff']", " ", str(text or "").lower())
+    return [t.strip("'") for t in cleaned.split() if t.strip("'")]
+
+
+def _repeated_opening(first, last):
+    """True when the ending line repeats the opening line verbatim or near-verbatim with no new meaning."""
+    a, b = _tokens(first), _tokens(last)
+    if len(a) < 4 or len(b) < 4:
+        return False
+    if a == b:
+        return True
+    new_words = {w for w in b if w not in a and w not in SMALL}
+    if len(new_words) >= 2:
+        return False
+    ratio = SequenceMatcher(None, " ".join(a), " ".join(b)).ratio()
+    core_a, core_b = _core(first), _core(last)
+    new_core = core_b - core_a
+    if ratio >= 0.90 and not new_core and not new_words:
+        return True
+    if core_a and len(core_a & core_b) / max(len(core_a | core_b), 1) >= 0.85 and not new_core and not new_words:
+        return True
+    return False
+
+
+def _emotional_mismatch(scenes, forms):
+    """Detect cheerful faces shown on clearly sad/grief lines (especially endings)."""
+    for n, (scene, form) in enumerate(zip(scenes, forms), 1):
+        say = " ".join(str(scene.get("say") or "").split())
+        if not say or not SAD_WORDS.search(say) or RELIEF_WORDS.search(say):
+            continue
+        if not isinstance(form, dict) or form.get("film"):
+            continue
+        for person in form.get("people") or []:
+            if not isinstance(person, dict):
+                continue
+            face = str(person.get("face") or "").lower()
+            if face in CHEERFUL_FACES:
+                who = str(person.get("who") or "character")
+                return f"FACE. Scene {n} shows a cheerful face ({face}) on {who} during a sad line (“{say}”). Match the face to the feeling."
+    return None
+
+
+def _narrator_hint(plan, cast, speakers):
+    """Warn when idea.narrator names a player who also speaks via speaker, but plan['narrator'] is unset."""
+    if str(plan.get("narrator") or "").strip():
+        return None
+    idea = plan.get("idea") if isinstance(plan.get("idea"), dict) else {}
+    desc = str(idea.get("narrator") or "").strip().lower()
+    if not desc or not cast:
+        return None
+    speaker_set = {s for s in speakers if s}
+    if not speaker_set:
+        return None
+    for name, info in cast.items():
+        if name not in speaker_set:
+            continue
+        role = str(info.get("type") if isinstance(info, dict) else info or "").lower()
+        tokens = {name}
+        if role:
+            tokens.add(role)
+            if role == "man":
+                tokens.add("seller")
+        if any(re.search(rf"\b{re.escape(tok)}\b", desc) for tok in tokens if tok):
+            return f"VOICES. idea.narrator describes “{name}”, who also has spoken lines, but \"narrator\" is not set. Set \"narrator\": \"{name}\" to keep one consistent voice."
+    return None
+
+
+def clarity_issues(plan, language="en"):
+    """Detect cryptic fragment lines that hide WHO did WHAT and WHY (English only; Indic languages untouched)."""
+    lang = str((plan.get("language") if isinstance(plan, dict) else "") or language or "en").lower()
+    if lang != "en" or not isinstance(plan, dict):
+        return []
+    scenes = [s for s in plan.get("scenes") or [] if isinstance(s, dict)]
+    says = [" ".join(str(s.get("say") or "").split()) for s in scenes]
+    issues = []
+    streak = 0
+    for n, raw in enumerate(says, 1):
+        if not raw:
+            streak = 0
+            continue
+        # Strip surrounding quotes for word counting while keeping words intact
+        plain = re.sub(r'[“”"\'…—–]', " ", raw)
+        words = plain.split()
+        if len(words) <= 3:
+            streak += 1
+            if streak >= 2:
+                prev = says[n - 2]
+                issues.append(f"CLARITY. Back-to-back short fragments in scenes {n - 1}–{n} (“{prev}” / “{raw}”). Keep complete sentences with WHO did WHAT.")
+        else:
+            streak = 0
+        # Check for dangling participle fragments like "Made during unpaid night shifts."
+        if len(words) <= 8 and DANGLING_PARTICIPLE.search(raw) and not re.search(r"\b(is|was|are|were|has|have|had)\b", raw, re.I):
+            issues.append(f"CLARITY. Scene {n} (“{raw}”) is a subjectless fragment. Say who did it and why it matters.")
+        # Check for verbless short fragments like "Swollen hands." or "Every evening at five."
+        elif len(words) <= 5 and not raw.endswith("?"):
+            has_verb = bool(ACTION_VERB.search(raw))
+            # Avoid false positives on simple adjective-only beats like "No duck." unless bare noun-phrase
+            # Note: words like "hands" can match ACTION_VERB only as verb, so check if <=2 words ending in common noun form
+            bare_two_word = len(words) == 2 and words[0].lower() not in {"he", "she", "i", "we", "they", "it", "you", "no", "pay", "run", "stop", "look", "wait", "eat", "come", "go"}
+            if not has_verb or (bare_two_word and words[0].lower().endswith(("ed", "en", "ing"))):
+                issues.append(f"CLARITY. Scene {n} (“{raw}”) lacks a clear subject or action verb. Say what happened in a full plain sentence.")
+    return issues
 
 
 def _meant(word, names):
@@ -110,13 +246,22 @@ def findings(plan, language="en", business=False):
     if len(lengths) >= 8 and max(lengths) - min(lengths) <= 5 and min(lengths) >= 5:
         found.append(f"RHYTHM. Every line has {min(lengths)} to {max(lengths)} words. That sounds like reading aloud. Give two or three scenes only one to four words (“No duck.”), above all at the turn and at the end.")
 
+    # ---- literal clarity (only flag systemic fragmenting so single intentional punchlines stay fine)
+    if english and lengths:
+        clarity = clarity_issues(plan, language)
+        avg_len = sum(lengths) / max(len(lengths), 1)
+        if len(clarity) >= 2 and avg_len < 6.0 or any("subjectless fragment" in c for c in clarity):
+            found.append(clarity[0])
+
     # ---- the turn and the end
     middle = scenes[count // 2:max(count - 1, count // 2 + 1)]
     pause = lambda s: s.get("pause") if isinstance(s.get("pause"), (int, float)) and not isinstance(s.get("pause"), bool) else 0
     if not any(pause(s) >= 0.4 or 0 < len(str(s.get("say") or "").split()) <= 3 or s.get("effect") in ("silence", "hit", "punch") or str(s.get("beat") or "") in ("turn", "quiet") for s in middle):
         found.append("TURN. In the second half no moment stands out. Where everything changes, give the line a \"pause\" of 0.5 to 1.2 before it, few words and a close-up.")
     ends = says[-2:]
-    if not business and english and any(MORAL.search(s) for s in ends):
+    if not business and _repeated_opening(first, says[-1]):
+        found.append(f"END. The last line (“{says[-1]}”) repeats the opening line almost word for word without adding a new meaning. Change or add a few words so the echo lands differently.")
+    elif not business and english and any(MORAL.search(s) for s in ends):
         found.append(f"END. The end teaches (“{next(s for s in reversed(ends) if MORAL.search(s))}”). Take the lesson out. Let the last thing happen, and let the viewer draw it.")
     elif not business and not _core(first, says[1]) & _core(*ends) and not _returns(forms):
         found.append("END. Nothing of the first lines comes back at the end. Say a word or a sentence from the beginning again, now with another meaning.")
@@ -138,6 +283,12 @@ def findings(plan, language="en", business=False):
             break
     if not any(speakers) and sum(len([p for p in f.get("people") or [] if isinstance(p, dict)]) >= 2 for f in forms) >= 3:
         found.append("VOICES. Two characters meet and only the narrator talks. Give the one or two most important sentences to them: \"speaker\": \"" + (next(iter(cast), "raju")) + "\", and their words in quotation marks. They get their own voice and their mouth moves with it.")
+    narrator_warn = _narrator_hint(plan, cast, speakers)
+    if narrator_warn:
+        found.append(narrator_warn)
+    mood_warn = _emotional_mismatch(scenes, forms)
+    if mood_warn:
+        found.append(mood_warn)
 
     # ---- words and pictures belong together
     names = {n for n in (*stage.THINGS, *stage.ALIVE, *stage.HELD)}

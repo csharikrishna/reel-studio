@@ -152,9 +152,18 @@ class Figure:
         self.skin = clay(SKIN.get(look.get("skin"), SKIN["wheat"]), 0.55, 0.04, 18, soft=0.35)
         self.hair = clay(HAIR.get(look.get("hair"), HAIR[hair]), 0.45, 0.35, 26, stretch=(6, 6, 1))
         self.top = clay(COLOURS.get(look.get("colour"), COLOURS[top]), 0.85, 0.22, 34)
-        self.bottom = clay(COLOURS.get(look.get("second"), COLOURS[bottom] if not (clothes == "dress" and look.get("colour")) else COLOURS[look["colour"]] if look["colour"] in COLOURS else COLOURS[bottom]), 0.85, 0.22, 34)
+        self.bottom = clay(COLOURS.get(look.get("second"), COLOURS[bottom] if not (self.clothes == "dress" and look.get("colour")) else COLOURS[look["colour"]] if look["colour"] in COLOURS else COLOURS[bottom]), 0.85, 0.22, 34)
         self.cream, self.shoe = clay((0.72, 0.66, 0.58), 0.9, 0.12, 8), clay((0.05, 0.028, 0.018), 0.5, 0.1)
-        self.extras = look["extras"] if isinstance(look.get("extras"), list) else {"grandpa": ["glasses", "moustache"], "grandma": ["glasses", "bindi"], "woman": ["bindi"], "man": ["moustache"]}.get(kind, [])
+        defaults = {"grandpa": ["glasses", "moustache"], "grandma": ["glasses", "bindi"], "woman": ["bindi"], "man": ["moustache"]}.get(kind, [])
+        if isinstance(look.get("extras"), list):
+            raw_extras = list(look["extras"])
+            if "no_glasses" in raw_extras:
+                others = [e for e in raw_extras if e not in ("glasses", "no_glasses")]
+                self.extras = [e for e in (others or defaults) if e not in ("glasses", "no_glasses")]
+            else:
+                self.extras = raw_extras
+        else:
+            self.extras = defaults
         self.base = "stand"
         self._head()
         self.body = None

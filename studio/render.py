@@ -325,21 +325,23 @@ class Words:
                 x += widths[position] + space
 
     def title(self, frame, words, now, length, hero):
-        """A heading at the top. The first scene gets the large version."""
-        size = int((132 if hero else 78) * self.unit * (1 if self.tall else 0.8))
+        """A heading at the top. The first scene gets a bolder version kept in the upper safe band above faces."""
+        if not words:
+            return
+        size = int((104 if hero else 72) * self.unit * (1 if self.tall else 0.8))
         width = self.size[0] * 0.84
-        face, lines = text.fit(words, self.language, "ExtraBold", size, width, 3 if hero else 2)
+        face, lines = text.fit(words, self.language, "ExtraBold", size, width, 2 if (hero and self.tall) else (3 if hero else 2))
         gone = np.clip((now - (length - 0.35)) / 0.3, 0, 1)
-        leading = (face.ascent + face.descent) * (0.88 if self.language == "en" else 1.0)
-        top = self.size[1] * (0.115 if self.tall else 0.08)
+        leading = (face.ascent + face.descent) * (0.84 if self.language == "en" else 0.96)
+        top = self.size[1] * (0.068 if (self.tall and hero) else 0.115 if self.tall else 0.06)
         left = self.size[0] * 0.08
         bar = 1 - (1 - np.clip(now / 0.45, 0, 1)) ** 3
         if bar > 0:
-            x, y = int(left), int(top - 20 * self.unit)
+            x, y = int(left), int(top - 18 * self.unit)
             cv2.rectangle(frame, (x, y), (x + int(110 * self.unit * bar * (1 - gone)), y + int(9 * self.unit)), self.accent, -1, cv2.LINE_AA)
         for index, line in enumerate(lines):
             k = 1 - (1 - np.clip((now - 0.12 - index * 0.10) / 0.5, 0, 1)) ** 3
-            text.write(frame, face, line, left, top + index * leading + (1 - k) * 46 * self.unit, (255, 255, 255), float(k * (1 - gone)), shade=0.62, blur=int(18 * self.unit) | 1)
+            text.write(frame, face, line, left, top + index * leading + (1 - k) * 46 * self.unit, (255, 255, 255), float(k * (1 - gone)), shade=0.68, blur=int(18 * self.unit) | 1)
 
     def end_card(self, frame, end, brand, logo, now):
         """Name, tagline and contact, centred."""

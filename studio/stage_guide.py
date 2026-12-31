@@ -30,26 +30,27 @@ The pictures come from a 3D studio with clay figures. You do not describe a pict
 
 "stage", one form for each scene:
 - "place": {'; '.join(f'{k} ({v})' for k, v in stage.PLACES.items())}. "time": {_list(stage.TIMES)}. "weather": {_list(stage.WEATHER)}.
-- "light": {'; '.join(f'{k} ({v})' for k, v in stage.LIGHTS.items())}. Light is feeling: dark and glow for fear and closeness, spot for loneliness or a big entrance.
-- "shot": far, wide, full (one whole figure), medium, close (a face), extreme (the eyes). "angle": {_list(stage.ANGLES)}. "focus": the name of the one the camera is on. Change the size from scene to scene. A face in close-up is the strongest picture you have: use it for the hook, the turn and the end.
+- "light": {'; '.join(f'{k} ({v})' for k, v in stage.LIGHTS.items())}. Light is feeling: lamp and glow for warmth and closeness, spot for loneliness or a big entrance. Avoid "dark" on close or extreme shots where a face or object must stay readable on a phone screen (prefer "lamp" or "glow").
+- "shot": far, wide, full (one whole figure), medium, close (a face), extreme (the eyes). "angle": {_list(stage.ANGLES)}. "focus": the name of the one the camera is on. Leave "focus" empty ("") on 2- or 3-person wide, full, or medium shots so every player and held prop stays inside the frame; only set "focus" when using close or extreme on one speaker or listener. Change the shot size for rhythm — never use 3 identical shots in a row. A face in close-up is the strongest picture you have: use it for the hook, the turn and the end.
 - "sets", once for the whole video, beside "players": how your places look: {{"bedroom": {{"wall": "teal", "floor": "tiles", "rug": "maroon", "mirror": true, "decor": "diwali"}}}}. "wall" and "rug": a colour; "floor": {_list(stage.FLOORS)}; "mirror" turns the room round; "decor": {'; '.join(f'{k} ({v})' for k, v in stage.DECOR.items())}. The name "all" is for every place. Let the home fit the people: a poor home, a grandmother's old house and a new flat do not look the same. Use "decor" only when the story happens at that time.
 - "people": who is in the picture, at most {stage.MOST}, better 1 or 2:
   "who": a player. "at": {_list(stage.SPOTS)}. "face": {_list(stage.FACES)}. "look": {_list(stage.LOOKS)}, or the name of somebody or something in the picture (they then turn to each other).
   For persons also "pose": {stage.about(stage.POSES)}; and "holds": {_list(stage.offer(stage.HELD, text))}.
   "enters" and "leaves": walk or run. They really come in from the side, or go out at the end of the scene. It takes long to render, so use it at most twice in a video, for the moment that matters: somebody arrives, somebody goes. Only with a pose on two feet, in a wide or full shot; "leaves" not together with "then".
-  "does", a small movement during the scene: {stage.about(stage.MOVES)}.
-- "things": up to 4 objects without a part: "what": {_list(stage.offer(stage.THINGS, text))}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2).
+  "does", a small movement during the scene: {stage.about(stage.MOVES)}. Give idle characters gentle ambient motion (such as "breathe", "nod", or "tilt") so they feel alive instead of frozen.
+- "things": up to 4 objects without a part: "what": {_list(stage.offer(stage.THINGS, text))}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2). Never list an object in "things" when a character in the same scene already "holds" it.
 - "speaker", beside "say", not in the form: the player who speaks this line. What stands in quotation marks is said by them, the rest by the narrator: "say": "She said: “Eat. It is hot only once.”", "speaker": "ammamma". Without quotation marks the whole line is theirs. They get a voice of their own, and their mouth moves with it, so they must be in the picture. Use it for the two to four sentences that matter most.
 - "narrator_is", once beside "players": the player who tells the story, if it is one of them. When they also speak in a scene, it is the same voice.
 - "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds" or "on", "things" with a new "on". Use it in a third to half of all scenes.{_films()}
 
 STAGING WELL
 - The picture tells what the words leave out. "She was fine." while she hides her face is a story. "She was sad." with a sad face is a caption.
-- What is named must be seen: when the line says "his phone", the phone is in his hand. When the line speaks of a feeling, show what the feeling does.
+- What is named must be seen: when the line says "his phone", the phone is in his hand. Keep visual staging literal — never narrate fine body details (like "swollen hands") that 3D clay cannot show. When the line speaks of a feeling, show what the feeling does.
 - A listener is as strong as a speaker: during an important sentence show the face of the one who hears it.
 - For a joke: the words stay calm and polite, the picture shows the disaster. The change comes ON the last word.
-- Reaction shots: after something happens to one, show the face of the other.
-- Keep one place for most of the story. Go somewhere else only when the story does.
+- Reaction shots: after an important line or event happens to one character, cut to a close or medium face of the listener who hears it.
+- Vary angles, lighting, and places as the feeling turns: do not leave the camera on the same angle, light, and backdrop for every scene. Keep one main place when the story stays there, or move to another place when the plot moves.
+- Use "effect": "punch" sparingly on the single biggest reveal or turn word (at most once or twice in a video), never on ordinary lines.
 - The first scene is a face or a strange sight, close, in strong light. The last scene comes back to the first place or the first shot, and something in it is different now.
 - The lower third of the picture belongs to the captions."""
 
@@ -95,6 +96,12 @@ def faults(answer):
             continue
         if not form["people"] and not form["things"]:
             found.append(f"Scene {number}: nobody and nothing is in the picture.")
+        held_now = {str(p.get("holds") or "").strip().lower() for p in form["people"] if p.get("holds")}
+        dup_things = [t.get("what") for t in form["things"] if str(t.get("what") or "").strip().lower() in held_now]
+        if dup_things:
+            found.append(f"Scene {number}: {', '.join(dup_things)} is already in a character's hand (\"holds\"). Remove it from \"things\" so it is not duplicated.")
+        if form.get("shot") in ("close", "extreme") and form.get("light") == "dark":
+            found.append(f"Scene {number}: light \"dark\" on a {form['shot']} shot is too dim to read on phones. Use \"lamp\" or \"glow\" instead.")
         shots.append(form["shot"])
         walks += sum(bool(p.get("enters")) + bool(p.get("leaves")) for p in form["people"])
         changes += bool(form.get("then"))
@@ -115,4 +122,8 @@ def faults(answer):
             found.append("Almost nothing changes inside the scenes. Give a third of them a \"then\": a face, a pose or a light that changes on a word.")
         if not {"close", "extreme"} & set(shots):
             found.append("There is no close-up. Show faces: at the hook, at the turn and at the end.")
+        for i in range(2, len(shots)):
+            if shots[i] != "film" and shots[i] == shots[i - 1] == shots[i - 2]:
+                found.append(f"Scenes {i - 1}-{i + 1} all use the same shot size ({shots[i]}). Vary shot sizes for rhythm (no 3 identical shots in a row).")
+                break
     return found[:12]

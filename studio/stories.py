@@ -26,7 +26,7 @@ FACTUAL = tuple(k for k, v in GENRES.items() if v[3])
 HOLD = """HOW TO KEEP PEOPLE WATCHING
 People do not stay for information. They stay because they care about someone and need to know what happens to them.
 1. ONE SMALL STORY, built like this before you write a line: WHO wants WHAT, today, and why it matters to them; BUT something stands in the way; SO they do something, and it gets worse or stranger; BUT now it costs something; UNTIL one thing turns it round. If nobody wants anything, it is not a story yet, however true and clever the lines are.
-   One character, one wish, one place, one feeling that grows. If you can take something out and the story still works, take it out. A clever fact, a second joke or a second idea makes it heavier, not better.
+   One character, one wish, one place, one feeling that grows. Every scene must be literally clear to a first-time viewer watching with no backstory: say WHO did WHAT and WHY it matters. If you can take something out and the story still works, take it out. A clever fact, a second joke or a second idea makes it heavier, not better.
 2. THE OPENING PICTURE is the strangest, tensest or most tender moment, already happening, understood in half a second without sound.
 3. THE FIRST LINE has at most 8 plain words and opens a question about someone. What works: a clock ("I have one night to live."), a contradiction ("Every night, my grandmother sets two plates."), a confession, a threat to something we love, a normal thing that behaves wrongly. The first line must leave something open: a line that answers itself ("Everyone thinks I have a brain. I don't.") has already let the viewer go. What fails: a greeting, a topic, a definition, a general truth, "Did you know".
 4. THE SECOND AND THIRD LINE say in the simplest words who this is and what is going on. Nobody watches on if they have to think about it.
@@ -54,6 +54,8 @@ Someone is telling this to one person, late in the evening. They are not reading
 EXPLAIN = """WHEN THE BRIEF ASKS TO EXPLAIN SOMETHING
 People do not watch explanations, and they remember what happened to somebody. So never explain the subject: let it be the reason why something goes wrong for somebody we like. When the trouble is over, the viewer has understood it, and nobody has taught them.
 - Find the ONE thing about the subject that people get wrong. Leave out all the rest.
+- ACCURACY IS NON-NEGOTIABLE: the story MUST actually answer the core question accurately for the target age group (for example, why the sky is blue must mention that shorter blue light scatters more than red light in air, not just "the air wraps us"). A metaphor may show the mechanism, never replace it or contradict real science.
+- Never end an explainer with a false poetic claim (for example, "the dark stays outside so we stay warm").
 - Find the everyday moment where exactly this hurts, embarrasses or saves somebody. The subject acts, as a character with a face or through what it does.
 - Use one comparison at most, and only if it can be seen in the picture.
 - Not one sentence may be true for everybody ("people", "you can", "AI is"). Every sentence is about this one, on this day.
@@ -101,13 +103,16 @@ def craft(genres):
     """The part of the brief about genre."""
     if not genres:
         known = "\n".join(f"- {key}: {value[1]}" for key, value in GENRES.items())
-        return f"GENRE\nChoose the genre, or mix two, that tells THIS subject best, and write them in \"genre\". An unexpected mix (dark + science, funny + business) is often the strongest.\n{known}"
+        return f"GENRE\nChoose the genre, or mix two, that genuinely fit THIS subject, and write them in \"genre\". Do NOT add science, tech, or ai to a pure human drama or everyday story unless the brief asks for it.\n{known}"
     mixed = " Mix them for real: the subject comes from one, the tone from the other." if len(genres) > 1 else ""
     return f"GENRE: {' + '.join(genres)}.{mixed}\n" + "\n".join(f"- {key}: {GENRES[key][1]}" for key in genres)
 
 
-def truth(genres):
-    return FACTS if not genres or any(g in FACTUAL for g in genres) else FICTION
+def truth(genres, idea=""):
+    """Select FACTS only for factual genres or explicitly factual prompts; otherwise FICTION."""
+    if genres:
+        return FACTS if any(g in FACTUAL for g in genres) else FICTION
+    return FACTS if factual_prompt(idea) else FICTION
 
 
 ROOM = """You are the writers' room of a studio whose short videos people watch to the end and send to friends. You invent stories, not advertisements and not lectures.
@@ -131,7 +136,7 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
     from .plan import LANGUAGES
     language = context["language"]
     system = ROOM.format(hold=HOLD, count=count, genres=", ".join(GENRES), language=LANGUAGES[language], mix="" if language == "en" else ", as people talk today, with everyday English words in English letters")
-    parts = [f"BRIEF\n{context['idea'] or ('Take the subject from the photos.' if context['photos'] else 'Free choice of subject. Take something ordinary that everyone has touched.')}", craft(context["genres"]), truth(context["genres"])]
+    parts = [f"BRIEF\n{context['idea'] or ('Take the subject from the photos.' if context['photos'] else 'Free choice of subject. Take something ordinary that everyone has touched.')}", craft(context["genres"]), truth(context["genres"], context.get("idea") or "")]
     if context["brand"]:
         parts.append("WHO PUBLISHES IT\n" + "\n".join(f"{k}: {v}" for k, v in context["brand"].items()) + "\nThe story is not about them unless the brief says so.")
     if context.get("wish"):
@@ -167,7 +172,14 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
     ranked = sorted(found, key=lambda item: (item is not first, -score(item)))
     if len(ranked) > 2:
         ranked = _judged(ranked, tell, cancelled)
-    return [tidy(item) for item in ranked]
+    out = []
+    for item in ranked:
+        cleaned = tidy(item)
+        if not context.get("genres"):
+            cleaned["genre"] = guard_genres(cleaned["genre"], context.get("idea") or "", context.get("genres") or ())
+            cleaned["facts"], _ = guard_facts(cleaned["facts"], context.get("idea") or "", context.get("genres") or ())
+        out.append(cleaned)
+    return out
 
 
 JUDGE = """You are three people who have never met: a tired student in bed, a mother in a bus, and a film editor who has seen everything. You did not write these stories, and nobody will be hurt by the truth.
@@ -199,7 +211,216 @@ def _judged(ranked, tell, cancelled):
     return [item for _, item in sorted(enumerate(ranked, 1), key=lambda pair: (-points[pair[0]], pair[0]))]
 
 
-ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|வివரி|எப்படி|ஏன்", re.I)
+ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
+
+FACTUAL_TOPICS = re.compile(
+    r"\b(science|scientific|physics|chemistry|biology|astronomy|space|planet|earth|atmosphere|sky|light|wavelength|scatter\w*|gravity|energy|weather|climate|ocean|brain|dna|cell|atom|molecule|"
+    r"tech|technology|computer|software|hardware|internet|phone|battery|algorithm|code|coding|cyber|wifi|gps|"
+    r"ai|artificial intelligence|machine learning|llm|robot|neural|chatgpt|model|"
+    r"medical|medicine|health|nutrition|vitamin|tannin\w*|iron|disease|symptom|vaccine|study|research|journal|statistics?|percent)\b",
+    re.I,
+)
+
+SCIENCE_CLAIM = re.compile(
+    r"\b(tannins?|absorption|molecules?|wavelengths?|scattering|atmosphere|photons?|gravity|electrons?|atoms?|neurons?|"
+    r"journal|clinical|study|research|who report|britannica|nasa|harvard|mit|percent|%|increases? .* risk|blocks? iron|reduces? .* absorption)\b",
+    re.I,
+)
+
+GENERIC_OPENERS = (
+    (re.compile(r"^\s*(once upon a time)\b", re.I), "generic fairy-tale opener"),
+    (re.compile(r"^\s*(one day|long ago|a long time ago|many years ago)\b", re.I), "generic time-filler opener"),
+    (re.compile(r"^\s*(do you know why|did you know|have you ever wondered|ever wondered)\b", re.I), "generic quiz/trivia opener"),
+    (re.compile(r"^\s*(today (i|we)('ll| will| am going to)|in this video|let me tell you|i want to tell you)\b", re.I), "meta/announcement opener"),
+    (re.compile(r"^\s*(hello|hi|hey)\s+(everyone|everybody|friends|guys|all)\b", re.I), "greeting opener"),
+    (re.compile(r"^\s*(everyone thinks|everybody knows|people always|in today'?s world)\b", re.I), "broad generalization opener"),
+)
+
+FACT_CHECK = """You are a strict fact-checker for short educational stories.
+Read the user's question/brief and the story lines. Check:
+1. Does the story actually answer the core question accurately for the target age group?
+2. Are all real-world claims scientifically true? (Metaphors must not be stated as literal false science.)
+3. Is the key mechanism missing or replaced by vague poetry?
+
+Answer with one JSON object:
+{"answered": true, "accurate": true, "missing": ["concise missing concept"], "issues": [{"claim": "exact line or claim", "problem": "what is wrong or misleading", "fix": "short plain-language correction"}], "correction": "one short plain-language sentence that fixes the biggest gap or error"}"""
+
+HOOKS = """You are a short-video hook editor.
+Given a story brief/plot, write 3 distinct opening hooks. Each hook must:
+- Be at most 9 plain words.
+- Open a specific question, contradiction, confession, or stake about someone.
+- Pair with a concrete opening visual understood in half a second without sound.
+- NEVER use generic openers ("Once upon a time", "One day", "Do you know why", "Did you know", "Have you ever wondered", "Hello everyone", "Today I will").
+
+Answer with one JSON object:
+{"hooks": [{"hook": "short opening line", "opening": "concrete first visual in English", "why": "why the thumb stops"}]}"""
+
+
+def factual_prompt(text):
+    """True when the user brief explicitly asks for an explanation or factual/science/tech/AI topic."""
+    s = str(text or "").strip()
+    if not s:
+        return False
+    return bool(ASKS.search(s) or FACTUAL_TOPICS.search(s))
+
+
+def guard_genres(chosen_genres, user_idea="", requested_genres=()):
+    """Prevent non-factual drama prompts from leaking into science/tech/ai genres."""
+    cleaned = clean(chosen_genres)
+    requested = set(clean(requested_genres))
+    if requested or factual_prompt(user_idea):
+        return cleaned
+    kept = [g for g in cleaned if g not in FACTUAL or g in requested]
+    return kept or ["emotional"]
+
+
+def guard_facts(facts, user_idea="", requested_genres=()):
+    """Remove unrequested science/medical facts on pure fiction prompts. Returns (kept, dropped)."""
+    items = [f for f in (facts or []) if isinstance(f, dict) and f.get("claim")]
+    requested = set(clean(requested_genres))
+    if factual_prompt(user_idea) or any(g in FACTUAL for g in requested):
+        return items, []
+    kept, dropped = [], []
+    for f in items:
+        claim = f"{f.get('claim') or ''} {f.get('check') or ''}"
+        if SCIENCE_CLAIM.search(claim):
+            dropped.append(f)
+        else:
+            kept.append(f)
+    return kept, dropped
+
+
+def _story_text(plan_or_concept):
+    """Extract combined spoken/plot text from a plan or concept dict."""
+    if not isinstance(plan_or_concept, dict):
+        return str(plan_or_concept or "")
+    parts = [str(plan_or_concept.get("plot") or ""), str(plan_or_concept.get("hook") or ""), str(plan_or_concept.get("answer") or "")]
+    for scene in plan_or_concept.get("scenes") or []:
+        if isinstance(scene, dict):
+            parts.append(str(scene.get("say") or ""))
+    return " ".join(p for p in parts if p).strip()
+
+
+def fact_flags(plan_or_concept, context=None):
+    """Fast deterministic factual sanity checks for explainers (no LLM call)."""
+    ctx = context if isinstance(context, dict) else {}
+    idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
+    text = _story_text(plan_or_concept)
+    low_idea = idea.lower()
+    low_text = text.lower()
+    flags = []
+
+    if re.search(r"\bsky\b.*\bblue\b|\bblue\b.*\bsky\b", low_idea):
+        has_scatter = bool(re.search(r"\bscatter\w*|\bbounce\w*|\bspread\w*", low_text))
+        has_blue_short = bool(
+            re.search(r"\bshort\w*\s+(?:\w+\s+){0,2}(?:blue|wavelength\w*|light)\b", low_text)
+            or re.search(r"\bblue\s+(?:light|wavelength\w*)\s+(?:\w+\s+){0,4}(?:scatter\w*|bounce\w*|more)\b", low_text)
+            or re.search(r"\bblue\b.{0,30}\bmore\b.{0,20}\bred\b", low_text)
+        )
+        if not (has_scatter and has_blue_short):
+            flags.append("FACT. Explainer about why the sky is blue omits the core mechanism (shorter blue wavelengths scatter more than red light in air).")
+        if re.search(r"dark stays outside so we stay warm", low_text):
+            flags.append("FACT. Ending falsely claims the dark stays outside so we stay warm instead of explaining blue light scattering.")
+
+    if explains({**ctx, "idea": idea}) and isinstance(plan_or_concept, dict):
+        facts = plan_or_concept.get("facts")
+        if facts is None and isinstance(plan_or_concept.get("idea"), dict):
+            facts = plan_or_concept["idea"].get("facts")
+        if not facts and not factual_prompt(low_text):
+            flags.append("FACT. Explainer has no grounded factual claim or mechanism.")
+    return flags
+
+
+def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=lambda: False):
+    """Verify factual accuracy of an explainer via LLM plus deterministic red-flag checks."""
+    ctx = context if isinstance(context, dict) else {}
+    idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
+    local_flags = fact_flags(plan_or_concept, ctx)
+    payload = {
+        "brief": idea,
+        "story": _story_text(plan_or_concept),
+        "facts": (plan_or_concept.get("facts") if isinstance(plan_or_concept, dict) else None) or ((plan_or_concept.get("idea") or {}).get("facts") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else []),
+    }
+    tell("Checking facts")
+    try:
+        answer, _ = brains.ask(FACT_CHECK, json.dumps(payload, ensure_ascii=False), (), tell, cancelled, need="answered")
+    except StudioError:
+        return {"ok": not local_flags, "answered": None if not local_flags else False, "accurate": None if not local_flags else False, "missing": local_flags, "issues": [], "correction": local_flags[0] if local_flags else "", "skipped": True}
+    answered = bool(answer.get("answered"))
+    accurate = bool(answer.get("accurate"))
+    missing = [str(x).strip() for x in (answer.get("missing") or []) if str(x).strip()] + local_flags
+    issues = [i for i in (answer.get("issues") or []) if isinstance(i, dict)]
+    correction = str(answer.get("correction") or "").strip()
+    return {"ok": answered and accurate and not missing and not issues, "answered": answered, "accurate": accurate, "missing": missing, "issues": issues, "correction": correction, "skipped": False}
+
+
+def generic_hook(text):
+    """Return a reason string if a hook uses a generic/cliche opener, else None."""
+    s = " ".join(str(text or "").split())
+    if not s:
+        return "empty hook"
+    for pattern, reason in GENERIC_OPENERS:
+        if pattern.search(s):
+            return reason
+    return None
+
+
+def score_hook(hook, opening=""):
+    """Deterministically score a hook line and optional opening visual."""
+    text = " ".join(str(hook or "").split())
+    visual = " ".join(str(opening or "").split())
+    reasons = []
+    score = 5
+    bad = generic_hook(text)
+    if bad:
+        return {"hook": text, "opening": visual, "score": 0, "rejected": True, "reasons": [bad]}
+    words = text.split()
+    if len(words) <= 9:
+        score += 2
+    elif len(words) <= 12:
+        reasons.append("slightly long (>9 words)")
+    else:
+        score -= 3
+        reasons.append("too long (>12 words)")
+    if "?" in text or re.search(r"\b(never|only|last|worst|lied|secret|missing|gone|still|left|every night|every morning|before|until)\b", text, re.I):
+        score += 2
+    else:
+        reasons.append("weak tension or open question")
+    if re.search(r"\b(i|my|me|he|she|we|his|her|dadi|amma|grandma|mother|father|boy|girl|son|daughter|doctor|teacher)\b", text, re.I):
+        score += 1
+    if visual and len(visual.split()) >= 4:
+        score += 1
+    else:
+        reasons.append("missing concrete first visual")
+    return {"hook": text, "opening": visual, "score": max(0, min(10, score)), "rejected": False, "reasons": reasons}
+
+
+def pick_hook(candidates):
+    """Evaluate hook candidates (strings or dicts with hook/opening) and return the strongest non-generic pick."""
+    scored = []
+    for item in candidates or []:
+        if isinstance(item, dict):
+            scored.append(score_hook(item.get("hook"), item.get("opening")))
+        else:
+            scored.append(score_hook(item, ""))
+    if not scored:
+        return {"hook": "", "opening": "", "score": 0, "rejected": True, "reasons": ["no candidates"], "candidates": []}
+    viable = [c for c in scored if not c["rejected"]]
+    pool = viable if viable else scored
+    best = max(pool, key=lambda c: (c["score"], len(c["opening"]) > 0, -len(c["hook"].split())))
+    return {**best, "candidates": scored}
+
+
+def generate_hooks(idea, plot="", context=None, tell=lambda t: None, cancelled=lambda: False):
+    """Ask the LLM for 3 candidate hooks with matching visuals, then pick the best one."""
+    tell("Testing opening hooks")
+    prompt = json.dumps({"brief": str(idea or ""), "plot": str(plot or "")}, ensure_ascii=False)
+    try:
+        answer, _ = brains.ask(HOOKS, prompt, (), tell, cancelled, need="hooks")
+    except StudioError:
+        return None
+    raw = [h for h in (answer.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+    return pick_hook(raw) if raw else None
 
 
 def explains(context):
@@ -225,9 +446,13 @@ def brief(concept):
 
 
 VIEWER = """FIRST, LISTEN AS A STRANGER
-You are in bed, phone in your hand, tired, thumb ready. Go through the lines in order and hear them spoken. In "leaves", name every line at which you would swipe away, with the reason in a few words: I do not understand who this is, this sounds read from a script, too many words, too many ideas, nothing changed, it explains what I should feel, it teaches me something, I know how this ends.
-Then write "retell": what happened, in one plain sentence. If that is hard, the story is not clear, and you make it simpler.
-Now repair. Most repairs are cuts: take out half sentences, adjectives, second ideas. Break long sentences into short ones. Use the words people use at home. Never add words to make a line prettier. "shows" is what the picture shows with a line: a line that says the same as its picture can be shorter, or say what the picture cannot. Keep the words in quotation marks for the one who speaks them, and keep every word that stands after “On” in "shows", because the picture changes on it.
-Look longest at the first line (would a stranger need to know more?) and at the last two (do they answer the first line, in the simplest words, so that nothing more needs to be said?).
+You are watching this on your phone for the first time with NO backstory. Go through the lines in order and hear them spoken. In "leaves", name every line where you would swipe away or feel confused, with the reason in a few words: I do not understand who this is, I cannot tell what just happened, this skips why it matters, this sounds read from a script, too many ideas, nothing changed, it explains what I should feel, it teaches me something, I know how this ends.
+Then write "retell": what happened, in one plain sentence. If that is hard, the story is not clear, and you make it simpler and clearer.
+Now repair for CLARITY, NOT by gutting the script. Keep most story lines as complete, natural spoken sentences of 6 to 12 words in English, Telugu, Hindi, or Tamil.
+NEVER delete WHO did WHAT, WHY it matters, or causal connectors ("because", "so", "but", "after", "when", "since").
+NEVER turn complete sentences into cryptic, verbless 2-word fragments (bad: "Swollen hands.", "Made during unpaid night shifts.", "Today, he left."). Allow at most ONE short dramatic punchline in the whole film, and NEVER two short fragments in a row.
+Cut filler words and stiff phrasing, and replace confusing leaps with plain everyday speech so a stranger watching once immediately understands what is literally happening in front of them.
+"shows" is what the picture shows with a line: make sure the words match what can actually be seen. Keep the words in quotation marks for the one who speaks them, and keep every word that stands after “On” in "shows", because the picture changes on it.
+Look longest at the first line (would a stranger need to know more?) and at the last two (do they answer the first line, in simple clear words, so that nothing more needs to be said?).
 
 """

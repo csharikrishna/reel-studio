@@ -75,12 +75,63 @@ def cast(players, narrator, voices, main, language):
     return out
 
 
+def _anti_alias(audio, pitch):
+    """Windowed-sinc low-pass before pitching up to suppress high-frequency aliasing."""
+    taps = 31
+    cutoff = 0.47 / max(pitch, 1.0)
+    n = np.arange(taps, dtype=np.float32) - (taps - 1) / 2.0
+    kernel = np.sinc(2.0 * cutoff * n) * np.blackman(taps)
+    kernel = (kernel / np.sum(kernel)).astype(np.float32)
+    return np.convolve(audio, kernel, mode="same").astype(np.float32)
+
+
+def _catmull_rom(src, positions):
+    """Vectorized Catmull-Rom cubic interpolation with zero phase shift."""
+    n = len(src)
+    i1 = np.clip(np.floor(positions).astype(np.int64), 0, n - 1)
+    t = (positions - i1).astype(np.float32)
+    i0 = np.clip(i1 - 1, 0, n - 1)
+    i2 = np.clip(i1 + 1, 0, n - 1)
+    i3 = np.clip(i1 + 2, 0, n - 1)
+    p0, p1, p2, p3 = src[i0], src[i1], src[i2], src[i3]
+    t2 = t * t
+    t3 = t2 * t
+    return (0.5 * (
+        (2.0 * p1)
+        + (-p0 + p2) * t
+        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+    )).astype(np.float32)
+
+
 def higher(audio, words, pitch):
-    """The same words from a smaller or larger body."""
-    if abs(pitch - 1) < 0.01:
+    """The same words from a smaller or larger body, using bandlimited cubic resampling."""
+    if abs(pitch - 1) < 0.01 or not len(audio):
         return audio, words
     count = max(int(len(audio) / pitch), 1)
-    return np.interp(np.linspace(0, len(audio) - 1, count), np.arange(len(audio)), audio).astype(np.float32), [(w, a / pitch, b / pitch) for w, a, b in words]
+    src = audio.astype(np.float32, copy=False)
+    if len(src) < 4:
+        resampled = np.interp(np.linspace(0, len(src) - 1, count), np.arange(len(src)), src).astype(np.float32)
+    else:
+        if pitch > 1.02 and len(src) >= 31:
+            src = _anti_alias(src, pitch)
+        positions = np.linspace(0.0, len(src) - 1.0, count, dtype=np.float64)
+        resampled = _catmull_rom(src, positions)
+    return resampled, [(w, a / pitch, b / pitch) for w, a, b in words]
+
+
+def _fade_edges(audio, ms=14.0):
+    """Apply a smooth cosine fade-in and fade-out to prevent clicks/pops at cuts."""
+    if not len(audio):
+        return audio
+    fade = min(int(RATE * ms / 1000.0), len(audio) // 2)
+    if fade <= 1:
+        return audio
+    out = audio.astype(np.float32, copy=True)
+    ramp = (0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, fade, dtype=np.float32)))
+    out[:fade] *= ramp
+    out[-fade:] *= ramp[::-1]
+    return out
 
 
 def join(pieces):
@@ -89,9 +140,10 @@ def join(pieces):
     sound, words, turns, now = [], [], [], 0.0
     for number, (who, text, audio, marks) in enumerate(pieces):
         if number:
-            gap = 0.20 if text[:1] in "“\"„«" else 0.30      # a breath before the other voice
+            gap = 0.22 if text[:1] in "“\"„«" else 0.28      # a natural breath before/after the other voice
             sound.append(np.zeros(int(gap * RATE), np.float32))
             now += gap
+        audio = _fade_edges(audio)
         written = text.split()
         if len(written) == len(marks):                       # the captions show the line as it is written
             marks = [(w, a, b) for w, (_, a, b) in zip(written, marks)]
@@ -100,6 +152,37 @@ def join(pieces):
         sound.append(audio)
         now += len(audio) / RATE
     return np.concatenate(sound).astype(np.float32), words, turns
+
+
+def speaker_spans(turns, narrator=""):
+    """{speaker: [(start, end), ...]} for every named speaker in `turns`.
+
+    When `narrator` is set to a player name, narration turns (``""`` or ``False``)
+    belong to that player so their mouth moves during their own narration as well
+    as their quoted lines.
+    """
+    spans = {}
+    for who, start, end in turns:
+        owner = narrator if (who == "" or who is False) and narrator else who
+        if owner and owner is not True:
+            spans.setdefault(owner, []).append((float(start), float(end)))
+    return spans
+
+
+def mouth_for_turns(audio, intervals):
+    """Mouth openness across one or more ``(start, end)`` speaking intervals.
+
+    Mouth stays shut outside every interval so a speaker stops moving their lips
+    during another character's quoted line.
+    """
+    if not intervals:
+        return np.zeros(len(audio) // (RATE // SHARPNESS), np.int8)
+    combined = np.zeros(len(audio) // (RATE // SHARPNESS), np.int8)
+    for start, end in intervals:
+        level = mouth(audio, start, end)
+        if len(level) == len(combined):
+            combined = np.maximum(combined, level)
+    return combined
 
 
 def mouth(audio, start=0.0, end=None):

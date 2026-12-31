@@ -6,7 +6,10 @@ Gemini, Sarvam and voice servers read all lines in one go, so the voice flows li
 the studio then finds the pauses between the lines."""
 import asyncio
 import json
+import logging
 import re
+import threading
+import time
 import unicodedata
 
 import numpy as np
@@ -17,14 +20,17 @@ from .common import MODELS, RATE, Cancelled, StudioError, fingerprint, run_ffmpe
 from .net import ServiceError
 from .plan import TEMPO
 
+logger = logging.getLogger(__name__)
+
 GEMINI = [("gemini:Sulafat", "Sulafat, warm female", "female"), ("gemini:Aoede", "Aoede, light female", "female"), ("gemini:Kore", "Kore, firm female", "female"), ("gemini:Vindemiatrix", "Vindemiatrix, gentle female", "female"), ("gemini:Achernar", "Achernar, soft female", "female"),
           ("gemini:Achird", "Achird, friendly male", "male"), ("gemini:Charon", "Charon, informative male", "male"), ("gemini:Puck", "Puck, upbeat male", "male"), ("gemini:Algieba", "Algieba, smooth male", "male"), ("gemini:Enceladus", "Enceladus, breathy male", "male")]
 SARVAM = [("sarvam:neha", "Neha, female", "female"), ("sarvam:priya", "Priya, female", "female"), ("sarvam:ishita", "Ishita, female", "female"), ("sarvam:ritu", "Ritu, female", "female"), ("sarvam:suhani", "Suhani, female", "female"),
           ("sarvam:shubh", "Shubh, male", "male"), ("sarvam:ratan", "Ratan, male", "male"), ("sarvam:rohan", "Rohan, male", "male"), ("sarvam:ashutosh", "Ashutosh, male", "male"), ("sarvam:aditya", "Aditya, male", "male"), ("sarvam:rahul", "Rahul, male", "male")]
 SARVAM_FIRST = {"te": ("neha", "shubh"), "hi": ("priya", "shubh"), "ta": ("ishita", "ratan"), "en": ("ishita", "ratan")}  # recommended by Sarvam for each language
 SIMPLE = {
-    "en": [("story:2", "Storyteller, warm female", "female"), ("story:0", "Storyteller, soft female", "female"), ("story:5", "Storyteller, male", "male"), ("story:8", "Storyteller, deep male", "male"), ("story:1", "Storyteller 1, female", "female"), ("story:3", "Storyteller 3, female", "female"), ("story:4", "Storyteller 4, female", "female"), ("story:6", "Storyteller 6, male", "male"), ("story:7", "Storyteller 7, male", "male"), ("story:9", "Storyteller 9, male", "male"), ("af_heart", "Heart, female", "female"), ("am_michael", "Michael, male", "male"), ("bf_emma", "Emma, British female", "female"),
-           ("en-IN-NeerjaNeural", "Neerja, Indian female", "female"), ("en-IN-PrabhatNeural", "Prabhat, Indian male", "male")],
+    "en": [("af_heart", "Heart, female", "female"), ("am_michael", "Michael, male", "male"), ("bf_emma", "Emma, British female", "female"),
+           ("en-IN-NeerjaNeural", "Neerja, Indian female", "female"), ("en-IN-PrabhatNeural", "Prabhat, Indian male", "male"),
+           ("story:2", "Storyteller, warm female", "female"), ("story:0", "Storyteller, soft female", "female"), ("story:5", "Storyteller, male", "male"), ("story:8", "Storyteller, deep male", "male"), ("story:1", "Storyteller 1, female", "female"), ("story:3", "Storyteller 3, female", "female"), ("story:4", "Storyteller 4, female", "female"), ("story:6", "Storyteller 6, male", "male"), ("story:7", "Storyteller 7, male", "male"), ("story:9", "Storyteller 9, male", "male")],
     "hi": [("hf_alpha", "Alpha, female", "female"), ("hm_omega", "Omega, male", "male"), ("story:2", "Storyteller, warm female", "female"), ("story:5", "Storyteller, male", "male"), ("story:1", "Storyteller 1, female", "female"), ("story:3", "Storyteller 3, female", "female"), ("story:4", "Storyteller 4, female", "female"), ("story:6", "Storyteller 6, male", "male"), ("story:7", "Storyteller 7, male", "male"), ("story:9", "Storyteller 9, male", "male"), ("hi-IN-SwaraNeural", "Swara, female", "female"), ("hi-IN-MadhurNeural", "Madhur, male", "male")],
     "te": [("te-IN-ShrutiNeural", "Shruti, female", "female"), ("te-IN-MohanNeural", "Mohan, male", "male")],
     "ta": [("ta-IN-PallaviNeural", "Pallavi, female", "female"), ("ta-IN-ValluvarNeural", "Valluvar, male", "male")],
@@ -33,6 +39,112 @@ KOKORO_LANGUAGE = {"a": "en-us", "b": "en-gb", "h": "hi"}
 MAKER = {"gemini": "Gemini", "sarvam": "Sarvam", "server": "your voice server", "story": "offline", "edge": "Microsoft, online", "kokoro": "offline"}
 _kokoro = None
 _tokens = None
+
+_DAILY_QUOTA = re.compile(r"PerDay|per\s+day|requests\s+per\s+day|limit:\s*0\b", re.I)
+_RPM_QUOTA = re.compile(r"PerMinute|per\s+minute|requests\s+per\s+minute|rate\s+limit|429", re.I)
+_MODEL_NAME = re.compile(r"model\s+([a-zA-Z0-9._-]+)", re.I)
+_RETRY_HMS = re.compile(r"retry\s+in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", re.I)
+_DAILY_COOLDOWN = 3600.0
+_RPM_COOLDOWN = 25.0
+_cooldowns = {}
+_cooldown_lock = threading.Lock()
+
+
+def is_daily_quota_error(exc):
+    """True when an error indicates a daily quota exhaustion (not a transient RPM cap)."""
+    if getattr(exc, "daily", False):
+        return True
+    text = str(exc)
+    if _DAILY_QUOTA.search(text):
+        return True
+    # Messages like "Please retry in 14h35m29s" also indicate daily exhaustion.
+    match = _RETRY_HMS.search(text)
+    return bool(match and match.group(1))
+
+
+def is_rpm_quota_error(exc):
+    """True when an error indicates a temporary per-minute rate limit."""
+    if is_daily_quota_error(exc):
+        return False
+    return getattr(exc, "kind", "") == "quota" or bool(_RPM_QUOTA.search(str(exc)))
+
+
+def _retry_delay(exc, default):
+    match = _RETRY_HMS.search(str(exc))
+    if not match or not any(match.groups()):
+        return default
+    hours = int(match.group(1) or 0)
+    minutes = int(match.group(2) or 0)
+    seconds = float(match.group(3) or 0)
+    total = hours * 3600 + minutes * 60 + seconds
+    return total if total > 0 else default
+
+
+def cooldown_remaining(name):
+    """Seconds remaining on cooldown for a provider or TTS model key (0.0 if ready)."""
+    with _cooldown_lock:
+        entry = _cooldowns.get(name)
+        if not entry:
+            return 0.0
+        until, _ = entry
+        left = until - time.monotonic()
+        if left <= 0:
+            _cooldowns.pop(name, None)
+            return 0.0
+        return left
+
+
+def mark_cooldown(name, seconds, reason="quota"):
+    """Put a provider or TTS model key on in-memory cooldown."""
+    until = time.monotonic() + max(float(seconds), 0.0)
+    with _cooldown_lock:
+        _cooldowns[name] = (until, reason)
+
+
+def clear_cooldowns():
+    """Clear all in-memory TTS cooldowns."""
+    with _cooldown_lock:
+        _cooldowns.clear()
+
+
+def provider_status():
+    """Inspect active in-memory TTS cooldowns (safe: never contains keys)."""
+    now = time.monotonic()
+    with _cooldown_lock:
+        active = {}
+        for name, (until, reason) in list(_cooldowns.items()):
+            left = until - now
+            if left <= 0:
+                _cooldowns.pop(name, None)
+            else:
+                active[name] = {"seconds_left": round(left, 1), "reason": reason}
+        return active
+
+
+def _record_quota_cooldown(who, exc):
+    """Distinguish daily vs temporary RPM 429s and cool down dead TTS models/providers."""
+    text = str(exc)
+    if is_daily_quota_error(exc):
+        wait = min(_retry_delay(exc, _DAILY_COOLDOWN), 24 * 3600.0)
+        model_match = _MODEL_NAME.search(text)
+        if model_match:
+            model = model_match.group(1).rstrip(".,")
+            mark_cooldown(f"{who}:{model}", wait, "daily_quota")
+        # If the provider is Gemini and the daily limit hit its TTS pool, cool down
+        # the provider key when no specific model was named or all speech models are dead.
+        if who == "gemini":
+            all_dead = model_match and all(cooldown_remaining(f"gemini:{m}") > 0 for m in cloud.SPEECH_MODELS)
+            # Note: _interact tries every model in SPEECH_MODELS before raising, so a
+            # daily quota error surfacing here means the last fallback model is exhausted too.
+            if not model_match or all_dead or model_match.group(1).rstrip(".,") == cloud.SPEECH_MODELS[-1]:
+                mark_cooldown(who, wait, "daily_quota")
+        else:
+            mark_cooldown(who, wait, "daily_quota")
+        return "daily", wait
+    if is_rpm_quota_error(exc):
+        wait = min(_retry_delay(exc, _RPM_COOLDOWN), 65.0)
+        return "rpm", wait
+    return None, 0.0
 
 
 def maker(voice):
@@ -82,8 +194,17 @@ def record(lines, voice, language, style, cache, acting=(), tempo="natural", tel
     notes, problem = [], None
     acting = [*acting, *[""] * len(lines)][:len(lines)]
     for name in candidates(voice, language):
+        who = maker(name)
+        left = cooldown_remaining(who)
+        if left > 0:
+            mins = max(1, round(left / 60))
+            msg = f"Skipped {MAKER[who]} TTS ({name.split(':')[-1]}): daily quota cooldown ({mins}m left)."
+            logger.info(msg)
+            notes.append(msg)
+            problem = problem or StudioError(msg)
+            continue
         try:
-            who = maker(name)
+            logger.info("Voice provider selected: %s (%s)", name, MAKER[who])
             if who in ("gemini", "sarvam", "server"):
                 tell(f"Recording the voice with {MAKER[who]}")
                 return _together(lines, name, language, style, cache, acting, tempo, cancelled), name, notes
@@ -96,7 +217,17 @@ def record(lines, voice, language, style, cache, acting=(), tempo="natural", tel
             return spoken, name, notes
         except StudioError as exc:
             problem = exc
-            notes.append(f"The voice {'Storyteller' if name.startswith('story:') else name.split(':')[-1]} ({MAKER[maker(name)]}) was not available: {exc}")
+            kind, wait = _record_quota_cooldown(who, exc)
+            label = "Storyteller" if name.startswith("story:") else name.split(":")[-1]
+            if kind == "daily":
+                mins = max(1, round(wait / 60))
+                note = f"The voice {label} ({MAKER[who]}) hit its daily quota limit and is on cooldown ({mins}m): {exc}"
+            elif kind == "rpm":
+                note = f"The voice {label} ({MAKER[who]}) hit a temporary per-minute rate limit: {exc}"
+            else:
+                note = f"The voice {label} ({MAKER[who]}) was not available: {exc}"
+            logger.warning("Voice fallback after %s (%s): %s", label, MAKER[who], kind or "error")
+            notes.append(note)
     raise StudioError(str(problem))
 
 
@@ -108,13 +239,16 @@ def speak(text, voice, cache, language="en", tempo="natural", feeling="", slower
 
 
 def _mood(feeling):
-    """Simple voices cannot act, but they can take their time where the line asks for it."""
-    feeling = feeling.lower()
+    """Simple voices cannot act, but they can take their time where the line asks for it.
+    Clamped cleanly to 0.90..1.08 so emotional delivery never sounds rushed or robotic."""
+    feeling = (feeling or "").lower()
     if re.search(r"whisper|slow|sad|hurt|tender|soft|quiet|gentle|tired|sleepy|heavy|tear|barely|last breath", feeling):
-        return 0.95
-    if re.search(r"quick|fast|excite|playful|cheer|laugh|proud|eager|panic|urgent", feeling):
-        return 1.05
-    return 1.0
+        scale = 0.95
+    elif re.search(r"quick|fast|excite|playful|cheer|laugh|proud|eager|panic|urgent", feeling):
+        scale = 1.05
+    else:
+        scale = 1.0
+    return min(max(scale, 0.90), 1.08)
 
 
 def _story(text, voice, language, speed, breath):
