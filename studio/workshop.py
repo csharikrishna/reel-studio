@@ -201,7 +201,14 @@ def plan_command(options, tell):
     genres = (raw.get("idea") or {}).get("genre") if isinstance(raw.get("idea"), dict) else None
     weak = drama.findings(raw, business="business" in (genres or []))
     twin = _copied(path, plan)
-    result = stage.dry_run([{"id": f"scene {n}", "form": form, "cast": plan["players"]} for n, form in staged.items()], LOOKS, tell, size=SHAPES[plan["shape"]])
+    boxes = {}
+    result = stage.dry_run([{"id": f"scene {n}", "form": form, "cast": plan["players"]} for n, form in staged.items()], LOOKS, tell, size=SHAPES[plan["shape"]], boxes_out=boxes)
+    for n, form in staged.items():
+        advice += stage.framing_issues(form, f"Scene {n}")
+        if options.look and f"scene {n}" in boxes:
+            b = boxes[f"scene {n}"]
+            top_safe = 0.22 if n == 1 and form.get("shot") == "close" else 0.0
+            advice += [f"Scene {n}: {msg}" for msg in stage.check_visibility(b.get("actors"), b.get("held"), top_safe=top_safe)]
     for name, wrong in result.items():
         for line in wrong:
             print(f"FAULTY  {name}: {line}")

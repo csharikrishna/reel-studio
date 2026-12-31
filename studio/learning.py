@@ -30,7 +30,7 @@ def load(path=None):
     return {"version": int(data.get("version") or 1), "entries": list(data["entries"])}
 
 
-def record(video_id, *, title="", language="en", genre=(), seconds=None, retention=None, rating=None, notes="", path=None):
+def record(video_id, *, title="", language="en", genre=(), seconds=None, views=None, drop_second=None, retention=None, rating=None, notes="", path=None):
     """Append a single feedback/retention entry atomically. Returns the saved entry."""
     if not video_id or not str(video_id).strip():
         raise ValueError("video_id must not be empty.")
@@ -38,6 +38,10 @@ def record(video_id, *, title="", language="en", genre=(), seconds=None, retenti
         rating = max(1, min(5, int(rating)))
     if retention is not None:
         retention = max(0.0, min(1.0, float(retention)))
+    if views is not None:
+        views = max(0, int(views))
+    if drop_second is not None:
+        drop_second = max(0.0, round(float(drop_second), 2))
     entry = {
         "video_id": str(video_id).strip()[:120],
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -45,6 +49,8 @@ def record(video_id, *, title="", language="en", genre=(), seconds=None, retenti
         "language": str(language or "en")[:8],
         "genre": [str(g)[:32] for g in (genre or ()) if str(g).strip()][:4],
         "seconds": round(float(seconds), 2) if seconds is not None else None,
+        "views": views,
+        "drop_second": drop_second,
         "retention": round(retention, 4) if retention is not None else None,
         "rating": rating,
         "notes": str(notes or "").strip()[:500],
@@ -89,3 +95,32 @@ def summary(path=None):
         "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
         "by_genre": genre_stats,
     }
+
+
+def brief(path=None):
+    """Short plain-English summary of learning.json for the writer, or '' when absent/empty."""
+    entries = load(path)["entries"]
+    if not entries:
+        return ""
+    stats = summary(path)
+    parts = [f"PAST RESULTS ({stats['count']} videos)"]
+    if stats["avg_rating"] is not None:
+        parts.append(f"Average rating: {stats['avg_rating']}/5.")
+    if stats["avg_retention"] is not None:
+        parts.append(f"Average retention: {round(stats['avg_retention'] * 100)}%.")
+    recent = entries[-5:]
+    lines = []
+    for e in recent:
+        bits = [str(e.get("title") or e.get("video_id") or "video")]
+        if e.get("genre"):
+            bits.append("/".join(e["genre"]))
+        if e.get("views") is not None:
+            bits.append(f"{e['views']} views")
+        if e.get("rating") is not None:
+            bits.append(f"rating {e['rating']}/5")
+        if e.get("drop_second") is not None:
+            bits.append(f"people left at {e['drop_second']}s")
+        if e.get("notes"):
+            bits.append(f"note: {e['notes']}")
+        lines.append("- " + ", ".join(bits))
+    return "\n".join([" ".join(parts), *lines])

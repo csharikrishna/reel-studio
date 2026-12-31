@@ -1,2 +1,2 @@
 """Reel Studio: photos and a few lines in, a finished short video out."""
-__version__ = "5.0.0"
+__version__ = "5.2.0"

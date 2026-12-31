@@ -188,12 +188,12 @@ def clarity_issues(plan, language="en"):
         if len(words) <= 8 and DANGLING_PARTICIPLE.search(raw) and not re.search(r"\b(is|was|are|were|has|have|had)\b", raw, re.I):
             issues.append(f"CLARITY. Scene {n} (“{raw}”) is a subjectless fragment. Say who did it and why it matters.")
         # Check for verbless short fragments like "Swollen hands." or "Every evening at five."
+        # Clear "No <thing>." beats (e.g. "No duck.") are allowed when a stranger knows what is meant.
         elif len(words) <= 5 and not raw.endswith("?"):
             has_verb = bool(ACTION_VERB.search(raw))
-            # Avoid false positives on simple adjective-only beats like "No duck." unless bare noun-phrase
-            # Note: words like "hands" can match ACTION_VERB only as verb, so check if <=2 words ending in common noun form
+            clear_no_beat = len(words) in (2, 3) and words[0].lower() in ("no", "not")
             bare_two_word = len(words) == 2 and words[0].lower() not in {"he", "she", "i", "we", "they", "it", "you", "no", "pay", "run", "stop", "look", "wait", "eat", "come", "go"}
-            if not has_verb or (bare_two_word and words[0].lower().endswith(("ed", "en", "ing"))):
+            if not clear_no_beat and (not has_verb or (bare_two_word and words[0].lower().endswith(("ed", "en", "ing")))):
                 issues.append(f"CLARITY. Scene {n} (“{raw}”) lacks a clear subject or action verb. Say what happened in a full plain sentence.")
     return issues
 
@@ -244,7 +244,7 @@ def findings(plan, language="en", business=False):
     # ---- rhythm
     lengths = [len(s.split()) for s in says if s]
     if len(lengths) >= 8 and max(lengths) - min(lengths) <= 5 and min(lengths) >= 5:
-        found.append(f"RHYTHM. Every line has {min(lengths)} to {max(lengths)} words. That sounds like reading aloud. Give two or three scenes only one to four words (“No duck.”), above all at the turn and at the end.")
+        found.append(f"RHYTHM. Every line has {min(lengths)} to {max(lengths)} words. That sounds like reading aloud. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant (“He ran.” / “No duck.” is good; “Swollen hands.” is bad).")
 
     # ---- literal clarity (only flag systemic fragmenting so single intentional punchlines stay fine)
     if english and lengths:

@@ -68,14 +68,25 @@ def test_stageshot_motion_and_dark_lift():
         assert not np.array_equal(f0, f1), "Expected continuous micro-motion drift between frames"
         assert float(f0.mean()) > float(base.mean()), f"Expected dark lift ({f0.mean():.1f} > {base.mean():.1f})"
 
-        # Smooth cross-blend alpha in _move("slow", ...)
-        slow_alphas = [shot._move("slow", 3, t)[1] for t in np.linspace(0.1, 3.0, 20)]
-        assert any(0.05 < a < 0.95 for a in slow_alphas), f"Expected soft intermediate alphas, got {slow_alphas}"
+        # Opaque frames only (alpha 1.0 or None/0) — never half-transparent double faces.
+        slow_steps = [shot._move("slow", 9, t) for t in np.linspace(-0.3, 2.9, 65)]
+        for idx, alpha in slow_steps:
+            assert (idx is None and alpha == 0) or (isinstance(idx, int) and 0 <= idx < 9 and alpha == 1.0), f"Invalid slow step: {(idx, alpha)}"
+        # Must rise monotonically to peak and fall monotonically back once per 3.2s cycle.
+        levels = [-1 if idx is None else idx for idx, _ in slow_steps]
+        peak_i = levels.index(max(levels))
+        assert max(levels) == 8, f"Expected full range up to index 8, got max={max(levels)}"
+        up = levels[:peak_i + 1]
+        down = levels[peak_i:]
+        assert up == sorted(up) and down == sorted(down, reverse=True), f"Slow movement should go up and down once per cycle, got {levels}"
+        # Count direction reversals (ignoring flat plateaus): going up once then down once has 1 turn (excluding wrap).
+        assert any(lv > -1 for lv in up) and any(lv < max(levels) for lv in down), f"Expected full up/down arc: {levels}"
 
-        # Smooth edge easing in _move("cycle", ...)
-        cyc_start = shot._move("cycle", 1, 0.305)[1]
-        cyc_mid = shot._move("cycle", 1, 0.42)[1]
-        assert cyc_start < cyc_mid, f"Expected cycle ease-in ({cyc_start} < {cyc_mid})"
+        # cycle/swing/search/hop must also always be opaque (alpha 1.0 or None/0).
+        for order in ("cycle", "swing", "search", "hop"):
+            for t in np.linspace(0.0, 2.5, 50):
+                idx, alpha = shot._move(order, 2, t)
+                assert (idx is None and alpha == 0) or (alpha == 1.0), f"{order} at t={t:.2f} used non-opaque alpha: {(idx, alpha)}"
 
         # Bright scene must NOT trigger dark LUT.
         bright = np.full((h, w, 3), 160, np.uint8)
@@ -84,7 +95,7 @@ def test_stageshot_motion_and_dark_lift():
         (folder / "scene.json").write_text(json.dumps(info), encoding="utf-8")
         shot_bright = stage.StageShot(folder, {"index": 2, "length": 3.0, "words": [], "stage": {}}, (w, h), "push_in")
         assert shot_bright._dark_lut is None, "Bright scene must not trigger dark LUT"
-        print("OK  StageShot smooth motion, soft cross-blend alphas, and dark-shadow safety lift")
+        print("OK  StageShot smooth motion, opaque movement steps, and dark-shadow safety lift")
 
 
 def test_scene1_title_safe_band():
@@ -121,6 +132,8 @@ def test_blender_framing_and_continuity():
     from studio.blender import kit, people, scene as scenes
 
     assert scenes.RATE == 12, f"Expected 12 fps walking speed, got {scenes.RATE}"
+    assert len(scenes.MOVES["tilt"][0]) == 9, f"Expected 9 tilt steps, got {len(scenes.MOVES['tilt'][0])}"
+    assert len(scenes.MOVES["breathe"][0]) == 5, f"Expected 5 breathe steps, got {len(scenes.MOVES['breathe'][0])}"
 
     # Grandma with explicit no_glasses keeps bindi and omits glasses
     kit.fresh()

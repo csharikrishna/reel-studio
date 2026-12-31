@@ -204,13 +204,17 @@ def part(name, kind, facts):
     return list(dict.fromkeys(KINDS[kind](name, facts)))[:8]
 
 
-def story(form, cast, width, height):
+def story(form, cast, width, height, boxes_out=None):
     """Build one scene of a story and look where everybody is in the picture."""
     if form.get("film"):
         scenes.Film(form, cast, width, height)
+        if boxes_out is not None:
+            boxes_out.update(actors={}, held={})
         return []
     built, wrong = scenes.Scene(form, cast, width, height), []
     bpy.context.view_layer.update()
+    if boxes_out is not None:
+        boxes_out.update(built.visibility())
     states = [("", None)] + ([("after the change, ", built.form["then"])] if form.get("then") else [])
     for label, then in states:
         for actor in built.actors:

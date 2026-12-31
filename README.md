@@ -32,6 +32,15 @@ From the included original 3D story [`my-stories/fridge-scared-of-dark.json`](my
 | ![Cat jumping awake](docs/screenshots/05-cat-wakes-up.jpg) | ![Maya holding glowing diya](docs/screenshots/06-diya-glow.jpg) | ![Warm lamp gift ending](docs/screenshots/07-lamp-gift.jpg) |
 | *Mid-air jump with real cast shadows* | *Subsurface clay lighting from a glowing diya* | *Warm bedside lamp illuminates both characters* |
 
+### New in 5.2: sharper reliability, opaque movement & verified facts
+
+- **Smarter model lock:** daily limits cool down for 30 min, 503/timeouts for at most 60 s, incomplete JSON never locks the best writer, and `ask()` never skips all providers.
+- **No double faces:** moved head/breathing patches are always opaque (`alpha 1.0`), with 9 tilt and 5 breathe in-between renders.
+- **Strict narrator matching:** only matches when the narrator description *is* the player (`"the boy himself"`, `"the tea seller"`, `"the grandmother, years later"`).
+- **Verified explainers:** `verify_facts()` runs once on a fast model for explainer briefs, without hard-coded topic rules or single-word science triggers.
+- **One short-line rule:** two or three clear lines of 1 to 4 words are welcome (`"He ran."`, `"No duck."`); cryptic verbless fragments (`"Swollen hands."`) are flagged.
+- **Connected tools:** 3 hooks + opening pictures live inside the existing ideas request (zero extra calls, ≤ 8 requests per normal story), `learn` saves views/rating/drop-off into `learning.json`, and `check-plan` reports frame visibility and composition checks.
+
 ### New in 5.0: stories that people want to see the end of
 
 - **The plot comes first.** Every story starts from one sentence: WHO wants WHAT, BUT …, SO …, UNTIL …. A brief that asks to *explain* something becomes a story in which the subject makes something go wrong for somebody.

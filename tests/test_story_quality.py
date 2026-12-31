@@ -34,8 +34,11 @@ check("Tamil explainer keyword detected", stories.explains({"idea": "வான�
 # 2. Genre guard & stray fact stripping (V2 tea seller regression)
 check("pure drama prompt is not factual", not stories.factual_prompt("a tea seller and a customer who never pays"))
 check("schoolboy drama prompt is not factual", not stories.factual_prompt("a boy is late for school every day"))
+check("phone loss drama is not factual", not stories.factual_prompt("a boy loses his phone"))
+check("afraid of dark drama is not factual", not stories.factual_prompt("a girl afraid of the dark waits for light"))
 check("explainer prompt is factual", stories.factual_prompt("explain why the sky is blue"))
-check("AI prompt is factual", stories.factual_prompt("how AI guesses words"))
+check("explain AI prompt is factual", stories.factual_prompt("explain how AI guesses words"))
+check("AI genre makes prompt factual", stories.factual_prompt("how AI guesses words", requested_genres=["ai"]))
 
 check(
     "genre guard strips unrequested science from pure drama",
@@ -160,9 +163,15 @@ te_findings = drama.findings(te_plan)
 check("Telugu callback story has no LECTURE or narrator false alarm", not any(f.startswith(("LECTURE", "VOICES")) for f in te_findings), te_findings)
 check("Telugu callback with added words is not flagged verbatim repeat", not any("almost word for word" in f for f in te_findings), te_findings)
 
-# 6. Round-2 Clarity Rules (sixty-days-of-tea regression)
+# 6. Round-2 Clarity Rules + Unified short-line rule across VIEWER, HOLD, STORY-GUIDE.md, drama.py
 check("VIEWER forbids deleting WHO/WHAT/WHY and causal connectors", "WHO did WHAT" in stories.VIEWER and "causal connectors" in stories.VIEWER)
-check("VIEWER forbids cryptic verbless 2-word fragments", "Swollen hands." in stories.VIEWER and "6 to 12 words" in stories.VIEWER)
+check("VIEWER allows two or three clear short lines (not 'at most ONE')", "at most ONE" not in stories.VIEWER and "two or three" in stories.VIEWER.lower(), stories.VIEWER)
+check("HOLD states unified short-line rule", "two or three" in stories.HOLD.lower() and "1 to 4 words" in stories.HOLD.lower(), stories.HOLD)
+guide_text = (ROOT / "STORY-GUIDE.md").read_text(encoding="utf-8")
+check("STORY-GUIDE states unified short-line rule", "two or three" in guide_text.lower() and "he ran." in guide_text.lower() and "swollen hands." in guide_text.lower())
+clear_short = {"language": "en", "scenes": [{"say": "He ran."}, {"say": "No duck."}]}
+check("clear short lines 'He ran.' / 'No duck.' are allowed by clarity_issues", not any("Swollen" in x or "No duck" in x or "He ran" in x for x in drama.clarity_issues(clear_short) if "Back-to-back" not in x), drama.clarity_issues(clear_short))
+check("drama.findings passes i-lied-to-a-little-boy with zero STORY lines", not drama.findings(json.loads((ROOT / "my-stories" / "i-lied-to-a-little-boy.json").read_text(encoding="utf-8"))))
 
 sixty_days = {
     "language": "en",

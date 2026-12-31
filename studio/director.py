@@ -209,7 +209,20 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     answer, who = brains.ask(system_for(context), request, images, tell, cancelled, craft=True)
     _settle_length(answer, context)
     _wishes(answer, context, tell, cancelled)
-    answer, _ = _repair(answer, request, context, images, tell, cancelled)
+    fact_wrong = []
+    if stories.explains(context):
+        checked = stories.verify_facts(answer, context, tell, cancelled)
+        if checked.get("skipped"):
+            notes.append("Check the facts before you post: automatic fact verification could not answer.")
+        elif not checked.get("ok"):
+            for item in checked.get("missing") or []:
+                fact_wrong.append(f"FACT. Missing explanation: {item}")
+            for issue in checked.get("issues") or []:
+                if isinstance(issue, dict) and (issue.get("problem") or issue.get("fix")):
+                    fact_wrong.append(f"FACT. {issue.get('claim') or 'Claim'}: {issue.get('problem') or ''} {issue.get('fix') or ''}".strip())
+            if checked.get("correction"):
+                fact_wrong.append(f"FACT. Fix: {checked['correction']}")
+    answer, _ = _repair(answer, request, context, images, tell, cancelled, extra=fact_wrong)
     answer = polish(answer, context, tell, cancelled)
     answer = silent(answer, context, tell, cancelled)
     left = problems(answer, context)
@@ -387,6 +400,10 @@ def _brief(c):
         parts.append("Before you write, invent six different stories for this brief in your head, throw away the obvious one, and take the one a stranger would send to a friend.")
     if stories.explains(c):
         parts.append(stories.EXPLAIN)
+    from . import learning
+    learned = learning.brief()
+    if learned:
+        parts.append(learned)
     parts.append(stories.craft(c["genres"]))
     parts.append(stories.truth(c["genres"], c["idea"]))
     if c["found"]:
@@ -523,10 +540,10 @@ def _digits(text):
     return "".join(str(ord(ch) - ord(z)) if (z := next((b for b in "౦०௦" if ord(b) <= ord(ch) <= ord(b) + 9), None)) else ch for ch in text)
 
 
-def _repair(answer, request, c, images, tell, cancelled, again=True):
+def _repair(answer, request, c, images, tell, cancelled, again=True, extra=()):
     """Ask once for a corrected version, and keep whichever version is better."""
     answer = _tidy(answer)
-    wrong = problems(answer, c)
+    wrong = problems(answer, c) + list(extra or ())
     if not wrong:
         return answer, []
     tell("Improving the plan")
@@ -536,7 +553,7 @@ def _repair(answer, request, c, images, tell, cancelled, again=True):
         _settle_length(better, c)
         _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
-        if len(remaining) < len(wrong):
+        if len(remaining) < len(wrong) or (extra and len(remaining) <= len(problems(answer, c))):
             answer, wrong = better, remaining
             if again and len(wrong) > 2:                        # it helps, so once more
                 return _repair(answer, request, c, images, tell, cancelled, again=False)
@@ -608,30 +625,41 @@ def _pause(value):
         return 0.0
 
 
-def _teller(answer, cast):
-    """The player whose voice is the narrator's, when the narrator is one of them.
+_TYPE_ALIASES = {"grandmother": "grandma", "nani": "grandma", "dadi": "grandma", "ammamma": "grandma", "nayanamma": "grandma", "grandfather": "grandpa", "nana": "grandpa", "dada": "grandpa", "thatha": "grandpa"}
+_NOT_PLAYER_HEAD = re.compile(r"\b(of|about|for|watching|who|both|and|storyteller|narrator|voice|witness|observer|stranger|somebody|someone|unseen|omniscient)\b", re.I)
 
-    Honours explicit `narrator_is` first; otherwise infers a unique match from `narrator` text
-    against player keys or player types (e.g. "the tea seller" -> "seller", "the boy himself" -> "boy")."""
+
+def _teller(answer, cast):
+    """The player whose voice is the narrator's, when the narrator IS one of them.
+
+    Honours explicit `narrator_is` first; otherwise matches only the head subject phrase of `narrator`
+    (e.g. "the boy himself", "the tea seller", "the grandmother, years later"). Mentions in clauses
+    like "a neighbour who watches the boy" or "an old friend of grandma" return ""."""
     if not cast:
         return ""
     explicit = re.sub(r"[^\w]+", "_", str(answer.get("narrator_is") or "")).strip("_").lower()
     if explicit in cast:
         return explicit
-    text = str(answer.get("narrator") or "").lower()
+    text = str(answer.get("narrator") or "").strip().lower()
     if not text:
         return ""
-    # Skip clearly external / omniscient narrators unless a player key directly matches.
-    key_hits = [k for k in cast if re.search(rf"\b{re.escape(k.replace('_', ' '))}\b|\b{re.escape(k)}\b", text)]
+    # Keep only the head noun phrase before commas or subordinate/participial clauses.
+    head = re.split(r"[,;:.—–()]|\b(?:who|that|which|remembering|reflecting|looking|talking|telling|speaking|watching|recalling|confessing|sitting|standing|waiting|thinking|years later|long after)\b", text, maxsplit=1)[0].strip()
+    if not head or _NOT_PLAYER_HEAD.search(head):
+        return ""
+    words = [w for w in re.findall(r"[a-z0-9_]+", head) if w not in ("the", "a", "an", "this", "himself", "herself", "itself", "themselves")]
+    if not words:
+        return ""
+    candidates = {w for w in words} | {_TYPE_ALIASES[w] for w in words if w in _TYPE_ALIASES}
+    # Prefer matching the actual head noun (last word of the subject phrase) or full phrase.
+    last = words[-1]
+    last_forms = {last, _TYPE_ALIASES.get(last, last)}
+    key_hits = [k for k in cast if k.replace("_", " ") == " ".join(words) or k in last_forms]
     if len(key_hits) == 1:
         return key_hits[0]
     if len(key_hits) > 1:
         return ""
-    type_hits = []
-    for k, look in cast.items():
-        ptype = str((look or {}).get("type") or "").replace("_", " ").strip().lower()
-        if ptype and re.search(rf"\b{re.escape(ptype)}\b", text):
-            type_hits.append(k)
+    type_hits = [k for k, look in cast.items() if str((look or {}).get("type") or "").replace("_", " ").strip().lower() in last_forms or str((look or {}).get("type") or "").strip().lower() in candidates and last in (str((look or {}).get("type") or "").split("_"))]
     return type_hits[0] if len(type_hits) == 1 else ""
 
 

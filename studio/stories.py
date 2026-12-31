@@ -31,7 +31,7 @@ People do not stay for information. They stay because they care about someone an
 3. THE FIRST LINE has at most 8 plain words and opens a question about someone. What works: a clock ("I have one night to live."), a contradiction ("Every night, my grandmother sets two plates."), a confession, a threat to something we love, a normal thing that behaves wrongly. The first line must leave something open: a line that answers itself ("Everyone thinks I have a brain. I don't.") has already let the viewer go. What fails: a greeting, a topic, a definition, a general truth, "Did you know".
 4. THE SECOND AND THIRD LINE say in the simplest words who this is and what is going on. Nobody watches on if they have to think about it.
 5. THEN ONE THING HAPPENS, and everything follows from it. Every few lines something changes: closer, worse, warmer, too late. Join with "but" and "so", never with "and then". Test it: if two scenes can change places, one of them is not part of the story. Three tries that fail, each one worse, are stronger than one.
-6. LEAVE ROOM. Say less than you know. After a line that hurts or warms, say nothing: the picture and the music carry it. The viewer must feel it before you go on.
+6. LEAVE ROOM. Say less than you know. After a line that hurts or warms, say nothing: the picture and the music carry it. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant. "He ran." and "No duck." are good. "Swollen hands." is bad. The viewer must feel it before you go on.
 7. THE TURN comes after about two thirds: something is lost, given, understood or suddenly funny. It was prepared by what we saw.
 8. THE ENDING is the most important part. It is not a stop, a summary, a moral or a joke about the story. Build it in three small steps: the last thing that happens; a moment of quiet; then the first line comes back with a new meaning, in the fewest and simplest words of the whole film (first line "I have one night to live.", last line "I had one night. And I'm so glad it was hers."). After it, nothing is open, and one feeling stays.
 The hook is a promise. Keep it, truthfully and completely."""
@@ -54,8 +54,8 @@ Someone is telling this to one person, late in the evening. They are not reading
 EXPLAIN = """WHEN THE BRIEF ASKS TO EXPLAIN SOMETHING
 People do not watch explanations, and they remember what happened to somebody. So never explain the subject: let it be the reason why something goes wrong for somebody we like. When the trouble is over, the viewer has understood it, and nobody has taught them.
 - Find the ONE thing about the subject that people get wrong. Leave out all the rest.
-- ACCURACY IS NON-NEGOTIABLE: the story MUST actually answer the core question accurately for the target age group (for example, why the sky is blue must mention that shorter blue light scatters more than red light in air, not just "the air wraps us"). A metaphor may show the mechanism, never replace it or contradict real science.
-- Never end an explainer with a false poetic claim (for example, "the dark stays outside so we stay warm").
+- ACCURACY IS NON-NEGOTIABLE: the story MUST actually answer the core question accurately for the target age group. A metaphor may show the real mechanism, never replace it or contradict real science.
+- Never end an explainer with a false poetic claim that contradicts the real reason.
 - Find the everyday moment where exactly this hurts, embarrasses or saves somebody. The subject acts, as a character with a face or through what it does.
 - Use one comparison at most, and only if it can be seen in the picture.
 - Not one sentence may be true for everybody ("people", "you can", "AI is"). Every sentence is about this one, on this day.
@@ -126,8 +126,8 @@ Throw away every story in which nobody wants anything, that lists facts or advic
 Then judge the rest as a bored person of 22 with the thumb on the screen: "stop" (do I stop?), "stay" (do I need to know the end?), "send" (whom do I send this to?), each from 1 to 10. Be harsh: 8 is rare. Choose the best.
 
 Answer with one JSON object:
-{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the first line, at most 9 words", "opening": "the first picture, in English", "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
-Write title, hook and plot in {language}{mix}."""
+{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture"}}, {{"hook": "option 2", "opening": "matching first picture"}}, {{"hook": "option 3", "opening": "matching first picture"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
+Write title, hook, hooks and plot in {language}{mix}."""
 
 
 def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), count=6):
@@ -157,12 +157,24 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
                      + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds. One or two other objects or places can be built if the story lives from them: describe them in the plot." + (" All stories are about the regular characters." if context.get("series") else " At least two of the stories are told by an object."))
     if explains(context):
         parts.append(EXPLAIN)
+    from . import learning
+    learned = learning.brief()
+    if learned:
+        parts.append(learned)
     parts.append(everyday.rules(language, context["mix"]))
     tell("Inventing stories")
     answer, _ = brains.ask(system, "\n\n".join(parts), images, tell, cancelled, need="concepts", craft=True)
     found = [c for c in answer["concepts"] if isinstance(c, dict) and str(c.get("hook") or "").strip() and str(c.get("plot") or "").strip()] if isinstance(answer["concepts"], list) else []
     if not found:
         raise StudioError("The language model returned no usable stories. Try again.")
+    for item in found:
+        raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+        if raw_hooks:
+            best_hook = pick_hook(raw_hooks)
+            if not best_hook["rejected"]:
+                item["hook"] = best_hook["hook"]
+                if best_hook["opening"]:
+                    item["opening"] = best_hook["opening"]
     best = answer.get("best")
     first = found[best - 1] if isinstance(best, int) and 1 <= best <= len(found) else None
 
@@ -183,18 +195,18 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
 
 
 JUDGE = """You are three people who have never met: a tired student in bed, a mother in a bus, and a film editor who has seen everything. You did not write these stories, and nobody will be hurt by the truth.
-For every story you first get only the first line and the first picture. Decide there: would the thumb stop? Then read the plot.
+For every story you first get its candidate first lines and matching first pictures (in "hooks", or "first_line"/"first_picture"). Pick the strongest non-generic hook number in "hook" (1-based) and decide there: would the thumb stop? Then read the plot.
 - "guess": what you expected to happen after the first line. If it is what happens, the story is predictable.
 - "wants": who wants what. If you cannot name it, write "nobody".
 - "lecture": true when it explains, advises or lists instead of letting something happen.
 - "points": 1 to 10. Above 7 only when you would send it to one certain person. At most 4 when "wants" is "nobody" or "lecture" is true.
 - "better": one sentence, the one change that would make this story stronger.
-Answer with one JSON object: {"verdicts": [{"n": 1, "guess": "...", "wants": "...", "lecture": false, "points": 5, "better": "..."}]}"""
+Answer with one JSON object: {"verdicts": [{"n": 1, "hook": 1, "guess": "...", "wants": "...", "lecture": false, "points": 5, "better": "..."}]}"""
 
 
 def _judged(ranked, tell, cancelled):
-    """Strangers judge the ideas, not the one who had them. Without an answer the order stays."""
-    listed = [{"n": n, "first_line": i.get("hook"), "first_picture": i.get("opening"), "plot": i.get("plot"), "last_lines": i.get("answer")} for n, i in enumerate(ranked, 1)]
+    """Strangers judge the ideas and pick each idea's best hook (no extra request). Without an answer the order stays."""
+    listed = [{"n": n, "first_line": i.get("hook"), "first_picture": i.get("opening"), "hooks": i.get("hooks") or [], "plot": i.get("plot"), "last_lines": i.get("answer")} for n, i in enumerate(ranked, 1)]
     tell("Three strangers choose the story")
     try:
         answer, _ = brains.ask(JUDGE, json.dumps(listed, ensure_ascii=False), (), tell, cancelled, need="verdicts")
@@ -203,23 +215,24 @@ def _judged(ranked, tell, cancelled):
     points = {}
     for verdict in answer["verdicts"] if isinstance(answer["verdicts"], list) else ():
         if isinstance(verdict, dict) and isinstance(verdict.get("points"), (int, float)) and verdict.get("n") in range(1, len(ranked) + 1):
+            item = ranked[verdict["n"] - 1]
             weak = verdict.get("lecture") is True or str(verdict.get("wants") or "").strip().lower() in ("nobody", "no one", "nothing", "")
             points[verdict["n"]] = min(verdict["points"], 4) if weak else verdict["points"]
-            ranked[verdict["n"] - 1]["better"] = str(verdict.get("better") or "")
+            item["better"] = str(verdict.get("better") or "")
+            raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+            pick_n = verdict.get("hook")
+            if isinstance(pick_n, int) and 1 <= pick_n <= len(raw_hooks):
+                chosen = raw_hooks[pick_n - 1]
+                if not generic_hook(chosen["hook"]):
+                    item["hook"] = str(chosen["hook"]).strip()
+                    if str(chosen.get("opening") or "").strip():
+                        item["opening"] = str(chosen["opening"]).strip()
     if len(points) < len(ranked):
         return ranked
     return [item for _, item in sorted(enumerate(ranked, 1), key=lambda pair: (-points[pair[0]], pair[0]))]
 
 
 ASKS = re.compile(r"\b(explain|explains|explaining|explainer|how (do|does|is|are|can|to|it)|what (is|are)|why (do|does|is|are)|difference between|teach|awareness|tips|facts? about|benefits? of|myth|understand|learn)\b|समझा|क्या है|कैसे|क्यों|అంటే ఏమిటి|ఎలా|ఎందుకు|விவரி|எப்படி|ஏன்", re.I)
-
-FACTUAL_TOPICS = re.compile(
-    r"\b(science|scientific|physics|chemistry|biology|astronomy|space|planet|earth|atmosphere|sky|light|wavelength|scatter\w*|gravity|energy|weather|climate|ocean|brain|dna|cell|atom|molecule|"
-    r"tech|technology|computer|software|hardware|internet|phone|battery|algorithm|code|coding|cyber|wifi|gps|"
-    r"ai|artificial intelligence|machine learning|llm|robot|neural|chatgpt|model|"
-    r"medical|medicine|health|nutrition|vitamin|tannin\w*|iron|disease|symptom|vaccine|study|research|journal|statistics?|percent)\b",
-    re.I,
-)
 
 SCIENCE_CLAIM = re.compile(
     r"\b(tannins?|absorption|molecules?|wavelengths?|scattering|atmosphere|photons?|gravity|electrons?|atoms?|neurons?|"
@@ -245,30 +258,18 @@ Read the user's question/brief and the story lines. Check:
 Answer with one JSON object:
 {"answered": true, "accurate": true, "missing": ["concise missing concept"], "issues": [{"claim": "exact line or claim", "problem": "what is wrong or misleading", "fix": "short plain-language correction"}], "correction": "one short plain-language sentence that fixes the biggest gap or error"}"""
 
-HOOKS = """You are a short-video hook editor.
-Given a story brief/plot, write 3 distinct opening hooks. Each hook must:
-- Be at most 9 plain words.
-- Open a specific question, contradiction, confession, or stake about someone.
-- Pair with a concrete opening visual understood in half a second without sound.
-- NEVER use generic openers ("Once upon a time", "One day", "Do you know why", "Did you know", "Have you ever wondered", "Hello everyone", "Today I will").
 
-Answer with one JSON object:
-{"hooks": [{"hook": "short opening line", "opening": "concrete first visual in English", "why": "why the thumb stops"}]}"""
-
-
-def factual_prompt(text):
-    """True when the user brief explicitly asks for an explanation or factual/science/tech/AI topic."""
+def factual_prompt(text, requested_genres=()):
+    """True when the user brief explicitly asks to explain something or requests a factual genre."""
     s = str(text or "").strip()
-    if not s:
-        return False
-    return bool(ASKS.search(s) or FACTUAL_TOPICS.search(s))
+    return bool((s and ASKS.search(s)) or any(g in FACTUAL for g in clean(requested_genres)))
 
 
 def guard_genres(chosen_genres, user_idea="", requested_genres=()):
     """Prevent non-factual drama prompts from leaking into science/tech/ai genres."""
     cleaned = clean(chosen_genres)
     requested = set(clean(requested_genres))
-    if requested or factual_prompt(user_idea):
+    if requested or factual_prompt(user_idea, requested_genres):
         return cleaned
     kept = [g for g in cleaned if g not in FACTUAL or g in requested]
     return kept or ["emotional"]
@@ -277,8 +278,7 @@ def guard_genres(chosen_genres, user_idea="", requested_genres=()):
 def guard_facts(facts, user_idea="", requested_genres=()):
     """Remove unrequested science/medical facts on pure fiction prompts. Returns (kept, dropped)."""
     items = [f for f in (facts or []) if isinstance(f, dict) and f.get("claim")]
-    requested = set(clean(requested_genres))
-    if factual_prompt(user_idea) or any(g in FACTUAL for g in requested):
+    if factual_prompt(user_idea, requested_genres):
         return items, []
     kept, dropped = [], []
     for f in items:
@@ -302,37 +302,21 @@ def _story_text(plan_or_concept):
 
 
 def fact_flags(plan_or_concept, context=None):
-    """Fast deterministic factual sanity checks for explainers (no LLM call)."""
+    """Fast deterministic factual sanity check for explainers (no hard-coded topic answers)."""
     ctx = context if isinstance(context, dict) else {}
     idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
-    text = _story_text(plan_or_concept)
-    low_idea = idea.lower()
-    low_text = text.lower()
     flags = []
-
-    if re.search(r"\bsky\b.*\bblue\b|\bblue\b.*\bsky\b", low_idea):
-        has_scatter = bool(re.search(r"\bscatter\w*|\bbounce\w*|\bspread\w*", low_text))
-        has_blue_short = bool(
-            re.search(r"\bshort\w*\s+(?:\w+\s+){0,2}(?:blue|wavelength\w*|light)\b", low_text)
-            or re.search(r"\bblue\s+(?:light|wavelength\w*)\s+(?:\w+\s+){0,4}(?:scatter\w*|bounce\w*|more)\b", low_text)
-            or re.search(r"\bblue\b.{0,30}\bmore\b.{0,20}\bred\b", low_text)
-        )
-        if not (has_scatter and has_blue_short):
-            flags.append("FACT. Explainer about why the sky is blue omits the core mechanism (shorter blue wavelengths scatter more than red light in air).")
-        if re.search(r"dark stays outside so we stay warm", low_text):
-            flags.append("FACT. Ending falsely claims the dark stays outside so we stay warm instead of explaining blue light scattering.")
-
     if explains({**ctx, "idea": idea}) and isinstance(plan_or_concept, dict):
         facts = plan_or_concept.get("facts")
         if facts is None and isinstance(plan_or_concept.get("idea"), dict):
             facts = plan_or_concept["idea"].get("facts")
-        if not facts and not factual_prompt(low_text):
-            flags.append("FACT. Explainer has no grounded factual claim or mechanism.")
+        if not facts:
+            flags.append("FACT. Explainer has no grounded factual claim in \"facts\".")
     return flags
 
 
 def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=lambda: False):
-    """Verify factual accuracy of an explainer via LLM plus deterministic red-flag checks."""
+    """Verify factual accuracy of an explainer via a fast model plus local grounded-claim check."""
     ctx = context if isinstance(context, dict) else {}
     idea = str(ctx.get("idea") or ((plan_or_concept.get("idea") or {}).get("text") if isinstance(plan_or_concept, dict) and isinstance(plan_or_concept.get("idea"), dict) else "") or "")
     local_flags = fact_flags(plan_or_concept, ctx)
@@ -343,7 +327,7 @@ def verify_facts(plan_or_concept, context=None, tell=lambda t: None, cancelled=l
     }
     tell("Checking facts")
     try:
-        answer, _ = brains.ask(FACT_CHECK, json.dumps(payload, ensure_ascii=False), (), tell, cancelled, need="answered")
+        answer, _ = brains.ask(FACT_CHECK, json.dumps(payload, ensure_ascii=False), (), tell, cancelled, need="answered", craft=False)
     except StudioError:
         return {"ok": not local_flags, "answered": None if not local_flags else False, "accurate": None if not local_flags else False, "missing": local_flags, "issues": [], "correction": local_flags[0] if local_flags else "", "skipped": True}
     answered = bool(answer.get("answered"))
@@ -411,18 +395,6 @@ def pick_hook(candidates):
     return {**best, "candidates": scored}
 
 
-def generate_hooks(idea, plot="", context=None, tell=lambda t: None, cancelled=lambda: False):
-    """Ask the LLM for 3 candidate hooks with matching visuals, then pick the best one."""
-    tell("Testing opening hooks")
-    prompt = json.dumps({"brief": str(idea or ""), "plot": str(plot or "")}, ensure_ascii=False)
-    try:
-        answer, _ = brains.ask(HOOKS, prompt, (), tell, cancelled, need="hooks")
-    except StudioError:
-        return None
-    raw = [h for h in (answer.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
-    return pick_hook(raw) if raw else None
-
-
 def explains(context):
     """Does the brief want something explained? Then the story has to carry it."""
     genres = context.get("genres") or (context.get("concept") or {}).get("genre") or []
@@ -450,7 +422,7 @@ You are watching this on your phone for the first time with NO backstory. Go thr
 Then write "retell": what happened, in one plain sentence. If that is hard, the story is not clear, and you make it simpler and clearer.
 Now repair for CLARITY, NOT by gutting the script. Keep most story lines as complete, natural spoken sentences of 6 to 12 words in English, Telugu, Hindi, or Tamil.
 NEVER delete WHO did WHAT, WHY it matters, or causal connectors ("because", "so", "but", "after", "when", "since").
-NEVER turn complete sentences into cryptic, verbless 2-word fragments (bad: "Swollen hands.", "Made during unpaid night shifts.", "Today, he left."). Allow at most ONE short dramatic punchline in the whole film, and NEVER two short fragments in a row.
+NEVER turn complete sentences into cryptic, verbless fragments (bad: "Swollen hands.", "Made during unpaid night shifts.", "Today, he left."). Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant ("He ran." and "No duck." are good; "Swollen hands." is bad).
 Cut filler words and stiff phrasing, and replace confusing leaps with plain everyday speech so a stranger watching once immediately understands what is literally happening in front of them.
 "shows" is what the picture shows with a line: make sure the words match what can actually be seen. Keep the words in quotation marks for the one who speaks them, and keep every word that stands after “On” in "shows", because the picture changes on it.
 Look longest at the first line (would a stranger need to know more?) and at the last two (do they answer the first line, in simple clear words, so that nothing more needs to be said?).

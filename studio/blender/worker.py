@@ -60,14 +60,15 @@ def main():
     if job.get("check"):
         from blender import check
         for one in job["check"]:
+            boxes = None if "name" in one else {}
             try:
-                wrong = check.part(one["name"], one["kind"], one["facts"]) if "name" in one else check.story(one["form"], one["cast"], job["width"], job["height"])
+                wrong = check.part(one["name"], one["kind"], one["facts"]) if "name" in one else check.story(one["form"], one["cast"], job["width"], job["height"], boxes_out=boxes)
             except Exception as fault:
                 import traceback
                 traceback.print_exc()
                 line = [f"line {t.lineno} of {Path(t.filename).name}" for t in traceback.extract_tb(fault.__traceback__)][-1]
                 wrong = [f"{type(fault).__name__}: {str(fault)[:300]} ({line})"]
-            say(checked=one["id"], wrong=wrong)
+            say(checked=one["id"], wrong=wrong, **({"boxes": boxes} if boxes else {}))
         return
     for shot in job["shots"]:
         began = time.monotonic()
