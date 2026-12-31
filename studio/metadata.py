@@ -420,12 +420,12 @@ def _is_grounded(phrase: str, grounded: set[str]) -> bool:
 
 
 def _text_is_grounded(text: str, grounded: set[str]) -> bool:
-    """Verify enhanced free-form text (title/hook/description) stays anchored in the story."""
+    """Require every meaningful token in enhanced free-form copy to be grounded in the story."""
     tokens = _extract_tokens(text)
-    if not tokens:
-        return False
-    hits = sum(1 for t in tokens if t in grounded or _normalize_tag(t) in grounded)
-    return hits >= 1 and (hits / len(tokens)) >= 0.25
+    return bool(tokens) and all(
+        token in grounded or _normalize_tag(token) in grounded
+        for token in tokens
+    )
 
 
 def build_metadata(
