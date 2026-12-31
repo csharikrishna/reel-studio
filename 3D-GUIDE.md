@@ -56,6 +56,23 @@ Beside `players`, a plan may have `sets` (wall, floor, rug, mirror and festival 
 
 **Walking** is rendered as 12 pictures a second, only around the figure. Give it to the one moment that matters: somebody arrives, somebody goes. It needs a wide or full shot.
 
+### Asset anchors, interactions, and routing modes
+
+- **Anchors & grounding:** Reusable props expose metadata (`studio/blender/things.py`: `asset_meta(name)`, `Thing.anchors` such as `grip`, `hold`, `top`, `base`, `lid`, `door`, `seat`, `surface`). Figures expose `Figure.anchors()` (`head`, `chest`, `hip`, `seat_contact`, `feet`, `hand_left`, `hand_right`, `hold_one_hand`, `hold_two_hand`). `kit.ground(handle, z=0.0)` snaps a handle's lowest mesh point to a surface.
+- **Materials:** `studio/blender/kit.py` provides lightweight, texture-free clay-stylized helpers: `ceramic()`, `glass()`, `metal()`, `cloth()`, `stone()`, `skin()`, and `wood()`.
+- **Supported interactions** (`action` on `people`/`then.people`, or `state` on `things`/`then.things`):
+  - `hold` — snap a prop to hand anchors
+  - `pick_up` / `put_down` — move a prop between ground/table surface and hand anchor
+  - `drop` — fall from hand anchor to ground with a small settle bounce
+  - `pass` — transfer a prop along an arc from one character to another (`to` optional)
+  - `open` / `close` — animate simple articulated props (`box`, `gift`, `book`, `laptop`, `fridge`, `oven`)
+  - `sit` / `stand` — grounded floor/chair contact or standing stance (cannot combine `sit` with `enters`/`leaves`)
+- **Unsupported interactions** (flagged by `stage.form()` and never silently faked): `fight`, `punch`, `kick`, `climb`, `swim`, `fly`, `drive`, `cook`, `pour`, `cut`, `break`, `smash`, `throw_catch`, `carry_person`, `ride`, `hug_lift`, `kiss`, `write`, `eat_bite`, `drink_sip`, `dance_partner`, `fold`, `tie`, `sew`.
+- **Hybrid routing (`stage.route_scene(form)` / `stage.route_info(form)`):**
+  - `hybrid_still` — default fast path: parallax still + blink/talk/expression/pose patches
+  - `object_anim` — simple physical prop transforms/states (`pick_up`, `put_down`, `drop`, `pass`, `open`, `close`, light/prop switch)
+  - `full_3d` — full-body `enters`/`leaves` walking/running sequences or custom `film` parts
+
 A wrong word is answered with all the right ones. `cmd /c STUDIO.bat parts` lists what the folder `parts` adds. `AGENTS.md` explains the other fields of a plan.
 
 **What makes these stories work**

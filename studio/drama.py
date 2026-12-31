@@ -15,7 +15,7 @@ LECTURE = re.compile(r"\b(people|humans|everyone|everybody|we all|most of us|you
 MORAL = re.compile(r"\b(superpower|great team|use (me|it|them|ai|this) (wisely|well)|real (magic|power|strength|goal)|be (kind|brave|yourself|careful)|the lesson|moral|always remember|never (forget|stop)|matters most|make a difference|so next time|that is why|it takes|together we|we make|in the end)\b", re.I)
 HAPPENED = re.compile(r"\b(was|were|had|did|said|asked|told|came|went|took|gave|saw|heard|found|lost|left|ran|fell|got|made|knew|thought|felt|held|kept|put|sat|stood|woke|broke|bought|brought|began|ate|hid|let|met|paid|sent|spoke|threw|wrote|\w{3,}ed)\b", re.I)
 WHEN = re.compile(r"\b(yesterday|last (night|week|month|year)|this morning|tonight|one (day|night|evening|morning)|every (night|morning|day|evening|sunday|year)|(on|last|until) (monday|tuesday|wednesday|thursday|friday|saturday|sunday)|minute \w+|at (six|seven|eight|nine|ten|eleven|twelve|midnight|noon)|then|years? ago|when i|the next)\b", re.I)
-LEADS = {"en": r"\b(but|so|then|until|because|instead|suddenly|again|still|yet|only then|too late)\b", "hi": r"(लेकिन|मगर|पर |तो |इसलिए|फिर|तभी|जब|अचानक|\bbut\b|\bso\b)", "te": r"(కానీ|కాని|అయితే|అందుకే|అప్పు|తర్వాత|తరువాత|ఇంకా|మళ్ళీ|మళ్లీ|ఇంతలో|రేపటి నుంచి|\bbut\b|\bso\b)", "ta": r"(ஆனா|அதனால|அப்புறம்|அப்போ|திடீர்|மறுபடி|\bbut\b|\bso\b)"}
+LEADS = {"en": r"\b(but|so|then|until|because|instead|suddenly|again|still|yet|only then|too late)\b", "hi": r"(लेकिन|मगर|पर |तो |इसलिए|फिर|तभी|जब|अचानक|क्योंकि|बल्कि|वरना|\bbut\b|\bso\b)", "te": r"(కానీ|కాని|అయితే|అందుకే|అప్పు|తర్వాత|తరువాత|ఇంకా|మళ్ళీ|మళ్లీ|ఇంతలో|రేపటి నుంచి|ఎందుకంటే|కాబట్టి|\bbut\b|\bso\b)", "ta": r"(ஆனா|அதனால|அப்புறம்|அப்போ|திடீர்|மறுபடி|ஏன்னா|அதனால்|ஆகையால்|\bbut\b|\bso\b)"}
 SMALL = set("the a an and but so then of to in on at for with from by is are was were be been am do does did has have had it its i me my you your he she we they his her our their this that these those not no yes just very too as if when who what why how all one two three will would can could said says out up down back again there here about into over than more most now still never ever only really every each own same who whom".split())
 NOT_A_THING = {"light", "watch", "book", "clock", "plate", "box", "sun", "moon", "star", "heart", "brain", "letter", "bill", "letters"}   # often meant in another way: "at six o'clock", "by heart"
 ABSENT = re.compile(r"\b(no|not|never|nothing|without|where|gone|lost|missing|if|whose|than|like|\w+n't)\b", re.I)
@@ -49,6 +49,122 @@ DANGLING_PARTICIPLE = re.compile(
     r"^\s*(made|built|carved|written|taken|given|found|lost|broken|spent|paid|saved|kept|left|done|sent|bought|brought|held|born)\b",
     re.I,
 )
+FILLER_ONLY_EN = re.compile(r"^\s*(um+|uh+|hmm+|er+|ah+|oh|well|anyway|so anyway|you know|actually|basically|like)\s*[.…?!]*\s*$", re.I)
+FILLER_ONLY_INDIC = re.compile(r"^\s*(హ్మ్+|హమ్+|हम्म+|उम्म+|ஹ்ம்+|ம்ம்+)\s*[.…?!।]*\s*$")
+ON_THE_NOSE_EN = re.compile(
+    r"^\s*(i am|i'm|we are|we're|he is|he's|she is|she's)\s+"
+    r"(holding|sitting|standing|walking|running|looking at|wearing|carrying|smiling|crying)\b",
+    re.I,
+)
+QUOTE_SPAN = re.compile(r'[\u201c"]([^\u201d"]*)[\u201d"]')
+
+
+def _is_indic(text, language="en"):
+    return language in ("te", "hi", "ta") or bool(re.search(r"[\u0900-\u0dff]", str(text or "")))
+
+
+def _normalize_name(name):
+    return re.sub(r"[^\w]+", "_", str(name or "")).strip("_").lower()
+
+
+def dialogue_context_issues(scene, speaker="", cast=None, language="en"):
+    """Deterministic validation of a scene's dialogue context and speaker presence.
+
+    Safe for English, Telugu, Hindi, and Tamil: English filler/visual-narration
+    rules are never applied to Indic scripts. Returns a list of issue strings.
+    """
+    if not isinstance(scene, dict):
+        return []
+    issues = []
+    who = _normalize_name(speaker or scene.get("speaker") or "")
+    say = " ".join(str(scene.get("say") or "").split())
+    lang = str(language or "en").lower()
+    cast_map = {_normalize_name(k): v for k, v in cast.items()} if isinstance(cast, dict) else None
+
+    # 1. Speaker existence & visual presence (all languages)
+    if who:
+        if cast_map is not None and who not in cast_map:
+            issues.append(f"DIALOGUE. Speaker “{who}” is not in cast.")
+        form = scene.get("stage") if isinstance(scene.get("stage"), dict) else None
+        if form and not form.get("film"):
+            visible = {_normalize_name(v) for v in _visible(form)}
+            if who not in visible:
+                issues.append(f"DIALOGUE. Speaker “{who}” speaks in this scene but is not visible in stage.")
+
+    # 2. Quote integrity (all languages)
+    if say:
+        open_curly, close_curly = say.count("\u201c"), say.count("\u201d")
+        straight = say.count('"')
+        if open_curly != close_curly or straight % 2 == 1:
+            issues.append(f"DIALOGUE. Unmatched quotation mark in “{say}”.")
+        quotes = [q.strip() for q in QUOTE_SPAN.findall(say)]
+        if any(not q for q in quotes):
+            issues.append(f"DIALOGUE. Empty quotation marks in “{say}”.")
+        spoken_parts = quotes if quotes else ([say] if who else [])
+        for part in spoken_parts:
+            if not part:
+                continue
+            if FILLER_ONLY_INDIC.match(part):
+                issues.append(f"DIALOGUE. Spoken line “{part}” is filler only.")
+            elif not _is_indic(part, lang):
+                if FILLER_ONLY_EN.match(part):
+                    issues.append(f"DIALOGUE. Spoken line “{part}” is filler only; reveal character, advance plot, or change a relationship.")
+                elif ON_THE_NOSE_EN.match(part) and len(part.split()) <= 8:
+                    issues.append(f"DIALOGUE. Spoken line “{part}” describes what the viewer already sees. Say what the character wants, hides, or feels instead.")
+    elif who:
+        issues.append(f"DIALOGUE. Speaker “{who}” has an empty spoken line.")
+    return issues
+
+
+def dialogue_plan_issues(plan, language="en"):
+    """Validate dialogue context and speaker presence across all scenes in a plan."""
+    if not isinstance(plan, dict):
+        return []
+    lang = str(plan.get("language") or language or "en").lower()
+    cast = plan.get("players") if isinstance(plan.get("players"), dict) else None
+    out = []
+    for idx, scene in enumerate(plan.get("scenes") or [], 1):
+        for issue in dialogue_context_issues(scene, cast=cast, language=lang):
+            out.append(f"Scene {idx}: {issue}")
+    return out
+
+
+def story_arc_summary(plan, language="en"):
+    """Deterministic summary of a plan's dramatic structure (backward-compatible diagnostic)."""
+    if not isinstance(plan, dict):
+        return {"has_engine": False, "has_hook": False, "has_turn": False, "has_payoff": False, "speaker_count": 0, "emotion_changes": 0, "motif_words": [], "language": str(language or "en")}
+    scenes = [s for s in plan.get("scenes") or [] if isinstance(s, dict)]
+    says = [" ".join(str(s.get("say") or "").split()) for s in scenes]
+    forms = [s.get("stage") if isinstance(s.get("stage"), dict) else {} for s in scenes]
+    lang = str(plan.get("language") or language or "en").lower()
+    first = says[0] if says else ""
+    ends = says[-2:] if says else []
+    count = len(scenes)
+    middle = scenes[count // 2:max(count - 1, count // 2 + 1)] if count >= 2 else []
+    pause = lambda s: s.get("pause") if isinstance(s.get("pause"), (int, float)) and not isinstance(s.get("pause"), bool) else 0
+    has_turn = any(pause(s) >= 0.4 or 0 < len(str(s.get("say") or "").split()) <= 3 or s.get("effect") in ("silence", "hit", "punch") or str(s.get("beat") or "") in ("turn", "quiet") for s in middle)
+    first_core = _core(first, says[1] if len(says) > 1 else "")
+    end_core = _core(*ends)
+    motif_words = sorted(first_core & end_core) if (first_core and end_core) else []
+    speakers = {_normalize_name(s.get("speaker")) for s in scenes if str(s.get("speaker") or "").strip()}
+    # Track face transitions as a proxy for emotional progression across staged scenes
+    face_seq = []
+    for f in forms:
+        people = [p for p in f.get("people") or [] if isinstance(p, dict)] if isinstance(f, dict) else []
+        if people:
+            face_seq.append(tuple(sorted((_normalize_name(p.get("who")), str(p.get("face") or "").lower()) for p in people)))
+    emotion_changes = sum(1 for a, b in zip(face_seq, face_seq[1:]) if a != b)
+    has_payoff = bool(motif_words or (len(forms) >= 2 and _returns(forms))) and not (len(says) >= 2 and _repeated_opening(first, says[-1]))
+    return {
+        "has_engine": bool(str(plan.get("engine") or "").strip()),
+        "has_hook": bool(first and len(first.split()) <= 10 and not (lang == "en" and GENERAL.search(first))),
+        "has_turn": has_turn,
+        "has_payoff": has_payoff,
+        "speaker_count": len(speakers),
+        "emotion_changes": emotion_changes,
+        "motif_words": motif_words[:8],
+        "language": lang,
+    }
 
 
 def _words(text):

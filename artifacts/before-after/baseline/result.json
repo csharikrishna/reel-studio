@@ -1,0 +1,31 @@
+{
+  "video": "H:\\reelstudio\\ReelStudio\\projects\\20261231-143939-the-stone-payment\\video.mp4",
+  "cover": "H:\\reelstudio\\ReelStudio\\projects\\20261231-143939-the-stone-payment\\cover.jpg",
+  "scenes": 8,
+  "ai_clips": 0,
+  "spent_usd": 0.0,
+  "voice": "gemini:Achird",
+  "took_seconds": 365,
+  "requests": {
+    "ok": 13,
+    "failed": 9,
+    "attempts": 22
+  },
+  "check": {
+    "seconds": 39.9,
+    "loudness_lufs": -15.1,
+    "peak_db": -1.1,
+    "voice_offset_ms": 5,
+    "megabytes": 23.7
+  },
+  "problems": [],
+  "notes": [
+    "Directed by Gemini, gemini-3.5-flash.",
+    "Story: The Barrier Stone. Gopal is sick of getting paid in worthless river rocks every morning. Today, he collects all fifty rocks in a heavy sack to dump them outside the man's home. He follows the customer down to the main road near his shop. There, he finds the man carefully laying the rocks into a neat protective wall around Gopal's outdoor kitchen. The wall keeps speeding truck dust off the clean cups.",
+    "New in your studio, built for this story: river stone.",
+    "New in your studio, built for this story: stone wall.",
+    "Watched without sound: 4 scenes were staged more clearly.",
+    "The story could be stronger. RHYTHM. Every line has 7 to 11 words. That sounds like reading aloud. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant (“He ran.” / “No duck.” is good; “Swollen hands.” is bad).",
+    "Duration check: video is 39.9s, -5.1s under the 45.0s target (expected 42.0-48.0s)."
+  ]
+}

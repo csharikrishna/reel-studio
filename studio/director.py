@@ -8,7 +8,7 @@ import re
 import cv2
 import numpy as np
 
-from . import brains, builder, dialogue, drama, everyday, packs, series as serial, stage, stage_guide, stories, voice
+from . import brains, builder, continuity, dialogue, drama, everyday, packs, series as serial, stage, stage_guide, stories, voice
 from .common import RUNTIME, SHAPES, StudioError, settings
 from .motion import load_photo
 from .plan import CAMERAS, EFFECTS, LANGUAGES, LOOKS, MUSIC, TEMPO
@@ -34,8 +34,8 @@ Someone who watches without sound must still understand the story.
 - "thread": one object, person or place that the eye can follow from the first to the last picture, and how it changes on the way.
 - Each picture shows what the words do NOT say: the cause, the consequence, a face, a hand, a detail from before or after. Never just the noun that was spoken.
 - The opening picture is the one you would put on a cinema poster. Something is already happening in it, and something in it is wrong, in danger or unexplained.
-- "shot": wide shows where we are, medium shows what happens, close shows what it means, detail shows something the viewer would have missed. Never the same twice in a row, and never three identical shots in a row.
-- After an important line or reveal, cut to a listener reaction shot before moving on. Use "effect": "punch" only on the single biggest reveal word (at most once or twice in a video). Vary angles, lighting and locations when the story turns so it never feels stuck on one static backdrop.
+- "shot": motivated by dramatic purpose — never random alternation, never the same twice in a row, and never three identical shots in a row. Use wide to establish a new place or time shift, medium/two-shot for interaction, close/extreme for emotion, hooks, turns, and endings, and detail for something the viewer would have missed.
+- Camera & eyeline: motivate low angle (authority, awe, triumph) and high angle (vulnerability, loneliness); keep consistent screen direction and eyelines across cuts; use camera moves with purpose (push_in for tension, pull_out for isolation/reveal, rise for hope, orbit for a turn). After an important line or reveal, cut to a listener reaction shot before moving on. Use "effect": "punch" only on the single biggest reveal word (at most once or twice in a video). Vary angles, lighting and locations when the story turns so it never feels stuck on one static backdrop.
 - "cast": if the same person appears in several pictures, describe them once: age, build, face, hair, skin tone, exact clothes. Set "cast": true in those scenes and write "the same woman" there, without describing her again. Otherwise "cast" is "".
 
 THE SPOKEN LINES ("say")
@@ -503,7 +503,7 @@ def problems(answer, c):
             found.append(f"Scene {n}: \"{word}\" is a word from books. People say: {people_say}.")
         if n == 1 and len(say.split()) > 11:
             found.append("Scene 1: the first line is too long to stop anyone. Use at most 9 words.")
-        if n == 1 and (FLAT.search(say) or stories.generic_hook(say)):
+        if n == 1 and (FLAT.search(say) or stories.generic_hook(say, c["language"])):
             found.append("Scene 1: the first line is a greeting, a topic or a general truth. Begin in the middle of the trouble, with a question the viewer must see answered.")
         if c["world"] == "3d":
             continue
@@ -524,6 +524,7 @@ def problems(answer, c):
             found.append(f"Scene {n}: \"motion\" is empty.")
     if c["world"] == "3d":
         found += stage_guide.faults(answer)
+        found += continuity.check_continuity(answer)[:3]
     spoken = sum(len(str(s.get("say") or "").split()) for s in scenes)
     room = (c["seconds"] - 3) * pace_of(c)
     if spoken > 1.25 * room:
@@ -708,8 +709,23 @@ def _estimate_seconds(answer, c):
     return total
 
 
+def _present_in_scene(scene):
+    """Return lowercase list of character names actually present in a scene's `stage.people`."""
+    form = scene.get("stage") if isinstance(scene.get("stage"), dict) else {}
+    out = []
+    for p in (form.get("people") or []):
+        if isinstance(p, dict) and p.get("who"):
+            who = str(p["who"]).strip().lower()
+            if who and who not in out:
+                out.append(who)
+    return out
+
+
 def _add_dialogue(answer, c, tell=lambda t: None, cancelled=lambda: False):
-    """When two characters meet and 0 lines are spoken by a non-narrator, ask once for 2 short lines."""
+    """When two characters meet and 0 lines are spoken by a non-narrator, ask once for 2 short lines.
+
+    Only assigns dialogue to characters ALREADY present in that scene's `stage.people` — never
+    invents unintroduced characters, never assigns off-screen speakers, and never adds filler."""
     if c["world"] != "3d":
         return answer
     cast = stage.players(answer.get("players"))[0]
@@ -717,7 +733,7 @@ def _add_dialogue(answer, c, tell=lambda t: None, cancelled=lambda: False):
     if len(cast) < 2:
         return answer
     narrator = _teller(answer, cast)
-    meetings = [n for n, s in enumerate(scenes, 1) if len([p for p in ((s.get("stage") or {}).get("people") or []) if isinstance(p, dict)]) >= 2]
+    meetings = [n for n, s in enumerate(scenes, 1) if len(_present_in_scene(s)) >= 2]
     if len(meetings) < 2:
         return answer
     non_narr = sum(1 for s in scenes if (sp := str(s.get("speaker") or "").strip().lower()) in cast and sp != narrator)
@@ -726,11 +742,24 @@ def _add_dialogue(answer, c, tell=lambda t: None, cancelled=lambda: False):
     other = [n for n in cast if n != narrator]
     if not other:
         return answer
+    # Only offer scenes where a non-narrator cast member is actually on screen.
+    eligible = []
+    for n, s in enumerate(scenes, 1):
+        present_other = [p for p in _present_in_scene(s) if p in cast and p != narrator]
+        if present_other:
+            eligible.append({"n": n, "say": s.get("say"), "present": present_other})
+    if not eligible:
+        return answer
     tell("Adding character dialogue")
-    lines_info = [{"n": n, "say": s.get("say"), "people": [p.get("who") for p in ((s.get("stage") or {}).get("people") or []) if isinstance(p, dict)]} for n, s in enumerate(scenes, 1)]
-    prompt = f"Pick two scenes and rewrite them so a non-narrator character ({', '.join(other)}) speaks their own short line in quotation marks. Return JSON: {{\"lines\": [{{\"n\": 2, \"speaker\": \"{other[0]}\", \"say\": \"...\"}}]}}.\n\nSCENES\n{json.dumps(lines_info, ensure_ascii=False)}"
+    prompt = (
+        f"Pick up to two scenes below and rewrite them so a character ALREADY PRESENT in that scene "
+        f"({', '.join(other)}) speaks one short, natural line in quotation marks that advances the story or reveals character. "
+        f"NEVER invent new characters and NEVER assign a speaker not listed in that scene's 'present' list. "
+        f"Return JSON: {{\"lines\": [{{\"n\": {eligible[0]['n']}, \"speaker\": \"{eligible[0]['present'][0]}\", \"say\": \"...\"}}]}}.\n\n"
+        f"SCENES\n{json.dumps(eligible, ensure_ascii=False)}"
+    )
     try:
-        reply, _ = brains.ask("You add two natural spoken lines for a supporting character. Answer JSON only.", prompt, (), tell, cancelled, need="lines", craft=False)
+        reply, _ = brains.ask("You add up to two natural spoken lines for an on-screen supporting character. Answer JSON only.", prompt, (), tell, cancelled, need="lines", craft=False)
     except StudioError:
         return answer
     fresh = json.loads(json.dumps(answer))
@@ -740,15 +769,27 @@ def _add_dialogue(answer, c, tell=lambda t: None, cancelled=lambda: False):
             continue
         idx = item.get("n")
         spk = str(item.get("speaker") or "").strip().lower()
-        say = str(item.get("say") or "").strip()
-        if isinstance(idx, int) and 1 <= idx <= len(fresh_scenes) and spk in cast and spk != narrator and say:
-            fresh_scenes[idx - 1]["speaker"] = spk
-            fresh_scenes[idx - 1]["say"] = _calm(say)
+        say = _calm(str(item.get("say") or "").strip())
+        if not (isinstance(idx, int) and 1 <= idx <= len(fresh_scenes) and spk in cast and spk != narrator and say):
+            continue
+        target = fresh_scenes[idx - 1]
+        present_here = _present_in_scene(target)
+        if spk not in present_here:
+            continue  # reject off-screen or unintroduced speaker assignment
+        old_spk, old_say = target.get("speaker", ""), target.get("say", "")
+        target["speaker"] = spk
+        target["say"] = say
+        bad = drama.dialogue_context_issues(target, speaker=spk, cast=cast, language=c["language"])
+        if bad:
+            target["speaker"], target["say"] = old_spk, old_say
     return fresh
 
 
 def _fit_length(answer, c, tell=lambda t: None, cancelled=lambda: False):
-    """If estimated length after polish is > 4 s off target, make one short request to add or cut one scene."""
+    """Audio/pause-aware length fit: adjusts optional pauses BEFORE ever considering cutting a scene.
+
+    Never cuts a necessary plot beat (hook, turn/climax, or ending) solely from a word-count estimate.
+    When `studio.timing.reconcile_timing` exists, delegates timing adjustment guidance safely."""
     if c.get("auto") or c.get("world") != "3d":
         return answer
     scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
@@ -771,17 +812,46 @@ def _fit_length(answer, c, tell=lambda t: None, cancelled=lambda: False):
                 fresh["scenes"] = fresh_scenes
         except StudioError:
             return answer
-    else:
-        tell("Cutting one scene for length")
-        prompt = f"The story is about {est:.0f}s but needs about {c['seconds']}s. Pick ONE middle scene number (2 to {len(fresh_scenes) - 1}) that can be cut without breaking the plot. Return JSON: {{\"cut\": 4}}."
-        try:
-            reply, _ = brains.ask("You tighten a short film by removing one scene. Answer JSON only.", prompt, (), tell, cancelled, need="cut", craft=False)
-            cut_n = reply.get("cut")
-            if isinstance(cut_n, int) and 2 <= cut_n <= len(fresh_scenes) - 1:
+        return fresh
+    # Over target: FIRST try audio-aware pause/rest trimming via studio.timing before cutting any scene.
+    reconciled = False
+    try:
+        from . import timing as _timing
+        pace = max(pace_of(c), 0.5)
+        tempo = TEMPO[c["tempo"]]
+        approx_durs = [len(str(s.get("say") or "").split()) / pace + _pause(s.get("pause")) + tempo["lead"] + tempo["rest"] for s in fresh_scenes]
+        rec = _timing.reconcile_timing(fresh_scenes, approx_durs, c["seconds"], tempo=c["tempo"])
+        if isinstance(rec, dict):
+            fresh_scenes = _timing.apply_reconciliation(fresh_scenes, rec)
+            fresh["scenes"] = fresh_scenes
+            reconciled = True
+    except (ImportError, TypeError, ValueError):
+        pass
+    if not reconciled:
+        for idx, s in enumerate(fresh_scenes):
+            p = _pause(s.get("pause"))
+            if p > 0.0:
+                s["pause"] = round(max(0.0, p - 0.35), 2)
+    est_after = _estimate_seconds(fresh, c)
+    if est_after - c["seconds"] <= 4.0:
+        return fresh
+    # Only ask to cut a middle scene if trimming optional pauses still leaves it > 4s over target.
+    tell("Tightening one optional scene for length")
+    prompt = (
+        f"The story is about {est_after:.0f}s even after trimming optional pauses, and needs about {c['seconds']}s. "
+        f"If one middle scene (2 to {len(fresh_scenes) - 1}) is genuinely redundant, return {{\"cut\": N}}. "
+        f"If EVERY scene is a necessary plot beat, return {{\"cut\": null}} so nothing essential is lost."
+    )
+    try:
+        reply, _ = brains.ask("You tighten a short film without ever cutting a necessary plot beat. Answer JSON only.", prompt, (), tell, cancelled, need="cut", craft=False)
+        cut_n = reply.get("cut")
+        if isinstance(cut_n, int) and 2 <= cut_n <= len(fresh_scenes) - 1:
+            beat = str(fresh_scenes[cut_n - 1].get("beat") or "").lower()
+            if beat not in ("hook", "turn", "climax", "answer", "last", "payoff"):
                 del fresh_scenes[cut_n - 1]
                 fresh["scenes"] = fresh_scenes
-        except StudioError:
-            return answer
+    except StudioError:
+        return fresh
     return fresh
 
 

@@ -149,10 +149,10 @@ class Figure:
         self.hip, self.shoulder, self.head_z, self.width, style, hair, clothes, top, bottom = TYPES[row]
         self.adult = self.hip > 0.8
         self.style, self.clothes = look.get("hair_style") or style, look.get("clothes") or clothes
-        self.skin = clay(SKIN.get(look.get("skin"), SKIN["wheat"]), 0.55, 0.04, 18, soft=0.35)
+        self.skin = kit.skin(SKIN.get(look.get("skin"), SKIN["wheat"]), 0.54, 0.04, soft=0.36)
         self.hair = clay(HAIR.get(look.get("hair"), HAIR[hair]), 0.45, 0.35, 26, stretch=(6, 6, 1))
-        self.top = clay(COLOURS.get(look.get("colour"), COLOURS[top]), 0.85, 0.22, 34)
-        self.bottom = clay(COLOURS.get(look.get("second"), COLOURS[bottom] if not (self.clothes == "dress" and look.get("colour")) else COLOURS[look["colour"]] if look["colour"] in COLOURS else COLOURS[bottom]), 0.85, 0.22, 34)
+        self.top = kit.cloth(COLOURS.get(look.get("colour"), COLOURS[top]), 0.86, 0.22, 34, sheen=0.40)
+        self.bottom = kit.cloth(COLOURS.get(look.get("second"), COLOURS[bottom] if not (self.clothes == "dress" and look.get("colour")) else COLOURS[look["colour"]] if look["colour"] in COLOURS else COLOURS[bottom]), 0.86, 0.22, 34, sheen=0.38)
         self.cream, self.shoe = clay((0.72, 0.66, 0.58), 0.9, 0.12, 8), clay((0.05, 0.028, 0.018), 0.5, 0.1)
         defaults = {"grandpa": ["glasses", "moustache"], "grandma": ["glasses", "bindi"], "woman": ["bindi"], "man": ["moustache"]}.get(kind, [])
         if isinstance(look.get("extras"), list):
@@ -496,6 +496,26 @@ class Figure:
                 spots[f"hand{s}"] = hand
                 spots[f"elbow{s}"] = (s * 0.56, (root[1] + hand[1]) / 2 + 0.16, (root[2] + hand[2]) / 2 - 0.06)
         return spots, (0.13 if run else 0.045) * abs(math.sin(phase if run else phase + math.pi / 2))
+
+    def anchors(self):
+        """Local-space interaction anchors computed from the current pose spots."""
+        spots = getattr(self, "spots", None) or self.points("stand")
+        lift = getattr(self, "lift", 0.0)
+        hl = tuple(spots.get("hand-1", (-0.35, -0.5, self.shoulder + lift - 0.45)))
+        hr = tuple(spots.get("hand1", (0.35, -0.5, self.shoulder + lift - 0.45)))
+        mid = tuple((a + b) * 0.5 for a, b in zip(hl, hr))
+        hip_z = self.hip + lift
+        return {
+            "head": (0.0, -0.03, self.head_z + lift),
+            "chest": (0.0, -0.35, (self.shoulder + hip_z) * 0.5 + 0.15),
+            "hip": (0.0, 0.0, hip_z),
+            "seat_contact": (0.0, 0.0, hip_z - 0.08),
+            "feet": (0.0, 0.0, 0.0),
+            "hand_left": hl,
+            "hand_right": hr,
+            "hold_one_hand": (hl[0], hl[1] - 0.12, hl[2]),
+            "hold_two_hand": (mid[0], mid[1] + 0.02, mid[2]),
+        }
 
     def reach(self, run=False):
         """Half the length of a step."""

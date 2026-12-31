@@ -224,7 +224,7 @@ class Scene:
             name = form.get("what")
             if name not in things.THINGS:
                 continue
-            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in things.BURNING)), face=form.get("face"), tall=form.get("tall"))
+            thing = things.Thing(name, form.get("colour") or "", bool(form.get("on", name in things.BURNING)), face=form.get("face"), tall=form.get("tall"), state=form.get("state"))
             thing.form, thing.size = form, float(form.get("size") or 1.0) * (1.25 if form.get("at") == "table" and thing.height < 0.7 else 1.0)
             thing.handle.scale = (thing.size,) * 3
             self.props.append(thing)
@@ -808,20 +808,35 @@ class Scene:
                 out["actors"].append(again._act(folder, f"b{number}", samples, actor, actor.form))
             return out
         moving = [a for a in self.actors if later[a.name] is not a.form]
+        prop_states = {t.get("what"): t.get("state") for t in then.get("things") or [] if t.get("state") in ("open", "closed")}
+        state_props = [p for p in self.props if p.name in prop_states and p.name in things.OPENABLE]
+        # Build any interaction transform specs (drop, pick_up, put_down, pass) from then.people actions.
+        interactions = self._interaction_specs(then, later)
+        watch_extra = [part for p in state_props for part in kit.family(p.handle)] + [part for spec in interactions for part in kit.family(spec["obj"].handle)]
         patch_samples = max(samples // 2, 12) if samples > 12 else samples
         for step in range(1, STEPS + 1):
             t = step / STEPS
-            t = t * t * (3 - 2 * t)
-            self._watch = [part for a in moving for part in a.moving()]
+            eased = t * t * (3 - 2 * t)
+            self._watch = [part for a in moving for part in a.moving()] + watch_extra
             before = self._corners(self._watch)
 
-            def set_all(t=t):
+            def set_all(t=t, eased=eased):
                 for a in moving:
-                    a.apply(later[a.name], blend=a.form, t=t)
+                    a.apply(later[a.name], blend=a.form, t=eased)
+                for p in state_props:
+                    target = prop_states[p.name]
+                    amt = eased if target == "open" else 1.0 - eased
+                    p.set_state(target, amount=amt)
+                for spec in interactions:
+                    self._step_interaction(spec, t, eased)
             picture = self.patch(folder, f"then{step}", patch_samples, before + getattr(self, "_whole", []), set_all)
             self._whole = before + getattr(self, "_whole", [])
             if picture:
                 out["steps"].append(picture)
+        for p in state_props:
+            p.set_state(prop_states[p.name])
+        for spec in interactions:
+            self._step_interaction(spec, 1.0, 1.0)
         tell()
         for number, actor in enumerate(self.actors):
             state = later[actor.name]
@@ -832,6 +847,86 @@ class Scene:
             actor.apply(state)
             out["actors"].append(self._act(folder, f"b{number}", samples, actor, state))
         return out
+
+    def _anchor_world(self, actor, key="hold_one_hand"):
+        """World-space position of an actor's named interaction anchor."""
+        bpy.context.view_layer.update()
+        if actor.person:
+            local = actor.figure.anchors().get(key, (0.0, -0.5, 1.0))
+            return actor.handle.matrix_world @ Vector(local)
+        return actor.home + Vector((0.0, -0.2, actor.tall() * 0.5))
+
+    def _interaction_specs(self, then, later):
+        """Prepare deterministic prop-transform specs for drop, pick_up, put_down, and pass actions."""
+        specs = []
+        for change in then.get("people") or []:
+            action = change.get("action")
+            who = change.get("who")
+            actor = self.names.get(who)
+            if not actor or action not in ("drop", "pick_up", "put_down", "pass"):
+                continue
+            prop_name = change.get("holds") or actor.form.get("holds") or change.get("target")
+            if not prop_name:
+                continue
+            # Prefer an existing held prop on the actor, else a matching scene prop.
+            obj = actor.held.get(prop_name) if actor.person else None
+            if obj is None:
+                obj = next((p for p in self.props if p.name == prop_name), None)
+            if obj is None and prop_name in things.THINGS:
+                obj = things.Thing(prop_name, change.get("holds_colour") or actor.form.get("holds_colour") or "", False)
+                big = things.HAND.get(prop_name, 0.8)
+                obj.handle.scale = (big,) * 3
+                obj.size = big
+                self.props.append(obj)
+            if obj is None:
+                continue
+            bpy.context.view_layer.update()
+            start = obj.handle.matrix_world.translation.copy()
+            # Detach from parent while preserving world transform so interpolation is smooth.
+            obj.handle.parent = None
+            obj.handle.location = start
+            if action == "drop":
+                end = Vector((start.x, start.y, self.ground))
+                arc = 0.0
+            elif action == "put_down":
+                surface_z = 1.12 + self.ground if self.table else self.ground
+                surface_y = -0.95 if self.table else actor.home.y - 0.85
+                end = Vector((actor.home.x, surface_y, surface_z))
+                arc = 0.14
+            elif action == "pick_up":
+                end = self._anchor_world(actor, "hold_two_hand")
+                arc = 0.18
+            elif action == "pass":
+                target_name = change.get("to")
+                receiver = self.names.get(target_name) or next((a for a in self.actors if a is not actor), None)
+                if receiver is None:
+                    continue
+                end = self._anchor_world(receiver, "hold_two_hand")
+                arc = 0.32
+            else:
+                continue
+            specs.append({"action": action, "obj": obj, "start": start, "end": end, "arc": arc})
+        return specs
+
+    @staticmethod
+    def _step_interaction(spec, t, eased):
+        """Interpolate a prop's world transform for one animation step."""
+        action = spec["action"]
+        start, end, arc = spec["start"], spec["end"], spec["arc"]
+        if action == "drop":
+            # Gravity-like fall with a small contact bounce near the ground.
+            if t < 0.78:
+                u = (t / 0.78) ** 2
+                pos = start.lerp(end, u)
+            else:
+                b = (t - 0.78) / 0.22
+                pos = Vector((end.x, end.y, end.z + 0.14 * math.sin(b * math.pi)))
+            spec["obj"].handle.location = pos
+            spec["obj"].handle.rotation_euler = (0.35 * eased, 0.0, 0.0)
+        else:
+            pos = start.lerp(end, eased)
+            pos.z += arc * math.sin(eased * math.pi)
+            spec["obj"].handle.location = pos
 
 
 RATE = 12                       # pictures per second of a film, like real clay animation

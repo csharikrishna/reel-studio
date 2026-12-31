@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-from . import ai, brains, cloud, dialogue, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
+from . import ai, brains, cloud, continuity, dialogue, enlarge, little, metadata as meta_mod, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, thumbnail as thumb_mod, timing as timing_mod, voice
 from .common import FPS, RATE, SHAPES, Cancelled, StudioError, fingerprint, run_ffmpeg, settings, write_json
 
 GOES_ON = re.compile(r"^(and|but|so|because|then|or|కానీ|అందుకే|మరి|అప్పుడు|और|लेकिन|इसलिए|फिर|पर|ஆனா|அதனால|அப்புறம்)\b", re.I)  # this line continues the last one
@@ -198,7 +198,23 @@ def make(folder, tell=None, cancelled=None):
             dur_ok, dur_note = check_duration(total, float(target_seconds))
             if not dur_ok and dur_note:
                 notes.append(dur_note)
+            if speech:
+                speech_durs = [len(speech[i][0]) / RATE if i in speech else 0.0 for i in range(len(plan["scenes"]))]
+                word_timings = [timeline[i]["words"] for i in range(len(plan["scenes"]))]
+                rec = timing_mod.reconcile_timing(plan["scenes"], speech_durs, float(target_seconds), tempo=plan["tempo"], word_timings=word_timings)
+                if rec.get("status") in ("over_target", "under_target"):
+                    for rn in rec.get("notes") or []:
+                        if rn not in notes:
+                            notes.append(rn)
         except (TypeError, ValueError):
+            pass
+    if has_stage:
+        try:
+            for ci in continuity.check_continuity(raw_head)[:3]:
+                msg = f"Continuity: {ci}"
+                if msg not in notes:
+                    notes.append(msg)
+        except Exception:
             pass
 
     progress.stage(0.26, 0.32)
@@ -229,6 +245,11 @@ def make(folder, tell=None, cancelled=None):
         cover = folder / "cover.jpg"
         run_ffmpeg("-ss", f"{min(1.6, total / 3):.2f}", "-i", draft, "-frames:v", 1, "-q:v", 3, "-update", 1, cover)
         draft.replace(output)
+        thumb_path = cover
+        try:
+            thumb_path = thumb_mod.build_thumbnail(output, folder, plan=raw_head, timeline=timeline, title=plan.get("title"))
+        except Exception as exc:
+            notes.append(f"Thumbnail selection fell back to cover.jpg: {exc}")
     finally:
         draft.unlink(missing_ok=True)
         for shot in {id(s): s for scene in shots for _, s in scene}.values():
@@ -238,11 +259,17 @@ def make(folder, tell=None, cancelled=None):
     raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
     req_counts = (raw.get("idea") or {}).get("requests") if isinstance(raw.get("idea"), dict) else None
     result = {
-        "video": str(output), "cover": str(cover), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
+        "video": str(output), "cover": str(cover), "thumbnail": str(thumb_path), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
         "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began),
         **({"requests": req_counts} if req_counts else {}),
         "check": facts, "problems": problems, "notes": notes,
     }
+    try:
+        meta = meta_mod.build_metadata(raw, result=result, timeline=timeline, thumbnail_path=str(thumb_path))
+        meta_path = meta_mod.write_metadata(folder, meta)
+        result["metadata"] = str(meta_path)
+    except Exception as exc:
+        notes.append(f"Metadata generation skipped: {exc}")
     if raw.get("series"):
         from . import series
         series.remember(raw["series"], raw)

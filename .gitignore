@@ -3,6 +3,8 @@ runtime/
 
 # Generated videos, project caches, and renders
 projects/
+artifacts/before-after/**/*.mp4
+artifacts/before-after/**/cache/
 
 # Local secrets & user settings (API keys live here — never commit!)
 settings.json

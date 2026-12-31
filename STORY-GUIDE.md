@@ -4,9 +4,11 @@ For everybody who writes a `plan.json`: you, or an assistant such as Antigravity
 
 ## 1. Fill in this sentence before the first line
 
-> **WHO** wants **WHAT** today, **BUT** …, **SO** …, **BUT** …, **UNTIL** …
+> **WHO** wants **WHAT** today, and what they are afraid to lose (**STAKES**), **BUT** …, **SO** …, **BUT** …, **UNTIL** …
 
 A boy wants his lost duck, **but** the robot he asks has never seen it, **so** it guesses, very sure, **but** every guess is wrong, **until** grandmother looks and the boy asks the one right question.
+
+Arc: **setup → conflict → escalation → turning point → climax → payoff**. Plant one small motif (an object, gesture, or phrase) early and bring it back changed at the end so the central dramatic question is resolved.
 
 If nobody wants anything, it is not a story yet, however true and clever the lines are. Put the sentence into the plan as `"engine"`.
 
@@ -41,6 +43,8 @@ The right column is `my-stories/i-lied-to-a-little-boy.json`. Take only the one 
   ```
   What stands in quotation marks is said by the speaker, the rest by the narrator. Without quotation marks the whole line is the speaker's. Two to four such lines in a video are enough. `"narrator": "bot"` at the top says that one of the players tells the story: then both are the same voice. `"voices": {"raju": "story:6"}` chooses a voice by hand.
 - `"acting"` says how the line is said, and changes with the feeling.
+- **Every line of dialogue does a job**: reveal character, advance the plot, or change a relationship. Never describe what the viewer can already see on screen, and never add filler lines.
+- **Multilingual stories** (Telugu, Hindi, Tamil, English): keep everyday spoken speech with natural English code-switched words in English letters. English-only filler and fragment checks are never applied to Indic scripts.
 
 ## 5. Words and pictures
 

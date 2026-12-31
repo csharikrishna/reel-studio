@@ -1,5 +1,6 @@
 """What the director has to know to stage a story in the 3D studio. The lists come from stage.py, so they always fit."""
 import json
+import re
 
 from . import stage
 
@@ -45,10 +46,12 @@ The pictures come from a 3D studio with clay figures. You do not describe a pict
 
 STAGING WELL
 - The picture tells what the words leave out. "She was fine." while she hides her face is a story. "She was sad." with a sad face is a caption.
-- What is named must be seen: when the line says "his phone", the phone is in his hand. Keep visual staging literal — never narrate fine body details (like "swollen hands") that 3D clay cannot show. When the line speaks of a feeling, show what the feeling does.
+- What is named must be seen: when the line says "his phone", the phone is in his hand. Keep visual staging literal — never narrate fine body details (like "swollen hands") or unsupported physical actions (like kneeling, crawling, climbing, or vehicles driving through an indoor room) that 3D clay cannot show. When the line speaks of a feeling, show what the feeling does.
 - A listener is as strong as a speaker: during an important sentence show the face of the one who hears it.
 - For a joke: the words stay calm and polite, the picture shows the disaster. The change comes ON the last word.
-- Reaction shots: after an important line or event happens to one character, cut to a close or medium face of the listener who hears it.
+- Motivated camera choices (never random alternation): use `wide`/`far` to establish a new place or time shift; `medium`/two-shot for interaction and tension between characters; `close`/`extreme` for inner emotion, key decisions, hooks, turns, and endings; reaction shots right after important dialogue; `low` angle for awe, authority, or triumph; `high` angle for vulnerability or loneliness; and keep consistent eyelines (`left` looking `right`, `right` looking `left`).
+- Keep camera movement meaningful: `push_in` for rising tension or realization, `pull_out` for isolation or reveal, `slide_left`/`slide_right` for observation, `rise` for hope or scale, `orbit` for a pivotal turn.
+- Keep cross-scene continuity tight: preserve character positions, screen direction, weather, and prop ownership across unbroken scenes in the same place and time.
 - Vary angles, lighting, and places as the feeling turns: do not leave the camera on the same angle, light, and backdrop for every scene. Keep one main place when the story stays there, or move to another place when the plot moves.
 - Use "effect": "punch" sparingly on the single biggest reveal or turn word (at most once or twice in a video), never on ordinary lines.
 - The first scene is a face or a strange sight, close, in strong light. The last scene comes back to the first place or the first shot, and something in it is different now.
@@ -73,6 +76,56 @@ SAMPLE = {
 
 def example():
     return "EXAMPLE OF THE STAGING (parts of a funny story told by an old alarm clock: learn the form, invent something else)\n" + json.dumps(SAMPLE, ensure_ascii=False)
+
+
+_INDOOR_PLACES = {"bedroom", "living", "kitchen", "classroom", "office", "shop"}
+_VEHICLE_PASS_RE = re.compile(r"\b(truck|bus|car|train|van|lorry|scooter|motorbike|auto|rickshaw)\s+(passed|drove|rushed|honked|rolled|stopped|pulled up|zoomed|came)\b|\b(passed|drove)\s+by\s+in\s+a\s+(truck|bus|car|auto|van)\b", re.I)
+_UNSUPPORTED_POSE_RE = re.compile(r"\b(dropped to (his|her|their) knees|fell to (his|her|their) knees|on (his|her|their) knees|knelt|kneeling|crawled|crawling|collapsed on the floor|climbed (up|onto|the)|swam across|flying through|somersault)\b", re.I)
+_SEATED_POSES = {"sit", "sit_hold", "sit_wave", "sit_hide", "sit_think", "sit_cheer", "chair", "chair_hold", "chair_type", "chair_think", "chair_cheer"}
+_HANDS_BUSY_POSES = {"hide", "sleep", "crossed"}
+_PASS_VERB_RE = re.compile(r"\b(handed|passed|gave)\s+(him|her|them|me|it|the)\b", re.I)
+_RISE_MOVE_RE = re.compile(r"\b(stood up|jumped up|ran away|walked out|sprinted)\b", re.I)
+
+
+def semantic_issues(scene, form, cast, number=1):
+    """Validate requested physical actions against what the 3D stage can actually depict.
+
+    Never invents unsupported Blender fields; flags contradictory or impossible staging honestly."""
+    if not isinstance(scene, dict) or not isinstance(form, dict) or form.get("film"):
+        return []
+    issues = []
+    spoken_text = f"{scene.get('say') or ''} {scene.get('roman') or ''}".lower()
+    place = str(form.get("place") or "").lower()
+    people = [p for p in (form.get("people") or []) if isinstance(p, dict)]
+    then = form.get("then") if isinstance(form.get("then"), dict) else {}
+    then_people = [p for p in (then.get("people") or []) if isinstance(p, dict)]
+
+    # 1. Vehicle passing inside an indoor room.
+    if place in _INDOOR_PLACES and _VEHICLE_PASS_RE.search(spoken_text):
+        issues.append(f"Scene {number}: describes a vehicle passing inside indoor place {place!r} (move to 'street' or adjust the line).")
+
+    # 2. Unsupported ground/acrobatic poses (kneeling, crawling, climbing, etc.).
+    m_pose = _UNSUPPORTED_POSE_RE.search(spoken_text)
+    if m_pose:
+        issues.append(f"Scene {number}: action {m_pose.group(0)!r} is not supported by the 3D clay rig (use sit, crouch/hide, stand, or walk).")
+
+    # 3. Sitting/standing contradiction without a `then` pose transition.
+    has_then_pose = any(p.get("pose") for p in then_people)
+    if people and not has_then_pose and _RISE_MOVE_RE.search(spoken_text):
+        if all(str(p.get("pose") or "") in _SEATED_POSES for p in people):
+            issues.append(f"Scene {number}: line says someone stood up or ran, but all staged characters remain seated without a 'then' pose change.")
+
+    # 4. Holding an object while hands are hidden/asleep/crossed.
+    for p in people:
+        if p.get("holds") and str(p.get("pose") or "") in _HANDS_BUSY_POSES:
+            issues.append(f"Scene {number}: {p.get('who', 'character')} holds {p['holds']!r} while in pose {p.get('pose')!r}, which hides or occupies their hands.")
+
+    # 5. Passing/handing an object with only one character in frame (or no prop present).
+    if _PASS_VERB_RE.search(spoken_text):
+        if len(people) < 2 and not any(p.get("enters") or p.get("leaves") for p in people):
+            issues.append(f"Scene {number}: line describes handing/passing an object, but fewer than 2 characters are staged in the scene.")
+
+    return issues
 
 
 def faults(answer):
@@ -157,6 +210,7 @@ def faults(answer):
             found.append(f"Scene {number}: names a shop but place is {place!r}.")
         if re.search(r"\b(school|classroom)\b", spoken_text) and place not in ("classroom", "playground"):
             found.append(f"Scene {number}: names \"school\" but place is {place!r} (use classroom or playground).")
+        found += semantic_issues(scene, sform, cast, number=number)
     narrator = str(answer.get("narrator") or answer.get("narrator_is") or "").strip().lower()
     if narrator in cast and scenes:
         seen_n = visible_in[narrator]

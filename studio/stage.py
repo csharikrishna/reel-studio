@@ -51,6 +51,12 @@ DECOR = {"diwali": "marigolds, lights, rangoli and small oil lamps", "christmas"
          "holi": "splashes and heaps of colour", "eid": "crescent and lanterns", "independence": "orange, white and green flags", "new_year": "warm lights and balloons"}
 COMING = ("walk", "run")
 THING_SPOTS = ("left", "right", "front", "back", "table", "sky")
+OPENABLE = ("box", "gift", "book", "laptop", "fridge", "oven")
+PROP_STATES = ("open", "closed")
+SUPPORTED_ACTIONS = ("hold", "pick_up", "put_down", "drop", "pass", "open", "close", "sit", "stand")
+UNSUPPORTED_ACTIONS = ("fight", "punch", "kick", "climb", "swim", "fly", "drive", "cook", "pour", "cut", "break", "smash", "throw_catch", "carry_person", "ride", "hug_lift", "kiss", "write", "eat_bite", "drink_sip", "dance_partner", "fold", "tie", "sew")
+OBJECT_ANIM_ACTIONS = ("pick_up", "put_down", "drop", "pass", "open", "close")
+ROUTING_MODES = ("hybrid_still", "object_anim", "full_3d")
 MOST = 3                                # people in one picture
 FILMS = {}
 CORE = {"PEOPLE": PEOPLE, "ALIVE": ALIVE, "THINGS": THINGS, "HELD": HELD, "PLACES": PLACES, "POSES": POSES, "MOVES": MOVES}
@@ -212,6 +218,18 @@ def form(raw, cast, where="stage"):
                 faults.append(f"{where}: {name}: look {look!r} does not exist. Use {', '.join(LOOKS)}, or the name of somebody or something in the picture.")
         if isinstance(item.get("on"), bool):
             out["on"] = item["on"]
+        if item.get("action") not in (None, ""):
+            act = str(item["action"]).strip().lower()
+            if act in SUPPORTED_ACTIONS:
+                out["action"] = act
+            elif act in UNSUPPORTED_ACTIONS:
+                faults.append(f"{where}: {name}: action {act!r} is not supported in 3D (supported: {', '.join(SUPPORTED_ACTIONS)}).")
+            else:
+                faults.append(f"{where}: {name}: action {act!r} does not exist. Use one of: {', '.join(SUPPORTED_ACTIONS)}.")
+        if item.get("to") not in (None, ""):
+            out["to"] = re.sub(r"[^\w]+", "_", str(item["to"])).strip("_").lower()
+        if item.get("target") not in (None, ""):
+            out["target"] = str(item["target"]).strip().lower()
         return out
 
     clean = {"place": choose(raw.get("place"), PLACES, "place", "plain"), "time": choose(raw.get("time"), TIMES, "time", "day"), "weather": choose(raw.get("weather"), WEATHER, "weather", "clear"),
@@ -244,6 +262,13 @@ def form(raw, cast, where="stage"):
                     entry[field] = value
             if isinstance(item.get("on"), bool):
                 entry["on"] = item["on"]
+            if item.get("state") not in (None, ""):
+                st = choose(item.get("state"), PROP_STATES, f"{what}: state")
+                if st:
+                    if what not in OPENABLE:
+                        faults.append(f"{where}: {what} does not support open/close state (openable: {', '.join(OPENABLE)}).")
+                    else:
+                        entry["state"] = st
             if isinstance(item.get("size"), (int, float)):
                 entry["size"] = min(max(float(item["size"]), 0.4), 2.5)
             clean["things"].append(entry)
@@ -269,7 +294,22 @@ def form(raw, cast, where="stage"):
         changed = [p for p in changed if p and len(p) > 1 and p["who"] in names]
         if changed:
             change["people"] = changed
-        lit = [{"what": t["what"], "on": t["on"]} for t in then.get("things") or [] if isinstance(t, dict) and t.get("what") in names and isinstance(t.get("on"), bool)] if isinstance(then.get("things"), list) else []
+        lit = []
+        for t in then.get("things") or [] if isinstance(then.get("things"), list) else ():
+            if not isinstance(t, dict) or t.get("what") not in names:
+                continue
+            step = {"what": t["what"]}
+            if isinstance(t.get("on"), bool):
+                step["on"] = t["on"]
+            if t.get("state") not in (None, ""):
+                st = choose(t.get("state"), PROP_STATES, f"then: {t['what']}: state")
+                if st:
+                    if t["what"] not in OPENABLE:
+                        faults.append(f"{where}: then: {t['what']} does not support open/close state (openable: {', '.join(OPENABLE)}).")
+                    else:
+                        step["state"] = st
+            if len(step) > 1:
+                lit.append(step)
         if lit:
             change["things"] = lit
         if change:
@@ -279,9 +319,101 @@ def form(raw, cast, where="stage"):
         if one.get("leaves") and clean.get("then"):
             faults.append(f"{where}: {one['who']} cannot leave in a scene that has a \"then\". Let the change happen in the scene before.")
             one.pop("leaves")
+        if one.get("action") == "sit" and (one.get("enters") or one.get("leaves")):
+            faults.append(f"{where}: {one['who']}: action \"sit\" cannot be combined with enters/leaves.")
+            one.pop("action", None)
+    # Semantic validation for physical interaction actions across base people and then.people.
+    thing_names = {t["what"] for t in clean["things"]}
+    people_by_name = {p["who"]: p for p in clean["people"]}
+    for phase_name, p_list in (("people", clean["people"]), ("then", (clean.get("then") or {}).get("people") or [])):
+        for one in p_list:
+            act = one.get("action")
+            if not act:
+                continue
+            who = one["who"]
+            base_p = people_by_name.get(who, {})
+            prop = one.get("holds") or base_p.get("holds") or one.get("target")
+            if act == "pass":
+                target_person = one.get("to")
+                if len(clean["people"]) < 2:
+                    faults.append(f"{where}: {who}: action \"pass\" requires at least 2 people in the scene.")
+                elif target_person and target_person not in people_by_name:
+                    faults.append(f"{where}: {who}: action \"pass\" target {target_person!r} is not in the scene.")
+                if not prop:
+                    faults.append(f"{where}: {who}: action \"pass\" requires a prop in \"holds\" or \"target\".")
+            elif act in ("pick_up", "put_down", "drop", "hold"):
+                if not prop and not thing_names:
+                    faults.append(f"{where}: {who}: action {act!r} requires a prop in \"holds\" or \"things\".")
+            elif act in ("open", "close"):
+                if prop and prop not in OPENABLE:
+                    faults.append(f"{where}: {who}: action {act!r} is not supported on {prop!r} (openable: {', '.join(OPENABLE)}).")
+                elif not prop and not (thing_names & set(OPENABLE)):
+                    faults.append(f"{where}: {who}: action {act!r} requires an openable prop ({', '.join(OPENABLE)}).")
     if clean["shot"] in ("close", "extreme") and any(one.pop(k, None) for one in clean["people"] for k in ("enters", "leaves")):
         faults.append(f"{where}: walking is not seen in a close-up. Use the shot wide or full.")
     return clean, faults
+
+
+def asset_capabilities(name):
+    """Pure-Python capability summary for a prop or player type (no Blender import required)."""
+    key = str(name or "").strip().lower()
+    return {
+        "name": key,
+        "holdable": key in HELD,
+        "openable": key in OPENABLE,
+        "sittable": key == "chair",
+        "alive": key in ALIVE,
+        "is_person": key in PEOPLE,
+    }
+
+
+def route_info(form):
+    """Capability-aware rendering route metadata for a stage form.
+
+    Returns {"mode": "hybrid_still"|"object_anim"|"full_3d", "reasons": [...], "interactions": [...], "unsupported": [...]}.
+    - "hybrid_still": fast parallax still + blink/talk/expression/pose patches.
+    - "object_anim": simple physical prop transforms/states (open/close/drop/pick_up/put_down/pass/light switch).
+    - "full_3d": genuine full-body walking/running sequences or custom film parts.
+    """
+    form = form if isinstance(form, dict) else {}
+    reasons, interactions, unsupported = [], [], []
+    if form.get("film"):
+        return {"mode": "full_3d", "reasons": [f"film:{form['film']}"], "interactions": [], "unsupported": []}
+    for p in form.get("people") or ():
+        if isinstance(p, dict):
+            if p.get("enters"):
+                reasons.append(f"{p.get('who')}:enters:{p['enters']}")
+            if p.get("leaves"):
+                reasons.append(f"{p.get('who')}:leaves:{p['leaves']}")
+            act = str(p.get("action") or "").strip().lower()
+            if act in UNSUPPORTED_ACTIONS:
+                unsupported.append(f"{p.get('who')}:{act}")
+            elif act in OBJECT_ANIM_ACTIONS:
+                interactions.append(f"{p.get('who')}:{act}")
+    then = form.get("then") if isinstance(form.get("then"), dict) else {}
+    for p in then.get("people") or ():
+        if isinstance(p, dict):
+            act = str(p.get("action") or "").strip().lower()
+            if act in UNSUPPORTED_ACTIONS:
+                unsupported.append(f"{p.get('who')}:{act}")
+            elif act in OBJECT_ANIM_ACTIONS:
+                interactions.append(f"{p.get('who')}:{act}")
+    for t in then.get("things") or ():
+        if isinstance(t, dict):
+            if t.get("state") in PROP_STATES:
+                interactions.append(f"{t.get('what')}:{t['state']}")
+            elif isinstance(t.get("on"), bool):
+                interactions.append(f"{t.get('what')}:switch")
+    if reasons:
+        return {"mode": "full_3d", "reasons": reasons, "interactions": interactions, "unsupported": unsupported}
+    if interactions:
+        return {"mode": "object_anim", "reasons": interactions, "interactions": interactions, "unsupported": unsupported}
+    return {"mode": "hybrid_still", "reasons": ["still+patches"], "interactions": [], "unsupported": unsupported}
+
+
+def route_scene(form):
+    """Return the capability-aware rendering route for a stage form: 'hybrid_still' | 'object_anim' | 'full_3d'."""
+    return route_info(form)["mode"]
 
 
 def check_visibility(actors_boxes, prop_boxes=(), margin=0.02, top_safe=0.0):

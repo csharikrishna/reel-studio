@@ -35,9 +35,28 @@ def parts(say, speaker):
     return [(who, text) for who, text in [*out, (False, say[last:].strip())] if re.search(r"\w", text)]
 
 
-def spoken(text):
-    """What the voice reads: without quotation marks, and never ending in a colon, which sounds like a mistake."""
-    return re.sub(r"\s+", " ", re.sub(r"[“”\"„«»]", "", text)).strip().rstrip(":,;").strip()
+def spoken(text, language="en"):
+    """What the voice reads: without quotation marks, and never ending in a colon, which sounds like a mistake.
+
+    Uses ``voice.prepare_spoken_text`` for multilingual / code-switch cleanup without
+    mutating the display caption text.
+    """
+    cleaned = re.sub(r"\s+", " ", re.sub(r"[“”\"„«»]", "", text)).strip().rstrip(":,;").strip()
+    return voice.prepare_spoken_text(cleaned, language) if cleaned else ""
+
+
+def character_identity(name, player_info, assigned_voice, pitch=1.0):
+    """Compact deterministic voice identity summary for a recurring character."""
+    kind = (player_info or {}).get("type") or name
+    sex, _ = _sound_of(kind)
+    return {
+        "name": name,
+        "type": kind,
+        "sex": sex,
+        "voice": assigned_voice,
+        "pitch": round(float(pitch), 3),
+        "provider": voice.maker(assigned_voice),
+    }
 
 
 def _sound_of(kind):
