@@ -828,18 +828,8 @@ class StageShot(motion.PhotoShot):
             if not count:
                 return None, 0
             k = 0.5 - 0.5 * np.cos(2 * np.pi * (t + 0.3) / 3.2)
-            if count == 1:
-                alpha = float(_soft(k))
-                return (0, alpha) if alpha > 0.02 else (None, 0)
-            pos = _soft(k) * (count - 1)
-            low = min(int(pos), count - 1)
-            frac = pos - low
-            if low == 0 and k < 0.02:
-                return None, 0
-            # Soft alpha blending between consecutive slow/breathe patches (no hard integer pops).
-            pick = min(low + (1 if frac > 0.5 else 0), count - 1)
-            alpha = float(_soft(k * 1.4)) if pick == 0 else float(0.45 + 0.55 * _soft(1.0 - abs(frac - 0.5) * 2.0))
-            return pick, alpha
+            level = int(round(_soft(k * 1.3 - 0.15) * count))  # opaque in-between pictures, never half-transparent double faces
+            return (level - 1, 1.0) if level else (None, 0)
         plans = {"cycle": ((0, 0.24), (None, 0.20), (0, 0.24), (None, 1.1)), "swing": ((0, 0.15), (None, 0.07), (1, 0.15), (None, 0.07), (0, 0.15), (None, 0.07), (1, 0.15), (None, 0.55)), "quick": ((0, 0.14), (None, 0.12), (0, 0.14), (None, 0.12), (0, 0.14), (None, 0.42)),
                  "shiver": ((0, 0.07), (None, 0.07)), "hop": ((None, 0.35), (0, 0.07), (1, 0.17), (0, 0.07), (None, 0.12), (0, 0.07), (1, 0.17), (0, 0.07), (None, 0.7)), "search": ((None, 0.5), (0, 0.85), (None, 0.22), (1, 0.85), (None, 0.4))}
         steps = plans.get(order)
@@ -848,11 +838,7 @@ class StageShot(motion.PhotoShot):
         at = (t - 0.3) % sum(s for _, s in steps) if t > 0.3 else 1e9
         for number, length in steps:
             if at < length:
-                if number is None or not count:
-                    return None, 0
-                ramp = min(length * 0.25, 0.08)
-                strength = float(_soft(min(at, length - at) / ramp)) if (order in ("cycle", "swing", "search", "hop") and ramp > 0) else 1.0
-                return min(number, count - 1), strength
+                return (min(number, count - 1), 1.0) if number is not None and count else (None, 0)
             at -= length
         return None, 0
 

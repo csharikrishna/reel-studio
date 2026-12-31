@@ -19,10 +19,10 @@ SPREAD = 2 * math.tan(math.atan(SENSOR / 2 / LENS))   # height of the view at di
 
 # How somebody moves while the scene lasts: a list of changes to the pose, and the order they are shown in
 MOVES = {
-    "nod": ([{"head": (0.16, 0, 0)}], "cycle"), "shake": ([{"head": (0, 0.26, 0)}, {"head": (0, -0.26, 0)}], "swing"), "tilt": ([{"head": (0, 0, a)} for a in (0.025, 0.05, 0.075, 0.10, 0.125)], "slow"),
+    "nod": ([{"head": (0.16, 0, 0)}], "cycle"), "shake": ([{"head": (0, 0.26, 0)}, {"head": (0, -0.26, 0)}], "swing"), "tilt": ([{"head": (0, 0, round(0.125 * i / 9, 4))} for i in range(1, 10)], "slow"),
     "talk": ([{"mouth": "open"}], "speech"), "laugh": ([{"head": (-0.10, 0, 0), "mouth": "open", "up": 0.05}], "quick"), "tremble": ([{"head": (0.0, 0.035, 0.0)}], "shiver"),
     "wave": ([{"hand": (0.20, 0, 0.06)}, {"hand": (-0.16, 0, 0.10)}], "swing"), "jump": ([{"up": 0.16}, {"up": 0.34}], "hop"), "look_around": ([{"head": (0, -0.42, 0), "look": (-1, 0)}, {"head": (0, 0.42, 0), "look": (1, 0)}], "search"),
-    "type": ([{"hands": (0.03, 0, 0.07)}], "quick"), "breathe": ([{"up": a} for a in (0.009, 0.018, 0.027)], "slow"), "bounce": ([{"up": 0.09}], "cycle"), "": ([], ""),
+    "type": ([{"hands": (0.03, 0, 0.07)}], "quick"), "breathe": ([{"up": round(0.027 * i / 5, 4)} for i in range(1, 6)], "slow"), "bounce": ([{"up": 0.09}], "cycle"), "": ([], ""),
 }
 # Somebody who speaks: half open, open, and open with a small nod. The voice decides which one is seen.
 SPEAK = [{"mouth": "half"}, {"mouth": "open"}, {"mouth": "open", "head": (0.075, 0.03, 0.0)}]
