@@ -1,7 +1,10 @@
 # Dependency Graph & Coupling Audit — Reel Studio
 
-> **Scope:** Read-only AST audit of all 57 Python files under `studio/` (46 files) and `studio/blender/` (11 files).  
-> **Commit:** `refactor/architecture-maintainability` @ `6920744`  
+> **Scope:** Read-only AST audit of all 57 Python files under `studio/` (46 files) and `studio/blender/` (11 files) at baseline commit `6920744`.
+> **Post-refactor note (`refactor/architecture-maintainability`):** Five modules were extracted (`studio/voice_acting.py`, `studio/voice_align.py`, `studio/mastering.py`, `studio/director_checks.py` [domain validation], and `studio/blender/interactions.py`). `tests/test_architecture.py` enforces **0 top-level cycles** and allowlists the exact **3 legacy lazy-import SCCs**:
+> 1. `studio.ai`, `studio.hardware`, `studio.install`, `studio.little`
+> 2. `studio.blender.extra`, `studio.blender.scene`
+> 3. `studio.dialogue`, `studio.library`, `studio.parts`, `studio.plan`, `studio.stage`, `studio.voice`, `studio.voice_acting` *(included via `from .plan import TEMPO`)*
 > **Tooling:** AST analyzer run with `runtime\env\Scripts\python.exe`
 
 ---

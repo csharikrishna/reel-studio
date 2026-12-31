@@ -22,13 +22,13 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 
 | Dimension | Before (`6920744`) | After (`refactor/architecture-maintainability`) |
 |---|---|---|
-| `studio/voice.py` | Mixed acting, emotion profiles, text prep, provider calls, quota cooldowns, silence splitting, and phoneme alignment (950 lines) | Reduced by **458 lines**; delegates to `studio/voice_acting.py` and `studio/voice_align.py` with full re-exports |
-| `studio/pipeline.py` | Mixed pipeline orchestration with FFmpeg true-peak mastering and duration checks (839 lines) | Reduced by **~74 net lines**; delegates to `studio/mastering.py` with full re-exports |
-| `studio/director.py` | Mixed LLM prompting/orchestration with pure validation/cleaning helpers (1,181 lines) | Reduced to **920 lines**; delegates pure checks/cleaners to `studio/director_checks.py` with full re-exports |
-| `studio/blender/scene.py` | Mixed rigging/layout/camera/rendering with prop custody & interaction state machine (1,194 lines) | Reduced by **~209 net lines**; delegates prop ownership/interactions to `studio/blender/interactions.py` |
+| `studio/voice.py` | Mixed acting, emotion profiles, text prep, provider calls, quota cooldowns, silence splitting, and phoneme alignment (950 physical lines) | **517 physical lines** (**-433 net**); delegates to `studio/voice_acting.py` (260 lines) and `studio/voice_align.py` (219 lines) with full re-exports |
+| `studio/pipeline.py` | Mixed pipeline orchestration with FFmpeg true-peak mastering and duration checks (839 physical lines) | **765 physical lines** (**-74 net**); delegates to `studio/mastering.py` (93 lines) with full re-exports |
+| `studio/director.py` | Mixed LLM prompting/orchestration with pure validation/cleaning helpers (1,181 physical lines) | **946 physical lines** (**-235 net**); delegates domain checks/cleaners to `studio/director_checks.py` (300 lines) with full re-exports |
+| `studio/blender/scene.py` | Mixed rigging/layout/camera/rendering with prop custody & interaction state machine (1,194 physical lines) | **985 physical lines** (**-209 net**); delegates prop ownership/interactions to `studio/blender/interactions.py` (252 lines) |
 | `studio/server.py` | Unlocked `Studio.jobs` access in `cancel()`/`_work()` and unguarded `int(Content-Length)` | `Studio.jobs` guarded by `self.lock`; invalid/negative `Content-Length` returns HTTP `400` |
 | Validation consistency | `stories.explains()` duplicated `factual_prompt()`; `stage_guide.faults()` re-read raw `scene["stage"]`; `director._fit_length()` imported private `timing._is_protected_scene` | Unified via `factual_prompt()`, normalized `form` reuse, and public `timing.is_protected_scene()` |
-| Architecture guardrails | No automated `bpy` isolation, cycle, leaf-boundary, or doc-link tests | `tests/test_architecture.py` (stdlib-only, CI-ready, 4/4 passing) |
+| Architecture guardrails | No automated `bpy` isolation, cycle, leaf-boundary, or doc-link tests | `tests/test_architecture.py` (stdlib-only, CI-ready, **13/13** passing incl. fixture tests & lazy-SCC allowlist) |
 | Documentation | Stale counts in `README.md`, stale status in `docs/RENDER-OPTIMIZATION.md`, missing `docs/architecture/` & `docs/TESTING.md` | Accurate counts, updated status, `docs/architecture/` + ADR-0001 + `docs/TESTING.md` |
 
 ---
@@ -47,9 +47,14 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 
 ## D. Architecture Improvements & Dependency Guardrails
 
-- **Zero imports** from `pipeline`, `server`, `stage`, `director`, or `blender` inside leaf/pure modules (`common`, `text`, `net`, `mastering`, `voice_acting`, `voice_align`, `director_checks`).
-- **Zero `bpy`/`bmesh`/`mathutils`/`bpy_extras` imports** outside `studio/blender/`.
-- **Zero top-level circular imports** across all `studio.*` modules (enforced by `tests/test_architecture.py`).
+- **Leaf module purity:** Zero imports from `pipeline`, `server`, `stage`, `director`, or `blender` inside leaf/extracted modules (`common`, `text`, `net`, `mastering`, `voice_acting`, `voice_align`).
+- **Domain validation boundary:** `director_checks.py` is classified as a **domain validation module** (allowed deps: `continuity`, `drama`, `everyday`, `stage`, `stage_guide`, `stories`, `plan`; forbidden from importing `pipeline`, `server`, `director`, `blender`, `brains`, or `voice`).
+- **Zero `bpy`/`bmesh`/`mathutils`/`bpy_extras` imports** outside `studio/blender/` (verified recursively across `studio/**/*.py`).
+- **Zero top-level circular imports** across all `studio/**/*.py` (including `studio/blender/`), enforced by `tests/test_architecture.py`.
+- **Known legacy lazy-import SCCs** (3 allowlisted in `tests/test_architecture.py` via `KNOWN_LEGACY_LAZY_SCCS`):
+  1. `studio.ai`, `studio.hardware`, `studio.install`, `studio.little`
+  2. `studio.blender.extra`, `studio.blender.scene`
+  3. `studio.dialogue`, `studio.library`, `studio.parts`, `studio.plan`, `studio.stage`, `studio.voice`, `studio.voice_acting` *(via `from .plan import TEMPO`)*
 - **Zero circular imports** between `studio/blender/scene.py` and `studio/blender/interactions.py`.
 
 ---
@@ -74,11 +79,13 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 
 ## F. Test Evidence (Run After All Integrations)
 
+> **Remediation note:** During the remediation pass, only `tests/test_architecture.py` (**13/13** passing) was re-run by `docs_guard`. The table below reflects the previous integration run; coordinator will update with final remediation suite results after all workers complete.
+
 | Command | Exit | Result |
 |---|---:|---|
 | `runtime\env\Scripts\python.exe -m compileall -q studio parts scripts` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\basics.py` | `0` | PASS (53 checks) |
-| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**4/4**) |
+| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**13/13**, re-run in remediation) |
 | `runtime\env\Scripts\python.exe tests\test_blender_interactions.py` | `0` | SKIP (`bpy` not in app venv) |
 | `runtime\env\Scripts\python.exe tests\test_cast_and_direction.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_fact_accuracy.py` | `0` | PASS |

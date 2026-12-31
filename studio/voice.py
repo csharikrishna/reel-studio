@@ -18,9 +18,15 @@ from .brains import key as service_key
 from .common import MODELS, RATE, Cancelled, StudioError, fingerprint, run_ffmpeg, settings
 from .net import ServiceError
 from .plan import TEMPO
+from . import voice_align as _voice_align
 from .voice_acting import (
+    _ABBR_EN,
     _EMOTION_PATTERNS,
     _EMOTION_PROFILES,
+    _INDIC_RANGE,
+    _LANG_TAG,
+    _SCRIPT_JOIN_LR,
+    _SCRIPT_JOIN_RL,
     _mood,
     _short,
     map_performance,
@@ -40,7 +46,6 @@ from .voice_align import (
     match_words,
     sounds,
     split,
-    time_words,
 )
 
 logger = logging.getLogger(__name__)
@@ -457,6 +462,11 @@ def _reader():
         from kokoro_onnx.tokenizer import Tokenizer
         _tokens = Tokenizer()
     return _tokens
+
+
+def time_words(text, audio):
+    """Word times for speech that came without them, routing English phonemes through ``voice._phonemes``."""
+    return _voice_align.time_words(text, audio, phonemize=_phonemes)
 
 
 def _phonemes(text, language):

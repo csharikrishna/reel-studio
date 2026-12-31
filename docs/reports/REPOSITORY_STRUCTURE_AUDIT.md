@@ -1,4 +1,6 @@
-# Repository Structure Audit
+# Repository Structure Audit (`6920744` Pre-Refactor Snapshot)
+
+> **Historical baseline snapshot:** Captured at `6920744b07a141a9cacbcbe29027daa01c25a650` *before* the `refactor/architecture-maintainability` extractions. See [ARCHITECTURE_UPGRADE_FINAL.md](ARCHITECTURE_UPGRADE_FINAL.md) for post-refactor metrics.
 
 Snapshot date: `2026-12-31`  
 Branch: `refactor/architecture-maintainability` (HEAD `6920744b07a141a9cacbcbe29027daa01c25a650`)  

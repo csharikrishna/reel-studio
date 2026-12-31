@@ -19,7 +19,7 @@ BANNED = re.compile(
     re.I,
 )
 FAREWELL = re.compile(
-    r" (the moral|because in the end|never forget|follow (me|us|for)|subscribe|like and|share this|thanks for|what do you think|comment below) ",
+    r"\b(the moral|because in the end|never forget|follow (me|us|for)|subscribe|like and|share this|thanks for|what do you think|comment below)\b",
     re.I,
 )
 FLAT = re.compile(

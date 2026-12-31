@@ -217,10 +217,10 @@ def interaction_specs(scene, then, later):
             end = Vector((actor.home.x, surface_y, surface_z))
             arc = 0.14
         elif action == "pick_up":
-            end = anchor_world(scene, actor, "hold_two_hand")
+            end = scene._anchor_world(actor, "hold_two_hand")
             arc = 0.18
         else:  # pass
-            end = anchor_world(scene, receiver, "hold_two_hand")
+            end = scene._anchor_world(receiver, "hold_two_hand")
             arc = 0.32
         specs.append({"action": action, "prop": prop_name, "actor": actor, "prev_owner": prev_owner, "receiver": receiver, "obj": obj, "start": start, "end": end, "arc": arc})
 

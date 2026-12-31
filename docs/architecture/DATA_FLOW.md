@@ -14,7 +14,7 @@ flowchart TD
     IMG --> PIPE
     PIPE --> REND["render.py (captions, cuts, SFX, music) + mastering.py"]
     REND --> QA["quality.py + metadata.py + thumbnail.py"]
-    QA --> OUT["projects/<folder>/video.mp4, cover.jpg, result.json"]
+    QA --> OUT["projects/<folder>/video.mp4, cover.jpg, thumbnail.jpg, story_metadata.json, story.json, result.json"]
 ```
 
 ## Key Data Contracts
