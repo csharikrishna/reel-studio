@@ -40,7 +40,7 @@ INLINE_CODE_RE = re.compile(r"`[^`]*`")
 INLINE_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 REF_DEF_RE = re.compile(r"^\s*\[([^\]]+)\]:\s*(\S+)")
 REF_USE_RE = re.compile(r"!?\[([^\]]+)\]\[([^\]]*)\]")
-REF_SHORTCUT_RE = re.compile(r"!?\[([^\]]+)\](?!\s*(?:\(|\[))")
+REF_SHORTCUT_RE = re.compile(r"(?<!\])!?\[([^\]]+)\](?!\s*(?:\(|\[))")
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 
 
@@ -489,15 +489,20 @@ class TestArchitectureGuardrailFixtures(unittest.TestCase):
             (root / "guide.md").write_text(
                 "# Guide\n\n"
                 "Full [this][missing-ref] and collapsed [missing collapsed][].\n"
+                "Broken destination [this][broken target].\n"
                 "Valid [case check][  GUIDE   LINK ] and [guide link][].\n"
-                "Shortcut [guide link] and ordinary [bracketed text].\n\n"
-                "[Guide Link]: target.md\n",
+                "Shortcut [guide link] and [broken shortcut]. Ordinary [bracketed text].\n\n"
+                "[Guide Link]: target.md\n"
+                "[Broken Target]: missing-target.md\n"
+                "[Broken Shortcut]: missing-shortcut.md\n",
                 encoding="utf-8",
             )
             broken = check_markdown_links(root)
-            self.assertEqual(len(broken), 2, broken)
+            self.assertEqual(len(broken), 4, broken)
             self.assertTrue(any("missing-ref" in item for item in broken), broken)
             self.assertTrue(any("missing collapsed" in item for item in broken), broken)
+            self.assertEqual(sum("missing-target.md" in item for item in broken), 1, broken)
+            self.assertEqual(sum("missing-shortcut.md" in item for item in broken), 1, broken)
 
 
 
