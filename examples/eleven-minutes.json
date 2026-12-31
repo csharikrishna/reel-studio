@@ -166,21 +166,30 @@
    "strong": "side"
   },
   {
-   "say": "Minute six. He writes: yummy. He has not tasted me.",
+   "say": "Minute six. He writes: “Yummy.” He has not tasted me.",
    "acting": "icy",
    "stage": {
     "place": "restaurant",
     "time": "day",
-    "shot": "close",
+    "shot": "medium",
     "people": [
      {
+      "who": "arjun",
+      "at": "left",
+      "face": "smirk",
+      "pose": "hold",
+      "holds": "phone"
+     },
+     {
       "who": "dosa",
+      "at": "right",
       "face": "angry",
-      "does": "tremble"
+      "look": "arjun"
      }
     ]
    },
-   "strong": "yummy"
+   "strong": "yummy",
+   "speaker": "arjun"
   },
   {
    "say": "Minute nine. I can't feel my edges.",
@@ -227,7 +236,7 @@
    "strong": "grandmother"
   },
   {
-   "say": "She said: eat. It is hot only once.",
+   "say": "“Eat. It is hot only once.”",
    "acting": "strict and warm",
    "stage": {
     "place": "restaurant",
@@ -242,7 +251,8 @@
      }
     ]
    },
-   "strong": "once"
+   "strong": "once",
+   "speaker": "ammamma"
   },
   {
    "say": "Crunch.",
@@ -282,5 +292,6 @@
    "strong": "Best"
   }
  ],
- "end": {}
+ "end": {},
+ "narrator": "dosa"
 }

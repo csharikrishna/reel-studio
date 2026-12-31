@@ -59,6 +59,8 @@ Each 3D video is defined declaratively as JSON with these sections:
 - **Check before rendering:** `check-plan` runs `studio/blender/check.py` to build geometry without ray-tracing, measuring bounding boxes to catch cut-off faces, floating/covered eyes, or misplaced props in seconds.
 - **Lookbooks (`--look`):** Generates a single contact sheet (`runtime/looks/<name>.jpg`) with fast preview renders of every scene.
 - **Incremental caching:** Rendered 3D scene frames are fingerprinted and cached inside the project directory; editing one scene only re-renders that scene.
+- **Writing (`stories.py`, `director.py`, `drama.py`):** ideas → strangers choose → script → plot check and at most two repairs → a bored listener shortens the lines → the silent test. The best free Gemini model does the writing (five or six requests a story, out of some twenty a day); fast models do the rest and take over when it is used up.
+- **Dialogue (`dialogue.py`):** a line is divided at its quotation marks, every voice reads its part, and the loudness of the voice moves the mouth 24 times a second between four rendered positions.
 - **Automatic faces (`studio/blender/model.py`):** rays from the front find the largest even area of any model, and eyes and mouth then follow the real surface.
 - **Recipes instead of code (`studio/builder.py`, `recipe.py`):** a language model describes a new object as a list of shapes. Every number is checked, Blender measures the result, the model corrects itself up to three times. Nothing a model writes is ever run as a program.
 - **Walking:** a figure that enters or leaves is rendered in small pictures around it, over one picture of the place without it. The foot on the ground moves exactly as fast as the body, so nothing slides.

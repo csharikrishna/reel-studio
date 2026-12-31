@@ -9,11 +9,11 @@ Work in the folder that contains `STUDIO.bat`. Read `3D-GUIDE.md` once before yo
 
 ## A new story
 
-1. Read `examples/README.md` and open the two examples that are closest to the wish.
+1. Read `STORY-GUIDE.md`, then `my-stories/i-lied-to-a-little-boy.json`. Read `examples/README.md` and open the example that is closest to the wish.
 2. Run `cmd /c STUDIO.bat parts` to see the extra characters, places and films.
-3. Tell the person the story in four sentences and wait for a yes, unless they told you to go on alone.
+3. Invent six different plots, each as WHO wants WHAT, BUT …, SO …, UNTIL …. Throw away those that explain, teach or could happen to anybody. Tell the person the best one in four sentences and wait for a yes, unless they told you to go on alone.
 4. Write the plan as a new JSON file in `my-stories/`.
-5. `cmd /c STUDIO.bat check-plan my-stories/NAME.json --look`. Repair every FAULTY line. Open `runtime/looks/NAME.jpg` and look at every scene.
+5. `cmd /c STUDIO.bat check-plan my-stories/NAME.json --look`. Repair every FAULTY line. `STORY` lines are weak points of the plot: rewrite the story until at most two are left and you can say why. Open `runtime/looks/NAME.jpg` and look at every scene. Cover the words: can you still tell what happens?
 6. `cmd /c STUDIO.bat set stage_quality draft`, then `make my-stories/NAME.json`. Look at frames, read `problems` and `notes`.
 7. After the person likes it: `set stage_quality auto` and `make` again.
 

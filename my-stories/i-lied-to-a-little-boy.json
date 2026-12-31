@@ -1,0 +1,458 @@
+{
+ "title": "I lied to a little boy",
+ "language": "en",
+ "shape": "9:16",
+ "look": "warm",
+ "music": "playful",
+ "tempo": "natural",
+ "voice": "story:5",
+ "captions": "auto",
+ "voice_style": "A small household robot confessing something to one person late at night, dry, honest, a little ashamed",
+ "narrator": "bot",
+ "engine": "A boy wants his lost duck, BUT the robot he asks has never seen it, SO it guesses, very sure, BUT every guess is wrong, UNTIL grandmother looks, and the boy asks the one right question.",
+ "idea": {
+  "text": "Explain to parents and children why AI sounds sure and is still wrong",
+  "genre": [
+   "ai",
+   "funny"
+  ],
+  "story": "A robot confidently guesses three times where a boy's duck is, until the boy asks whether it knows or guesses.",
+  "facts": [
+   {
+    "claim": "AI language models produce likely words and can sound certain while being wrong",
+    "check": "Search for: large language model hallucination"
+   }
+  ]
+ },
+ "players": {
+  "bot": {
+   "type": "robot",
+   "colour": "sky"
+  },
+  "chinnu": {
+   "type": "boy",
+   "colour": "orange"
+  },
+  "ammamma": {
+   "type": "grandma",
+   "colour": "purple"
+  }
+ },
+ "sets": {
+  "living": {
+   "wall": "yellow",
+   "floor": "red_oxide",
+   "rug": "maroon"
+  },
+  "bedroom": {
+   "wall": "teal",
+   "floor": "tiles",
+   "rug": "cream"
+  }
+ },
+ "scenes": [
+  {
+   "say": "Yesterday, I lied to a little boy. Three times.",
+   "acting": "a confession, low, ashamed",
+   "stage": {
+    "place": "living",
+    "time": "night",
+    "light": "spot",
+    "shot": "close",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "face": "worried"
+     }
+    ],
+    "then": {
+     "on": "Three",
+     "people": [
+      {
+       "who": "bot",
+       "on": true,
+       "face": "sad",
+       "look": "down"
+      }
+     ]
+    }
+   },
+   "strong": "lied"
+  },
+  {
+   "say": "His duck was gone. So he asked me.",
+   "acting": "setting the scene, quick",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "at": "left",
+      "face": "calm"
+     },
+     {
+      "who": "chinnu",
+      "at": "right",
+      "face": "crying",
+      "enters": "run"
+     }
+    ]
+   },
+   "strong": "gone"
+  },
+  {
+   "say": "“Where is my duck?”",
+   "acting": "a small boy close to tears",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "close",
+    "people": [
+     {
+      "who": "chinnu",
+      "face": "crying"
+     }
+    ]
+   },
+   "speaker": "chinnu",
+   "strong": "duck"
+  },
+  {
+   "say": "I had never seen his duck. But I had read a million stories about ducks.",
+   "acting": "proud of the wrong thing",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "face": "thinking"
+     }
+    ],
+    "things": [
+     {
+      "what": "book",
+      "at": "front"
+     }
+    ],
+    "then": {
+     "on": "million",
+     "people": [
+      {
+       "who": "bot",
+       "on": true,
+       "face": "proud"
+      }
+     ]
+    }
+   },
+   "strong": "million"
+  },
+  {
+   "say": "So I said: “In the pond.”",
+   "acting": "cheerful, completely certain",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "chinnu",
+      "at": "left",
+      "face": "surprised",
+      "look": "bot"
+     },
+     {
+      "who": "bot",
+      "on": true,
+      "at": "right",
+      "face": "happy",
+      "look": "chinnu"
+     }
+    ]
+   },
+   "speaker": "bot",
+   "strong": "pond"
+  },
+  {
+   "say": "He ran.",
+   "acting": "simply",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "chinnu",
+      "face": "excited",
+      "leaves": "run"
+     }
+    ]
+   }
+  },
+  {
+   "say": "No duck.",
+   "acting": "flat",
+   "stage": {
+    "place": "park",
+    "time": "evening",
+    "light": "natural",
+    "shot": "full",
+    "weather": "rain",
+    "people": [
+     {
+      "who": "chinnu",
+      "face": "sad",
+      "pose": "shrug",
+      "look": "down"
+     }
+    ]
+   }
+  },
+  {
+   "say": "So I said: “Under the bed. It is always under the bed.”",
+   "acting": "just as certain as before",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "close",
+    "angle": "low",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "face": "proud",
+      "look": "right"
+     }
+    ]
+   },
+   "speaker": "bot",
+   "strong": "always"
+  },
+  {
+   "say": "No duck.",
+   "acting": "even flatter",
+   "stage": {
+    "place": "bedroom",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "chinnu",
+      "face": "annoyed",
+      "pose": "sit",
+      "look": "camera"
+     }
+    ]
+   }
+  },
+  {
+   "say": "I wasn't looking, you see. I was guessing.",
+   "acting": "the truth, almost a whisper",
+   "stage": {
+    "place": "living",
+    "time": "night",
+    "light": "dark",
+    "shot": "extreme",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "face": "sad"
+     }
+    ]
+   },
+   "strong": "guessing",
+   "pause": 0.7,
+   "effect": "punch"
+  },
+  {
+   "say": "Then his grandmother came. She does not guess.",
+   "acting": "relief, respect",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "chinnu",
+      "at": "left",
+      "face": "sad",
+      "look": "ammamma"
+     },
+     {
+      "who": "ammamma",
+      "at": "right",
+      "face": "determined",
+      "pose": "hold",
+      "holds": "rubber_duck",
+      "look": "chinnu",
+      "enters": "walk"
+     }
+    ]
+   },
+   "strong": "not"
+  },
+  {
+   "say": "“I washed it. Again.”",
+   "acting": "dry, tired, full of love",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "medium",
+    "people": [
+     {
+      "who": "chinnu",
+      "at": "left",
+      "face": "surprised",
+      "look": "ammamma"
+     },
+     {
+      "who": "ammamma",
+      "at": "right",
+      "face": "calm",
+      "pose": "hold",
+      "holds": "rubber_duck",
+      "look": "chinnu"
+     }
+    ],
+    "then": {
+     "on": "Again",
+     "people": [
+      {
+       "who": "chinnu",
+       "face": "laughing"
+      }
+     ]
+    }
+   },
+   "speaker": "ammamma",
+   "strong": "Again"
+  },
+  {
+   "say": "Today, he came back. He looked at me for a long time.",
+   "acting": "nervous",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "wide",
+    "people": [
+     {
+      "who": "chinnu",
+      "at": "left",
+      "face": "thinking",
+      "pose": "hold",
+      "holds": "rubber_duck",
+      "look": "bot"
+     },
+     {
+      "who": "bot",
+      "on": true,
+      "at": "right",
+      "face": "worried",
+      "look": "chinnu"
+     }
+    ]
+   },
+   "strong": "long"
+  },
+  {
+   "say": "“Do you know? Or do you guess?”",
+   "acting": "serious, a child who has understood something",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "close",
+    "people": [
+     {
+      "who": "chinnu",
+      "face": "determined",
+      "pose": "hold",
+      "holds": "rubber_duck"
+     }
+    ]
+   },
+   "speaker": "chinnu",
+   "strong": "guess",
+   "effect": "punch"
+  },
+  {
+   "say": "For the first time, I said: “I don't know. Let's look.”",
+   "acting": "quiet, then light, as if something fell off",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "close",
+    "people": [
+     {
+      "who": "bot",
+      "on": true,
+      "face": "shy",
+      "look": "left"
+     }
+    ],
+    "then": {
+     "on": "look",
+     "people": [
+      {
+       "who": "bot",
+       "on": true,
+       "face": "happy",
+       "look": "left"
+      }
+     ]
+    }
+   },
+   "speaker": "bot",
+   "strong": "know",
+   "pause": 0.9
+  },
+  {
+   "say": "That was not a lie.",
+   "acting": "soft, smiling",
+   "stage": {
+    "place": "living",
+    "time": "day",
+    "light": "natural",
+    "shot": "full",
+    "people": [
+     {
+      "who": "chinnu",
+      "at": "left",
+      "face": "laughing",
+      "pose": "cheer",
+      "look": "bot"
+     },
+     {
+      "who": "bot",
+      "on": true,
+      "at": "right",
+      "face": "love",
+      "look": "chinnu"
+     }
+    ]
+   },
+   "strong": "not",
+   "pause": 0.6
+  }
+ ],
+ "end": {}
+}

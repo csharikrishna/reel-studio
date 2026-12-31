@@ -24,6 +24,8 @@ MOVES = {
     "wave": ([{"hand": (0.20, 0, 0.06)}, {"hand": (-0.16, 0, 0.10)}], "swing"), "jump": ([{"up": 0.16}, {"up": 0.34}], "hop"), "look_around": ([{"head": (0, -0.42, 0), "look": (-1, 0)}, {"head": (0, 0.42, 0), "look": (1, 0)}], "search"),
     "type": ([{"hands": (0.03, 0, 0.07)}], "quick"), "breathe": ([{"up": a} for a in (0.009, 0.018, 0.027)], "slow"), "bounce": ([{"up": 0.09}], "cycle"), "": ([], ""),
 }
+# Somebody who speaks: half open, open, and open with a small nod. The voice decides which one is seen.
+SPEAK = [{"mouth": "half"}, {"mouth": "open"}, {"mouth": "open", "head": (0.075, 0.03, 0.0)}]
 SIT = {"stand": "sit", "wave": "sit_wave", "hold": "sit_hold", "think": "sit_think", "hide": "sit_hide", "cheer": "sit_cheer"}
 
 
@@ -69,7 +71,7 @@ class Actor:
             self.handle.scale = (self.size * scale,) * 3
             if self.thing.face:
                 face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
-                self.thing.face.set(face, move.get("look") or self._look(form), blink, move.get("mouth"))
+                self.thing.face.set(face, move.get("look") or self._look(form), blink, move.get("mouth") or ("shut" if form.get("speaks") else None))
                 self.thing.mood = face
             return
         fig = self.figure
@@ -103,7 +105,7 @@ class Actor:
             spots[f"hand{side}"], spots[f"elbow{side}"] = hand, (side * 0.66, -0.22, min(root[2], hand[2]) - 0.20)
             shade = Vector((hand[0], hand[1] - 0.04, low))
         face = form.get("face") or "calm" if not blend or t > 0.4 else blend.get("face") or "calm"
-        fig.pose(spots, face, move.get("look") or self._look(form), blink, move.get("mouth"))
+        fig.pose(spots, face, move.get("look") or self._look(form), blink, move.get("mouth") or ("shut" if form.get("speaks") else None))
         self.handle = fig.handle
         self.handle.location = self.home + Vector((0, 0, move.get("up", 0)))
         self.handle.rotation_euler = (0, 0, self.turn)
@@ -268,7 +270,7 @@ class Scene:
             place = edge[side] + (-shift if side == "left" else shift)
             if not row:
                 place = (-1 if side == "left" else 1) * max(wide / 2 + 0.1, 0.5)
-            prop.handle.location = (place, -0.75 if small else 0.35, 0)
+            prop.handle.location = (place * 0.85, -0.75 if small else 0.35, 0)
             edge[side] += -wide * 0.9 if side == "left" else wide * 0.9
         front = [p for p in self.props if p.form.get("at") in ("front", None, "", "center")]
         spread = sum(self._width(p.handle) + 0.15 for p in front)
@@ -349,30 +351,43 @@ class Scene:
             return self.props[0].handle.location + Vector((0, 0, self.props[0].height * self.props[0].size / 2))
         return Vector((0, 0, 1.6))
 
+    def _actor_span(self, actor):
+        """Horizontal and vertical bounds of an actor, expanded to include any visible held prop."""
+        w = actor.wide() / 2
+        left, right, low, high = actor.home.x - w, actor.home.x + w, actor.home.z, actor.home.z + actor.tall()
+        if actor.person and actor.held:
+            shapes = bpy.context.evaluated_depsgraph_get()
+            for thing in actor.held.values():
+                for part in kit.family(thing.handle):
+                    if part.type in ("MESH", "CURVE") and not part.hide_render:
+                        for c in kit.corners(part, shapes):
+                            left, right = min(left, c.x), max(right, c.x)
+                            low, high = min(low, c.z), max(high, c.z)
+        return (left, right, low, high)
+
     def _camera(self, shot, angle):
         ratio = self.width / self.height
         name = self.form.get("focus")
         actor = self.names.get(name) or (self.actors[0] if len(self.actors) == 1 else None)
         prop = next((p for p in self.props if p.name == name), None)
         bpy.context.view_layer.update()
-        spans = []
-        for a in self.actors:
-            w = a.wide() / 2
-            spans.append((a.home.x - w, a.home.x + w, a.home.z, a.home.z + a.tall()))
+        spans = [self._actor_span(a) for a in self.actors]
         for p in self.props:
             if p.form.get("at") != "back":
                 w, at = self._width(p.handle) / 2, p.handle.location
                 spans.append((at.x - w, at.x + w, at.z, at.z + p.height * p.size))
         left, right, low, high = (min(s[0] for s in spans), max(s[1] for s in spans), min(s[2] for s in spans), max(s[3] for s in spans)) if spans else (-2, 2, 0, 4)
         centre, y, front = Vector(((left + right) / 2, 0, 0)), 0.0, 0.5
-        if shot in ("close", "extreme", "medium", "full") and (actor or prop):
-            if prop and not actor:
+        single_actor = actor if (actor and (len(self.actors) <= 1 or shot in ("close", "extreme"))) else None
+        if shot in ("close", "extreme", "medium", "full") and (single_actor or (prop and not actor)):
+            if prop and not single_actor:
                 at, tall = prop.handle.location, prop.height * prop.size
                 centre, y = Vector((at.x, 0, 0)), at.y
                 half = {"close": 0.72, "extreme": 0.5, "medium": 1.3, "full": 1.0}[shot] * max(tall, self._width(prop.handle) / 1.0)
                 middle = at.z + tall / 2
                 size = 2 * half
             else:
+                actor = single_actor
                 spot, half = actor.head()
                 centre, y = Vector((spot.x, 0, 0)), actor.home.y
                 front = 0.58 if actor.person else (things.THINGS[actor.thing.name][2] or (0, 0.3, 0))[1] or 0.42
@@ -388,15 +403,18 @@ class Scene:
                 elif shot == "close":
                     round_ = 0 if actor.person or whole else min(2.04 * things.ROUND.get(actor.thing.name, 0) * actor.size / ratio, actor.tall())  # the whole head of a large one
                     wide_face = 0 if actor.person or whole else max(actor.thing.face_size * actor.size * 1.48 / ratio, actor.wide() * 0.92 / ratio) if actor.thing.face else 0
-                    size, middle = max(half * 3.15, whole, round_, wide_face), actor.home.z + actor.tall() * 0.45 if whole else spot.z - half * 0.40
+                    close_scale = 3.45 if angle == "low" else 3.25
+                    size, middle = max(half * close_scale, whole, round_, wide_face), actor.home.z + actor.tall() * 0.45 if whole else spot.z - half * (0.12 if angle == "low" else 0.30)
                 else:
                     size, middle = max(half * 1.75, narrow), spot.z - half * 0.05
-        elif shot in ("close", "extreme", "medium") and len(self.actors) > 1:  # together: all faces
+        elif shot in ("close", "extreme", "medium") and len(self.actors) > 1:  # together: all faces and held props
             heads = [a.head() for a in self.actors]
             a, b = min(h[0].x - h[1] for h in heads), max(h[0].x + h[1] for h in heads)
+            actor_spans = [self._actor_span(act) for act in self.actors]
+            a_left, a_right = min(s[0] for s in actor_spans), max(s[1] for s in actor_spans)
             top, bottom = max(h[0].z + h[1] for h in heads), min(h[0].z - h[1] for h in heads)
-            centre = Vector(((a + b) / 2, 0, 0))
-            size = max((b - a) * 1.10 / ratio, (right - left) * 1.05 / ratio if self.ground else 0, (top - bottom) * 1.9)
+            centre = Vector(((a_left + a_right) / 2, 0, 0))
+            size = max((b - a) * 1.12 / ratio, (a_right - a_left) * 1.08 / ratio, (right - left) * 1.05 / ratio if self.ground else 0, (top - bottom) * 1.9)
             middle = (top + bottom) / 2 - size * 0.08
         else:
             size = max((right - left) * 1.14 / ratio, (high - low) * 1.55, 2.4 if self.ground else 3.4)
@@ -515,6 +533,25 @@ class Scene:
         part = [max(min(xs) - margin / (self.width / self.height), 0), min(max(xs) + margin / (self.width / self.height), 1), max(min(ys) - margin, 0), min(max(ys) + margin, 1)]
         return part if part[1] - part[0] > 0.01 and part[3] - part[2] > 0.01 else None
 
+    def visibility(self):
+        """Normalized camera-space bounding boxes (left, right, bottom, top) for each actor face and visible held prop."""
+        bpy.context.view_layer.update()
+        actors, held = {}, {}
+        for actor in self.actors:
+            face = actor.figure.face if actor.person else actor.thing.face
+            if face:
+                corners = self._corners([p for p in face.parts if p is not None and not p.hide_render])
+                corners = [c for c in corners if c.z > 0]
+                if corners:
+                    actors[actor.name] = (min(c.x for c in corners), max(c.x for c in corners), min(c.y for c in corners), max(c.y for c in corners))
+            if actor.person and actor.held:
+                for prop_name, thing in actor.held.items():
+                    parts = [p for p in kit.family(thing.handle) if p.type in ("MESH", "CURVE") and not p.hide_render]
+                    corners = [c for c in self._corners(parts) if c.z > 0]
+                    if corners:
+                        held[f"{actor.name}:{prop_name}"] = (min(c.x for c in corners), max(c.x for c in corners), min(c.y for c in corners), max(c.y for c in corners))
+        return {"actors": actors, "held": held}
+
     def spot(self, point):
         at = world_to_camera_view(self.scene, self.eye, Vector(point))
         return at.x, 1 - at.y
@@ -577,13 +614,13 @@ class Scene:
             before = self._corners(self._watch)
             out["blink"] = self.patch(folder, f"{name}-blink", patch_samples, before, lambda: actor.apply(form, blink=True))
             actor.apply(form)
-        steps, order = MOVES.get(form.get("does") or "", ([], ""))
+        steps, order = (SPEAK, "voice") if form.get("speaks") else MOVES.get(form.get("does") or "", ([], ""))
         out["order"] = order
         for n, move in enumerate(steps):
             self._watch = actor.moving(move)
             before = self._corners(self._watch)
             picture = self.patch(folder, f"{name}-move{n}", patch_samples, before, lambda move=move: actor.apply(form, move=move))
-            if picture:
+            if picture or order == "voice":                       # here every place in the list has its meaning
                 out["move"].append(picture)
             actor.apply(form)
         bpy.context.view_layer.update()

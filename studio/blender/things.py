@@ -421,7 +421,8 @@ class Thing:
             self.face = Face(surface, size, cheeks=None if name in ("robot", "dog", "cat", "phone", "tv", "laptop") else (0.62, 0.20, 0.13), scale=0, lips=(0.17, 0.045, 0.03) if name != "robot" else (0.35, 0.6, 1.0), brows=bright)
             if name in ("robot", "phone", "tv", "laptop"):  # a face on a dark screen shines
                 shine = glow((0.45, 0.80, 1.0), 3.2) if name == "robot" else kit.ink()
-                for part in self.face.eyes + self.face.arcs + self.face.lids + self.face.brows + [self.face.line]:
+                mouth = [self.face.line] + ([self.face.hole, self.face.tongue] if name == "robot" else [])  # a drawn mouth opens in light, too
+                for part in self.face.eyes + self.face.arcs + self.face.lids + self.face.brows + mouth:
                     part.data.materials.clear()
                     part.data.materials.append(shine)
             holder = kit.gather(set(bpy.data.objects) - inside, (0, 0, z), name="face")

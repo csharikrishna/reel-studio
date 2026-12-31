@@ -43,6 +43,7 @@ DEFAULT_SETTINGS = {
     "pictures": "auto",             # auto, local, nvidia, gemini or stock: who creates pictures
     "clips": "auto",                # auto, local, gemini or off: who creates moving clips
     "build_parts": True,            # 3D stories: build an object or a place that a story needs and the studio lacks
+    "silent_test": True,            # 3D stories: look at small pictures of all scenes without the text, and repair what cannot be understood
     "review": True,                 # let the director look at created pictures and replace weak ones
     "speech_url": "",               # optional voice server with an OpenAI-style address, e.g. Maya 2
     "speech_key": "",

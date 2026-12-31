@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import enlarge, motion, parts
+from . import dialogue, enlarge, motion, parts
 from .common import ROOT, RUNTIME, WINDOWS, Cancelled, StudioError, fingerprint, quiet_window, settings, write_json
 
 HOME = RUNTIME / "blender"
@@ -44,7 +44,7 @@ MOVES = ("nod", "shake", "tilt", "talk", "laugh", "tremble", "wave", "jump", "lo
 LOOKS = ("camera", "left", "right", "up", "down")
 COLOURS = ("yellow", "red", "blue", "green", "pink", "white", "orange", "purple", "teal", "maroon", "brown", "grey", "black", "cream", "sky", "gold")
 SKINS, HAIRS, STYLES, CLOTHES = ("light", "wheat", "brown", "dark"), ("black", "brown", "grey", "white"), ("short", "side", "spiky", "curly", "braids", "ponytail", "puffs", "bun", "long", "bald"), ("shirt", "tshirt", "hoodie", "jacket", "waistcoat", "kurta", "salwar", "dress", "saree")
-EXTRAS = ("glasses", "moustache", "beard", "bindi", "earrings", "flowers", "cap", "turban", "scarf", "helmet", "headphones", "crown")
+EXTRAS = ("glasses", "no_glasses", "moustache", "beard", "bindi", "earrings", "flowers", "cap", "turban", "scarf", "helmet", "headphones", "crown")
 SPOTS = ("left", "center", "right")
 FLOORS = ("wood", "dark_wood", "tiles", "marble", "red_oxide", "carpet", "mud")
 DECOR = {"diwali": "marigolds, lights, rangoli and small oil lamps", "christmas": "tree, gifts, lights", "birthday": "balloons and flags", "wedding": "flower pillars, garlands", "sankranti": "kites, sugar cane, rangoli (also Pongal)", "onam": "flower carpet, garlands",
@@ -284,6 +284,42 @@ def form(raw, cast, where="stage"):
     return clean, faults
 
 
+def check_visibility(actors_boxes, prop_boxes=(), margin=0.02, top_safe=0.0):
+    """Check normalized camera-space boxes (left, right, bottom, top) in [0, 1] (y=0 bottom, y=1 top).
+
+    Returns a list of human-readable issues for any actor face or held prop that is cut off or outside the frame,
+    or overlaps the top title band when `top_safe > 0` (e.g. 0.22 reserves the top 22% of the frame)."""
+    issues = []
+    for name, box in (actors_boxes or {}).items():
+        if not box or len(box) != 4:
+            issues.append(f"{name}: missing projected face bounds.")
+            continue
+        left, right, bottom, top = box
+        if left < -margin or right > 1.0 + margin or bottom < -margin or top > 1.0 + margin:
+            issues.append(f"{name}: face is outside the frame ({left:.2f}..{right:.2f}, {bottom:.2f}..{top:.2f}).")
+        elif top_safe > 0 and top > 1.0 - top_safe:
+            issues.append(f"{name}: face overlaps the top title safe band (top={top:.2f} > {1.0 - top_safe:.2f}).")
+    items = prop_boxes.items() if isinstance(prop_boxes, dict) else enumerate(prop_boxes or ())
+    for label, box in items:
+        if not box or len(box) != 4:
+            continue
+        left, right, bottom, top = box
+        if left < -margin or right > 1.0 + margin or bottom < -margin or top > 1.0 + margin:
+            issues.append(f"prop {label}: held prop is cut off or outside the frame ({left:.2f}..{right:.2f}, {bottom:.2f}..{top:.2f}).")
+    return issues
+
+
+def framing_issues(form, where="stage"):
+    """Pure-Python composition check for a checked stage form (used by silent_test / check-plan)."""
+    issues = []
+    people_list = form.get("people") or []
+    shot_kind = form.get("shot") or "wide"
+    focus = form.get("focus") or ""
+    if len(people_list) > 1 and shot_kind in ("close", "extreme") and focus:
+        issues.append(f"{where}: {shot_kind} shot focuses on {focus!r} with {len(people_list)} people; other characters may be cropped out.")
+    return issues
+
+
 # ------------------------------------------------------------------- Blender
 
 def python():
@@ -362,6 +398,9 @@ def _trim_cache(cache, keep=(), limit=CACHE_LIMIT):
     """Delete oldest unused stage-* cache folders when total size exceeds `limit`."""
     if not cache.is_dir():
         return
+    for left in cache.glob("stage-job-*.json"):              # from a render that was stopped hard
+        if time.time() - left.stat().st_mtime > 86400:
+            left.unlink(missing_ok=True)
     keep_set = {Path(p).resolve() for p in keep}
     entries = []
     total = 0
@@ -663,7 +702,7 @@ class _Phase:
         self.flames, self.light, self.actors = flames or [], light, []
         for one in info:
             load = lambda p: _Patch(base, enlarge.read(folder / p["file"]), p["at"], factor)
-            self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) for m in one["move"]]})
+            self.actors.append({"order": one["order"], "blink": load(one["blink"]) if one.get("blink") else None, "move": [load(m) if m else None for m in one["move"]], "who": one.get("who", "")})
 
 
 def moment(scene):
@@ -696,9 +735,15 @@ class StageShot(motion.PhotoShot):
         margin = 1.07
         big = (int(size[0] * margin), int(size[1] * margin))
         factor = max(big[0] / base.shape[1], big[1] / base.shape[0])
-        super().__init__(cv2.resize(base, big, interpolation=cv2.INTER_AREA if factor < 1 else cv2.INTER_LINEAR), near, size, camera, (0.5, 0.5), strength=0.8)
+        super().__init__(cv2.resize(base, big, interpolation=cv2.INTER_AREA if factor < 1 else cv2.INTER_LINEAR), near, size, camera, (0.5, 0.5), strength=1.08)
+        mean_luma = float(cv2.cvtColor(base, cv2.COLOR_BGR2GRAY).mean())
+        if info.get("light") == "dark" and mean_luma < 55.0:
+            self._dark_lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** (1.0 / 1.12)) * 255.0 + 0.5, 0, 255).astype(np.uint8)
+        else:
+            self._dark_lut = None
         self.glow = None
         self.phases, self.words = [_Phase(folder, base, info["actors"], factor, info["flames"], info["light"])], scene["words"]
+        self.mouths = scene.get("mouths") or {}
         self.seed = scene["index"] * 7 + 3
         self.outside_rain = info["weather"] == "rain" and not info["inside"]
         self.steps, self.turn, then = [], None, info.get("then")
@@ -763,18 +808,38 @@ class StageShot(motion.PhotoShot):
             at += 2.0 + 2.6 * chance.random() if chance.random() > 0.15 else 0.28
         return False
 
+    def _level(self, who, now):
+        """How far the mouth of somebody is open now, from the sound of their voice."""
+        start, levels = self.mouths.get(who) or (0, ())
+        at = int((now - start + 0.02) * dialogue.SHARPNESS)     # lips move a little before the sound is heard
+        return int(levels[at]) if 0 <= at < len(levels) and now >= start - 0.02 else 0
+
     def _move(self, order, count, t):
         """Which picture of a movement is shown now: (number or None, strength)."""
         if order == "speech":
+            if self.mouths:
+                return (0, 1.0) if self._level("*", t) >= 2 else (None, 0)
             for _, start, end in self.words:
                 if start <= t < end:
                     beat = (t - start) % 0.24
                     return (0, 1.0) if beat < 0.14 else (None, 0)
             return None, 0
         if order == "slow":
+            if not count:
+                return None, 0
             k = 0.5 - 0.5 * np.cos(2 * np.pi * (t + 0.3) / 3.2)
-            level = int(round(_soft(k * 1.3 - 0.15) * count))  # real in-between pictures, never two positions at once
-            return (level - 1, 1.0) if level else (None, 0)
+            if count == 1:
+                alpha = float(_soft(k))
+                return (0, alpha) if alpha > 0.02 else (None, 0)
+            pos = _soft(k) * (count - 1)
+            low = min(int(pos), count - 1)
+            frac = pos - low
+            if low == 0 and k < 0.02:
+                return None, 0
+            # Soft alpha blending between consecutive slow/breathe patches (no hard integer pops).
+            pick = min(low + (1 if frac > 0.5 else 0), count - 1)
+            alpha = float(_soft(k * 1.4)) if pick == 0 else float(0.45 + 0.55 * _soft(1.0 - abs(frac - 0.5) * 2.0))
+            return pick, alpha
         plans = {"cycle": ((0, 0.24), (None, 0.20), (0, 0.24), (None, 1.1)), "swing": ((0, 0.15), (None, 0.07), (1, 0.15), (None, 0.07), (0, 0.15), (None, 0.07), (1, 0.15), (None, 0.55)), "quick": ((0, 0.14), (None, 0.12), (0, 0.14), (None, 0.12), (0, 0.14), (None, 0.42)),
                  "shiver": ((0, 0.07), (None, 0.07)), "hop": ((None, 0.35), (0, 0.07), (1, 0.17), (0, 0.07), (None, 0.12), (0, 0.07), (1, 0.17), (0, 0.07), (None, 0.7)), "search": ((None, 0.5), (0, 0.85), (None, 0.22), (1, 0.85), (None, 0.4))}
         steps = plans.get(order)
@@ -783,15 +848,27 @@ class StageShot(motion.PhotoShot):
         at = (t - 0.3) % sum(s for _, s in steps) if t > 0.3 else 1e9
         for number, length in steps:
             if at < length:
-                return (min(number, count - 1), 1.0) if number is not None and count else (None, 0)
+                if number is None or not count:
+                    return None, 0
+                ramp = min(length * 0.25, 0.08)
+                strength = float(_soft(min(at, length - at) / ramp)) if (order in ("cycle", "swing", "search", "hop") and ramp > 0) else 1.0
+                return min(number, count - 1), strength
             at -= length
         return None, 0
 
-    def _state(self, phase, t):
-        """What is laid over the picture now, as a key that can be kept."""
-        out = []
+    def _state(self, phase, t, now=None):
+        """What is laid over the picture now, as a key that can be kept. `t` counts from the last change, `now` from
+        the beginning of the scene, like the voice."""
+        out, now = [], t if now is None else now
         for number, actor in enumerate(phase.actors):
-            which, strength = self._move(actor["order"], len(actor["move"]), t if actor["order"] == "speech" else t - 0.13 * number)  # not all at once
+            if actor["order"] == "voice":
+                level = self._level(actor["who"], now)
+                if level and actor["move"][level - 1] is not None:
+                    out.append((number, level - 1, 1.0))
+                if level < 3 and actor["blink"] and self._blinks(number, t):
+                    out.append((number, "blink", 1.0))
+                continue
+            which, strength = self._move(actor["order"], len(actor["move"]), now if actor["order"] == "speech" else t - 0.13 * number)  # not all at once
             if which is not None and which < len(actor["move"]):
                 out.append((number, which, round(strength * 12) / 12))
             elif actor["blink"] and self._blinks(number, t):
@@ -863,8 +940,8 @@ class StageShot(motion.PhotoShot):
             step = int(since / 0.075)
             if step < len(self.steps):
                 return self._alive(first, self._picture(("step", step), ()), t)
-            return self._alive(second, self._picture(1, self._state(second, since)), t)
-        after = self._alive(second, self._picture(1, self._state(second, since)), t)
+            return self._alive(second, self._picture(1, self._state(second, since, t)), t)
+        after = self._alive(second, self._picture(1, self._state(second, since, t)), t)
         darker = second.light in ("dark", "glow", "spot") and first.light not in ("dark", "glow", "spot")
         if darker:  # the light fails: off, on, off
             k = 0.75 if since < 0.07 else 0.15 if since < 0.17 else 0.9 if since < 0.23 else 0.3 if since < 0.30 else _soft(0.6 + (since - 0.30) / 0.3)
@@ -876,6 +953,11 @@ class StageShot(motion.PhotoShot):
         a, b = self.path
         k = motion.ease(t)
         sx, sy, zoom = (a[i] + (b[i] - a[i]) * k for i in range(3))
+        # Subtle organic breathing/float micro-motion so idle frames never feel frozen.
+        phase = seconds * 1.15 + self.seed * 0.7
+        zoom *= 1.0 + 0.004 * float(np.sin(phase))
+        sx += 0.018 * float(np.sin(phase * 0.65))
+        sy += 0.014 * float(np.cos(phase * 0.90))
         width, height = self.size
         cx, cy = width / 2, height / 2
         dx, dy = (self.x - cx) / zoom, (self.y - cy) / zoom
@@ -889,6 +971,8 @@ class StageShot(motion.PhotoShot):
         full_x = cv2.resize((map_x + self.offset[0]) * fit_x, self.size, interpolation=cv2.INTER_LINEAR)
         full_y = cv2.resize((map_y + self.offset[1]) * fit_y, self.size, interpolation=cv2.INTER_LINEAR)
         picture = cv2.remap(self._now(seconds), full_x, full_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        if self._dark_lut is not None:
+            picture = cv2.LUT(picture, self._dark_lut)
         if self.rain is not None:
             for sheet, speed, slant in self.rain:
                 shift = int(seconds * speed) % height

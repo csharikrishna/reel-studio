@@ -4,7 +4,7 @@ import json
 import cv2
 import numpy as np
 
-from . import builder, enlarge, library, parts, plan as plans, stage, stage_guide
+from . import builder, drama, enlarge, library, parts, plan as plans, stage, stage_guide
 from .common import PROJECTS, ROOT, RUNTIME, SHAPES, StudioError
 
 LOOKS = RUNTIME / "looks"
@@ -19,7 +19,7 @@ def _sheet(pictures, labels, target):
         image = enlarge.read(file)
         image = cv2.resize(image, (270, round(270 * image.shape[0] / image.shape[1])), interpolation=cv2.INTER_AREA)
         image = cv2.copyMakeBorder(image, 4, 30, 4, 4, cv2.BORDER_CONSTANT, value=(250, 250, 250))
-        cv2.putText(image, label.encode("ascii", "replace").decode()[:34], (8, image.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (30, 30, 30), 1, cv2.LINE_AA)
+        cv2.putText(image, label.translate({0x201c: 34, 0x201d: 34, 0x2019: 39, 0x2026: 46}).encode("ascii", "replace").decode()[:34], (8, image.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (30, 30, 30), 1, cv2.LINE_AA)
         tiles.append(image)
     while len(tiles) % columns:
         tiles.append(np.full_like(tiles[0], 250))
@@ -198,6 +198,8 @@ def plan_command(options, tell):
     if not staged:
         raise StudioError("This plan has no 3D scenes.")
     advice = stage_guide.faults(raw)
+    genres = (raw.get("idea") or {}).get("genre") if isinstance(raw.get("idea"), dict) else None
+    weak = drama.findings(raw, business="business" in (genres or []))
     twin = _copied(path, plan)
     result = stage.dry_run([{"id": f"scene {n}", "form": form, "cast": plan["players"]} for n, form in staged.items()], LOOKS, tell, size=SHAPES[plan["shape"]])
     for name, wrong in result.items():
@@ -207,6 +209,13 @@ def plan_command(options, tell):
         print(f"FAULTY  the story: {twin}")
     for line in advice:
         print(f"ADVICE  {line}")
+    for line in weak:
+        print(f"STORY   {line}")
+    if weak:
+        if len(weak) > 2:
+            print(f"The story has {len(weak)} weak points. The pictures cannot save it: repair the plot first. STORY-GUIDE.md shows how.")
+        else:
+            print("The story is close. Repair this, or leave it if the story breaks the rule on purpose.")
     if not any(result.values()):
         print(f"OK      {len(staged)} scenes can be built, and every face is in the picture.")
     if options.look:

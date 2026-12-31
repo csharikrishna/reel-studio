@@ -12,12 +12,97 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-from . import ai, brains, cloud, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
+from . import ai, brains, cloud, dialogue, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
 from .common import FPS, RATE, SHAPES, Cancelled, StudioError, fingerprint, run_ffmpeg, settings, write_json
 
 GOES_ON = re.compile(r"^(and|but|so|because|then|or|కానీ|అందుకే|మరి|అప్పుడు|और|लेकिन|इसलिए|फिर|पर|ஆனா|அதனால|அப்புறம்)\b", re.I)  # this line continues the last one
 SILENT_SCENE, SHORTEST, END_CARD = 2.6, 1.7, 3.0
 LONG_SHOT = 4.4                 # a photo held longer than this gets a second, closer camera
+PEAK_CEILING_DB = -1.0          # target maximum true peak (dBTP) for exported audio
+
+
+def limit_peak(mixed, ceiling_db=PEAK_CEILING_DB):
+    """Apply a clean peak safety clamp targeting <= ``ceiling_db`` dBFS.
+
+    Uses uniform gain attenuation rather than harsh per-sample clipping when the
+    mix exceeds the ceiling, keeping dynamics intact and preventing 0+ dB peaks.
+    """
+    if mixed is None or not mixed.size:
+        return mixed
+    ceiling = float(10.0 ** (ceiling_db / 20.0))
+    peak = float(np.max(np.abs(mixed)))
+    if peak <= ceiling or peak <= 0.0:
+        return mixed
+    return (mixed * (ceiling / peak)).astype(np.float32)
+
+
+def _measure_true_peak(path):
+    """Measure true peak (dBTP) of a media file using ffmpeg ebur128. Returns float or None."""
+    import subprocess
+    from .common import ffmpeg, quiet_window
+    done = subprocess.run(
+        [ffmpeg(), "-hide_banner", "-nostdin", "-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
+        capture_output=True, **quiet_window(),
+    )
+    text = done.stderr.decode("utf-8", "replace")
+    peaks = re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", text)
+    if not peaks or peaks[-1] == "-inf":
+        return None
+    try:
+        return float(peaks[-1])
+    except ValueError:
+        return None
+
+
+def master_filter(target_db=PEAK_CEILING_DB):
+    """Build ffmpeg mastering filter: gentle 70 Hz rumble cut + oversampled true-peak limiter."""
+    # Leave ~1.0 dB headroom below target_db so AAC encoding cannot overshoot above target_db.
+    limit_linear = round(10.0 ** ((target_db - 1.0) / 20.0), 4)
+    return f"highpass=f=70,aresample=192000,alimiter=limit={limit_linear}:attack=2:release=60:level=false,aresample={RATE}"
+
+
+def clamp_video_peak(path, target_db=PEAK_CEILING_DB, notes=None):
+    """Ensure the finished video's audio true peak is <= ``target_db`` dBTP.
+
+    Re-encodes only the audio stream (``-c:v copy``) with a gentle high-pass rumble
+    cut and oversampled true-peak limiter if the measured peak exceeds ``target_db``.
+    Returns the final peak.
+    """
+    peak = _measure_true_peak(path)
+    if peak is None or peak <= target_db:
+        return peak
+    tmp = path.with_suffix(".peak.mp4")
+    try:
+        run_ffmpeg(
+            "-i", path, "-c:v", "copy",
+            "-af", master_filter(target_db),
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            tmp,
+        )
+        tmp.replace(path)
+        fixed_peak = _measure_true_peak(path)
+        if notes is not None:
+            notes.append(f"Audio true-peak limiter applied: clamped {peak:.1f} dBTP down to {fixed_peak if fixed_peak is not None else target_db:.1f} dBTP.")
+        return fixed_peak
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def check_duration(actual_seconds, target_seconds, tolerance=None):
+    """Compare actual vs target duration. Returns ``(ok, note_or_none)``.
+
+    For a 45s target, the default tolerance is ±3.0s (42.0–48.0s).
+    For longer targets (>45s), tolerance scales to ``max(3.0, target * 0.08)``.
+    """
+    if target_seconds is None or target_seconds <= 0:
+        return True, None
+    tol = tolerance if tolerance is not None else (3.0 if target_seconds <= 45 else max(3.0, round(target_seconds * 0.08, 1)))
+    low, high = target_seconds - tol, target_seconds + tol
+    if low <= actual_seconds <= high:
+        return True, None
+    diff = actual_seconds - target_seconds
+    direction = "over" if diff > 0 else "under"
+    return False, f"Duration check: video is {actual_seconds:.1f}s, {diff:+.1f}s {direction} the {target_seconds:.1f}s target (expected {low:.1f}-{high:.1f}s)."
 
 
 class Progress:
@@ -106,6 +191,15 @@ def make(folder, tell=None, cancelled=None):
         progress.stage(0.08, 0.26)
         _created(plan, folder, size, progress, budget, notes)
     timeline, total = _timeline(plan, speech, end_speech, beat)
+    raw_head = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    target_seconds = raw_head.get("seconds") or ((raw_head.get("idea") or {}).get("seconds") if isinstance(raw_head.get("idea"), dict) else None)
+    if target_seconds:
+        try:
+            dur_ok, dur_note = check_duration(total, float(target_seconds))
+            if not dur_ok and dur_note:
+                notes.append(dur_note)
+        except (TypeError, ValueError):
+            pass
 
     progress.stage(0.26, 0.32)
     pictures = [_picture(scene, size, cache, progress, number, len(timeline), notes) for number, scene in enumerate(timeline, 1)]
@@ -130,6 +224,7 @@ def make(folder, tell=None, cancelled=None):
             _draw(plan, timeline, shots, total, size, accent, sound, draft, progress, render.PLAIN)  # the card gave up half way
         progress.stage(0.96, 1.0)
         progress.say("Checking the finished video")
+        clamp_video_peak(draft, PEAK_CEILING_DB, notes)
         facts, problems = quality.inspect(draft, total, bool(speech or end_speech), [e["speech"] for e in timeline if e["speech"]])
         cover = folder / "cover.jpg"
         run_ffmpeg("-ss", f"{min(1.6, total / 3):.2f}", "-i", draft, "-frames:v", 1, "-q:v", 3, "-update", 1, cover)
@@ -155,28 +250,71 @@ def make(folder, tell=None, cancelled=None):
 # ------------------------------------------------------------------- voice
 
 def _speech(plan, cache, progress, notes):
-    """Voice for every scene and the closing card: own recordings first, one voice for all the rest."""
+    """Voice for every scene and the closing card: own recordings first, then the narrator, then every character.
+    Returns {scene: (samples, words, who speaks when)} and the same for the card."""
     end = plan["end"]["say"] if plan["end"] else ""
-    spoken = {i: voice.recording(s["recording"], s["say"], cache) for i, s in enumerate(plan["scenes"]) if s["recording"]}
-    lines = {i: s["say"] for i, s in enumerate(plan["scenes"]) if s["say"] and i not in spoken}
+    spoken = {}
+    for i, s in enumerate(plan["scenes"]):
+        if s["recording"]:
+            audio, words = voice.recording(s["recording"], s["say"], cache)
+            spoken[i] = (audio, words, [(s["speaker"], 0.0, len(audio) / RATE)])
+    lines = {i: [(s["speaker"] if theirs else "", text) for theirs, text in dialogue.parts(s["say"], s["speaker"])] for i, s in enumerate(plan["scenes"]) if s["say"] and i not in spoken}
+    lines = {i: parts for i, parts in lines.items() if parts}
     if end:
-        lines[-1] = end
+        lines[-1] = [("", end)]
     if plan["voice"] == "none" or not lines:
         return spoken, None
+    acting = {i: plan["scenes"][i]["acting"] if i >= 0 else "" for i in lines}
+    made, narrator = {}, plan["narrator"]
+
+    def read(who, wanted, slower=1.0, pitch=1.0):
+        """All lines of one voice. `who` are the names that use it."""
+        mine = [(i, n) for i, parts in lines.items() for n, (name, _) in enumerate(parts) if name in who]
+        if not mine:
+            return wanted
+        parts, used, remarks = voice.record([dialogue.spoken(lines[i][n][1]) for i, n in mine], wanted, plan["language"], plan["voice_style"] if "" in who else "", cache, [acting[i] for i, _ in mine], plan["tempo"], progress.say, progress.stopped, slower)
+        notes.extend(r for r in remarks if r not in notes)
+        if used != wanted and wanted not in ("auto", "auto-male", "") and not any(used.split(":")[-1] in r for r in remarks):
+            label_who = "Narrator" if "" in who else next(iter(who)).capitalize()
+            fallback_note = f"{label_who} voice fell back from {wanted} to {used}."
+            if fallback_note not in notes:
+                notes.append(fallback_note)
+        made.update({key: dialogue.higher(*part, pitch) for key, part in zip(mine, parts)})
+        return used
+
     try:
-        parts, used, remarks = voice.record(list(lines.values()), plan["voice"], plan["language"], plan["voice_style"], cache,
-                                             [plan["scenes"][i]["acting"] if i >= 0 else "" for i in lines], plan["tempo"], progress.say, progress.stopped)
-        plan["voice"] = used
-        notes += remarks
-        spoken.update(zip(lines, parts))
+        plan["voice"] = read({"", narrator}, plan["voice"])
+        for name, (wanted, pitch) in dialogue.cast(plan["players"], narrator, plan["voices"], plan["voice"], plan["language"]).items():
+            if name == narrator:
+                continue
+            simple = voice.maker(wanted) not in ("gemini", "sarvam", "server")
+            pitch = pitch if simple else min(max(pitch, 0.95), 1.10)
+            try:
+                read({name}, wanted, pitch if simple else 1.0, pitch)
+            except voice.Cancelled:
+                raise
+            except StudioError as exc:
+                notes.append(f"{name.capitalize()} is spoken by the narrator: {exc}")
+                read({name}, plan["voice"])
+    except voice.Cancelled:
+        raise
     except StudioError as exc:
         # One missing voice must not cost the whole video.
         notes.append(f"Made without a voice: {exc}")
+        return spoken, None
+    for i, parts in lines.items():
+        spoken[i] = dialogue.join([(name, text, *made[(i, n)]) for n, (name, text) in enumerate(parts)])
     return {i: v for i, v in spoken.items() if i >= 0}, spoken.get(-1)
 
 
 def _read_time(text):
     return max(SILENT_SCENE, 0.9 + 0.36 * len(text.split()))
+
+
+def _span(turns, who):
+    """From when to when somebody speaks in a line."""
+    mine = [(a, b) for name, a, b in turns if name == who]
+    return min(a for a, _ in mine), max(b for _, b in mine)
 
 
 def _timeline(plan, speech, end_speech, beat):
@@ -186,15 +324,17 @@ def _timeline(plan, speech, end_speech, beat):
         step /= 2  # the breath of the voice matters more than the beat
     timeline, now = [], 0.0
     for index, scene in enumerate(plan["scenes"]):
-        entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0}
+        entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0, "mouths": {}}
         if index in speech:
-            audio, words = speech[index]
+            audio, words, turns = speech[index]
             lead = (0.12 if index == 0 and plan["tempo"] == "brisk" else 0.45 if index == 0 and plan["tempo"] == "calm" else tempo["lead"]) + scene["pause"]
             following = plan["scenes"][index + 1]["say"] if index + 1 < len(plan["scenes"]) else ""
             length = lead + len(audio) / RATE + tempo["rest"] * (0.6 if GOES_ON.match(following) else 1)
             entry["said"] = now + lead + len(audio) / RATE
             entry["speech"] = (audio, now + lead)
             entry["words"] = [(w, a + lead, b + lead) for w, a, b in words]
+            speaker_turns = dialogue.speaker_spans(turns, plan.get("narrator") or "")
+            entry["mouths"] = {"*": (lead, dialogue.mouth(audio)), **{who: (lead, dialogue.mouth_for_turns(audio, intervals)) for who, intervals in speaker_turns.items() if who}}
             entry["turn"] = lead  # the moment when the first word falls
         elif scene["say"]:
             length = _read_time(scene["say"]) + scene["pause"]
@@ -212,7 +352,7 @@ def _timeline(plan, speech, end_speech, beat):
     if plan["end"]:
         length = END_CARD
         entry = {"say": plan["end"]["say"], "title": "", "media": None, "camera": "push_in", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "pause": 0.0, "effect": "", "turn": 0.0, "visuals": "photo", "index": len(timeline),
-                 "start": now, "words": [], "speech": None, "end": True}
+                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}}
         if end_speech:
             entry["speech"] = (end_speech[0], now + 0.55)
             length = max(length, 0.55 + len(end_speech[0]) / RATE + 0.9)
@@ -491,7 +631,7 @@ def _sound(plan, timeline, total, beat, cache, clips):
                 heard = render.scene_sound(clips[scene["index"]], min(scene["length"] + 0.15, total - scene["start"]))
                 if heard is not None:
                     places.append((heard, scene["start"]))
-    mixed = render.mix(total, [s["speech"] for s in timeline if s["speech"]], track, moves, places, silences)
+    mixed = limit_peak(render.mix(total, [s["speech"] for s in timeline if s["speech"]], track, moves, places, silences), PEAK_CEILING_DB)
     file = cache / "sound.wav"
     with wave.open(str(file), "wb") as out:
         out.setnchannels(2)
@@ -506,6 +646,17 @@ def _scene_picture(parts, now, length):
     at, shot = parts[index]
     until = parts[index + 1][0] if index + 1 < len(parts) else length
     return shot.frame((now - at) / max(until - at, 0.1), now)
+
+
+def _word(scene):
+    """When the word falls that this line is about: its strong word, else the change in the picture, else its last word."""
+    plain = lambda t: re.sub(r"[^\w\u0900-\u0dff]", "", str(t).lower())
+    for word, start, _ in scene["words"]:
+        if plain(scene["strong"]) and plain(word) == plain(scene["strong"]):
+            return start
+    if (scene.get("stage") or {}).get("then"):
+        return stage.moment(scene)
+    return scene["words"][-1][1] if scene["words"] else scene["length"] / 2
 
 
 def _logo(file, size):
@@ -554,8 +705,12 @@ def _draw(plan, timeline, shots, total, size, accent, sound, target, progress, c
         if index and local < overlap:
             before = timeline[index - 1]
             old = _scene_picture(shots[index - 1], before["length"] + local, before["length"] + overlap)
+            if before["effect"] == "punch":
+                old = render.closer(old, before["length"] + local - _word(before), size, calm=plan["tempo"] == "calm")
             picture = render.blend(old, picture, (local + 1 / FPS) / overlap, change, size)
-        if scene["effect"] == "hit" and local >= scene["turn"] - 0.03:
+        if scene["effect"] == "punch":
+            picture = render.closer(picture, local - _word(scene), size, calm=plan["tempo"] == "calm")
+        elif scene["effect"] == "hit" and local >= scene["turn"] - 0.03:
             picture = render.jolt(picture, local - scene["turn"] + 0.03, size)
         elif index == 0 and now < 0.5 and plan["tempo"] != "calm":
             picture = render.arrive(picture, now, size)

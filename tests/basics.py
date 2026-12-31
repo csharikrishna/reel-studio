@@ -5,7 +5,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from studio import builder, library, packs, parts, plan, series, sfx, stage  # noqa: E402
+import numpy as np  # noqa: E402
+
+from studio import builder, dialogue, drama, library, packs, parts, plan, series, sfx, stage  # noqa: E402
+from studio.common import StudioError  # noqa: E402
 
 wrong = []
 
@@ -117,5 +120,34 @@ with tempfile.TemporaryDirectory() as tmp:
         os.utime(folder, (1000 + idx * 10, 1000 + idx * 10))
     stage._trim_cache(troot, keep=(b,), limit=200)
     check("shared stage cache trims oldest unused folders", not a.exists() and b.exists() and c.exists())
+
+# Characters speak for themselves.
+said = dialogue.parts("She said: \u201cEat. It is hot only once.\u201d Softly.", "amma")
+check("narrator and speaker share a line", said == [(False, "She said:"), (True, "\u201cEat. It is hot only once.\u201d"), (False, "Softly.")], said)
+check("a line without quotation marks belongs to the speaker", dialogue.parts("No duck.", "raju") == [(True, "No duck.")] and dialogue.parts("No duck.", "") == [(False, "No duck.")])
+heard = [(who, text, np.zeros(48000, np.float32), [(w, n * 0.1, n * 0.1 + 0.1) for n, w in enumerate(dialogue.spoken(text).split())]) for who, text in said]
+audio, words, turns = dialogue.join(heard)
+check("captions keep the line as it is written", " ".join(w for w, _, _ in words) == "She said: \u201cEat. It is hot only once.\u201d Softly." and [w[1] for w in words] == sorted(w[1] for w in words), words)
+check("the voices take turns", [t[0] for t in turns] == [False, True, False] and turns[1][1] > turns[0][2] and len(audio) > 3 * 48000)
+voices = dialogue.cast({"bot": {"type": "robot"}, "boy": {"type": "boy"}, "gran": {"type": "grandma"}, "chef": {"type": "chef"}}, "bot", {}, "story:5", "en")
+check("everybody has a voice of their own", voices["bot"] == ("story:5", 1.0) and len({v[0] for v in voices.values()}) == 4 and voices["boy"][1] > 1.05, voices)
+tone = np.sin(np.arange(48000) / 40).astype(np.float32) * (np.arange(48000) % 16000 < 8000)
+mouth = dialogue.mouth(tone)
+check("the mouth is open while there is sound and shut in the pause", mouth[2] >= 2 and mouth[13] == 0 and dialogue.mouth(np.zeros(48000, np.float32)).max() == 0, mouth)
+one = {"title": "x", "players": {"raju": {"type": "boy"}}, "scenes": [{"say": "\u201cNo.\u201d", "speaker": "raju", "stage": {"place": "living", "people": [{"who": "raju"}]}}]}
+check("the speaker's mouth is drawn", plan.check(one, ROOT)["scenes"][0]["stage"]["people"][0].get("speaks") is True)
+try:
+    plan.check({**one, "scenes": [{**one["scenes"][0], "speaker": "nobody"}]}, ROOT)
+    check("an unknown speaker is named", False)
+except StudioError as exc:
+    check("an unknown speaker is named", "speaker" in str(exc), exc)
+
+# The plot check tells a lecture from a story.
+weak = drama.findings(json.loads((ROOT / "my-stories" / "not-a-brain-in-a-box.json").read_text(encoding="utf-8")))
+strong = drama.findings(json.loads((ROOT / "my-stories" / "i-lied-to-a-little-boy.json").read_text(encoding="utf-8")))
+check("a lecture is found out", len(weak) >= 5 and any(w.startswith("LECTURE") for w in weak), weak)
+check("a story passes", not strong, strong)
+check("a short plan is not judged", not drama.findings({"scenes": [{"say": "People need this."}] * 3}))
+check("damaged plans do no harm", isinstance(drama.findings({"players": [1], "scenes": [{"say": 5, "stage": {"people": ["x", None], "things": [3], "then": "y"}}, None, "z"] * 4}), list))
 
 sys.exit(1 if wrong else 0)

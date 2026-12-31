@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import re
+import time
 
 from .common import settings
 from .net import ServiceError, call
@@ -14,9 +15,16 @@ NVIDIA = "https://integrate.api.nvidia.com/v1"
 OLLAMA = "http://127.0.0.1:11434/v1"
 
 # Ordered by latency, free-tier reliability, and JSON quality. Names change often, so each list is compared with what the service offers today.
+# For small jobs: fast and with a large free allowance.
 GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-lite-latest")
+# For inventing and writing the story, where a better model is heard in every line. The free allowance is small (some 20
+# requests a day), so nothing else uses them; when it is used up, the fast models take over.
+GEMINI_WRITERS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash")
 NVIDIA_MODELS = ("moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b", "deepseek-ai/deepseek-v4.1-flash", "nvidia/nemotron-3-ultra-550b-a55b")
 SEES = re.compile(r"gemini|kimi-k3|glm-5|minimax-m3|-vl|vision|gemma-?[34]|qwen3\.?\d*-?(vl|omni)|gpt-[45]|claude|llava|pixtral", re.I)
+DAILY_COOLDOWN = 1800   # 30 minutes when a daily quota is exhausted
+BUSY_COOLDOWN = 600     # 10 minutes on HTTP 503 / overload / timeout so we fall back fast
+_OVERLOAD = re.compile(r"\b503\b|unavailable|overload|temporarily|rate.?limit|timeout|timed out", re.I)
 
 
 def key(name):
@@ -61,27 +69,38 @@ def available(quick=False):
 BLIND = "\n\nThe pictures cannot be shown to you. Use only what the text says about them and do not guess details of a photo."
 
 
-def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False, need="scenes", must_see=False):
+def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
     """One question, answered as a JSON object that has the field `need`. Returns (answer, who answered).
 
-    `images` are (label, JPEG bytes) pairs. With must_see only models that can look at pictures are asked."""
+    `images` are (label, JPEG bytes) pairs. With must_see only models that can look at pictures are asked.
+    With craft the answer is worth waiting for: the best writers are asked first."""
     brains = available()
     if not brains:
         raise ServiceError("To plan a reel from an idea, the studio needs a language model. Add a free Gemini or NVIDIA key in Settings.", "key")
     problems, line = [], []
+    now = time.monotonic()
     for brain in brains:
         models = list(brain.models)
+        if craft and brain.name == "Gemini":
+            models = list(dict.fromkeys((*GEMINI_WRITERS, *models)))
         if len(models) != 1:
             try:
                 offered = brain.offered()
                 models = [m for m in models if m in offered] or models or offered[:1]
             except ServiceError as exc:
                 if exc.kind in ("key", "network"):
-                    problems.append(str(exc))
+                    problems.append(_scrub(str(exc), brain.secret))
                     continue
+        fresh = [m for m in models if _tired.get(m, 0) <= now]
+        if fresh:
+            models = fresh
+        else:
+            # Every model on this provider is cooling down; skip for now unless no other provider exists.
+            problems.append(f"{brain.name}: all models are cooling down")
+            continue
         if images:  # a model that can see goes first
             models.sort(key=lambda m: not SEES.search(m))
-        line += [(brain, m) for m in models[:5] if SEES.search(m) or not must_see]
+        line += [(brain, m) for m in models[:7 if craft else 5] if SEES.search(m) or not must_see]
     if images and not must_see:  # any model that can see is better than a blind one
         line.sort(key=lambda pair: not SEES.search(pair[1]))
     lost = set()
@@ -91,13 +110,21 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         sees = bool(SEES.search(model))
         tell(f"{brain.name} is thinking ({model.split('/')[-1]})")
         last = not any(other.name not in lost for other, _ in line[number + 1:])
+        started = time.monotonic()
         try:
-            answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last)
+            answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last, craft)
             if need not in answer:
                 raise ServiceError(f"{brain.name} gave an incomplete answer.", "busy")
+            _record_health(brain.name, model, ok=True, latency_s=time.monotonic() - started)
             return answer, f"{brain.name}, {model}"
         except ServiceError as exc:
-            problems.append(f"{model.split('/')[-1]}: {exc}")
+            safe_msg = _scrub(str(exc), brain.secret)
+            problems.append(f"{model.split('/')[-1]}: {safe_msg}")
+            wait = cooldown_for(exc)
+            until = time.monotonic() + wait if wait else 0.0
+            if wait:
+                _tired[model] = until
+            _record_health(brain.name, model, ok=False, latency_s=time.monotonic() - started, error=safe_msg, kind=getattr(exc, "kind", ""), cooldown_until=until)
             if exc.kind in ("key", "network"):
                 lost.add(brain.name)
     if not problems:
@@ -105,14 +132,89 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
     raise ServiceError("No language model could answer. " + " | ".join(dict.fromkeys(problems[-3:])), "quota")
 
 
-def _chat(brain, model, system, user, images, cancelled, patient):
+_tired = {}
+_health = {}
+
+
+def _scrub(text, secret=""):
+    """Never let a secret key leak into errors, logs or health snapshots."""
+    text = str(text or "")
+    if secret:
+        text = text.replace(secret, "[key]")
+    return text
+
+
+def cooldown_for(exc, busy_cooldown=BUSY_COOLDOWN, daily_cooldown=DAILY_COOLDOWN):
+    """How many seconds to cool a model down after `exc` (0 means do not cool down)."""
+    if getattr(exc, "daily", False):
+        return daily_cooldown
+    kind = getattr(exc, "kind", "")
+    if kind in ("busy", "slow") or _OVERLOAD.search(str(exc)):
+        return busy_cooldown
+    return 0
+
+
+def _record_health(provider, model, ok=True, latency_s=None, error=None, kind="", cooldown_until=0.0):
+    now_wall = time.time()
+    entry = _health.setdefault(model, {
+        "provider": provider,
+        "ok": 0,
+        "errors": 0,
+        "last_ok": None,
+        "last_error": "",
+        "last_error_kind": "",
+        "last_latency_s": None,
+        "cooldown_until": 0.0,
+    })
+    entry["provider"] = provider
+    if latency_s is not None:
+        entry["last_latency_s"] = round(max(0.0, float(latency_s)), 3)
+    if ok:
+        entry["ok"] += 1
+        entry["last_ok"] = now_wall
+        entry["cooldown_until"] = 0.0
+    else:
+        entry["errors"] += 1
+        entry["last_error"] = str(error or "")[:240]
+        entry["last_error_kind"] = str(kind or "")
+        if cooldown_until:
+            entry["cooldown_until"] = cooldown_until
+
+
+def health():
+    """Structured snapshot of provider/model health (never contains keys)."""
+    now = time.monotonic()
+    out = {}
+    for model, entry in _health.items():
+        remaining = max(0.0, round(_tired.get(model, entry.get("cooldown_until", 0.0)) - now, 1))
+        out[model] = {
+            "provider": entry["provider"],
+            "ok": entry["ok"],
+            "errors": entry["errors"],
+            "last_ok": entry["last_ok"],
+            "last_error": entry["last_error"],
+            "last_error_kind": entry["last_error_kind"],
+            "last_latency_s": entry["last_latency_s"],
+            "cooling_down": remaining > 0,
+            "remaining_cooldown_s": remaining,
+        }
+    return out
+
+
+def reset_health():
+    """Clear in-memory cooldowns and health counters."""
+    _tired.clear()
+    _health.clear()
+
+
+def _chat(brain, model, system, user, images, cancelled, patient, craft=False):
     content = user
     if images:
         content = [{"type": "text", "text": user}]
         for label, data in images:
             content += [{"type": "text", "text": label}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(data).decode()}}]
     payload = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}], "max_tokens": 32000, "response_format": {"type": "json_object"}}
-    timeout = 180 if patient or brain.name == "Ollama" else 60
+    timeout = 180 if patient or brain.name == "Ollama" else 90 if craft else 60
     attempts = 3 if patient else 2
     for option in ("response_format", "max_tokens", None):  # some models do not know an option: leave it out and ask again
         try:

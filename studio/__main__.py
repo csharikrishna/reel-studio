@@ -174,7 +174,7 @@ def main():
                 raise StudioError("The budget is a number of US dollars for one video, for example 1.5. 0 means no paid work.") from exc
         elif options.name == "ai_goal" and value not in ("best", "balanced", "fast"):
             raise StudioError("ai_goal is best, balanced or fast.")
-        elif options.name in ("review", "accept_h3", "scene_sounds", "ai_upscale", "enlarge", "build_parts"):
+        elif options.name in ("review", "accept_h3", "scene_sounds", "ai_upscale", "enlarge", "build_parts", "silent_test"):
             value = value.lower() in ("1", "yes", "true", "on")
         save_settings(**{options.name: value})
         print(f"{options.name} = {'saved' if options.name.endswith('_key') else value}")

@@ -67,6 +67,7 @@ Reel Studio turns an idea, photos or both into a finished short video. One plan 
 | `review` | `yes` or `no`: the director checks created pictures and replaces bad ones |
 | `scene_sounds` | `yes` or `no`: quiet natural sounds of moving clips under the voice |
 | `enlarge` | `yes` or `no`: small photos and pictures are made sharp first |
+| `silent_test` | `true`: every new 3D story is watched once as pictures without words by a model that can see, and scenes that cannot be understood are staged again |
 | `build_parts` | `true`: when a 3D story needs something new, the connected language model may build it, at most two things for a video |
 | `stage_quality` | 3D scenes: `auto`, `draft`, `good`, `high` or `best` |
 | `ai_upscale` | `yes` or `no`: local AI clips are made small and then enlarged with FlashVSR |
@@ -123,7 +124,7 @@ Paths are relative to the plan file. Only `scenes` is required.
 | `tempo` | `calm`: slower speech, rests between lines, soft changes, a long quiet ending. `natural`, or `brisk` for quick comedy and offers |
 | `acting` | How this line is said, in English, 3 to 10 words: "almost a whisper, afraid". Different for every line. Gemini voices act it out, the others only change their speed a little |
 | `pause` | Extra seconds of silence before the line, 0 to 2. Outside calm videos the music stops too when it is 0.5 or longer. Before the turn and before the last line |
-| `effect` | `riser` builds tension until the scene ends, `silence` stops the music, `hit` is a deep hit and a jolt of the picture on the first word. At most three in a whole video, none in a calm one |
+| `effect` | `riser` builds tension until the scene ends, `silence` stops the music, `hit` is a deep hit and a jolt of the picture on the first word, `punch` lets the camera step closer on the `strong` word and stay there. At most three in a whole video, none in a calm one |
 | `sound` | Quiet natural sounds of the place, in English, for AI clips |
 | `look` | `warm` soft changes, `clean` slides, `bold` fast cuts |
 | `music` | `tender` slow piano that grows and ends with the last word, `warm`, `upbeat`, `calm`, `tense`, `playful`, `curious`, `none`, or an audio file the person may use |
@@ -154,6 +155,10 @@ A plan with `players` and a `stage` in its scenes is a 3D film. No picture is de
 
 `then` is what changes when the word in `on` is spoken. A stage can also be `{"film": "coin_rain"}`, one of the animated shots from `parts`.
 
+**First the plot.** Read `STORY-GUIDE.md` before you write any story. `check-plan` prints lines that begin with `STORY`: weak points of the plot. Repair them before you think about pictures, and never make a video with three or more of them.
+
+**Characters who speak:** `"say": "She said: “Eat. It is hot only once.”", "speaker": "ammamma"` in a scene. What stands in quotation marks is said by that player in a voice of their own, with a moving mouth; without quotation marks, the whole line. `"narrator": "bot"` in the plan says that a player tells the story. `"voices": {"raju": "story:6"}` is optional.
+
 **More for a story, beside `players`:**
 
 - `"sets": {"living": {"wall": "teal", "floor": "red_oxide", "rug": "none", "mirror": true, "decor": "diwali"}}` gives a place its own look. `"all"` is for every place. `decor` dresses it for diwali, christmas, birthday, wedding, sankranti, onam, holi, eid, independence or new_year.
@@ -177,6 +182,6 @@ A plan with `players` and a `stage` in its scenes is a 3D film. No picture is de
 
 `stories.py` has a language model invent six stories and judge them → `director.py` has the best one written (`brains.py`), checks the answer and has it corrected once, then a second question watches it like a bored stranger, names the lines where people would leave, and repairs them with a native ear (`everyday.py`) → `plan.py` checks the plan → `voice.py` speaks all lines in one go, cuts them apart and times every word → `pictures.py` creates pictures and has the director look at them → `pipeline.py` sets scene lengths from the voice, on the beat of the music → `ai.py` (WanGP) or `cloud.py` (Gemini) makes clips, or `motion.py` moves a camera through the picture using estimated depth → `quality.py` rejects bad clips → `enlarge.py` sharpens small pictures → `render.py` draws captions, titles, changes and the end card, several frames at a time, and mixes the sound → `quality.py` checks the finished file.
 
-`library.py` imports and finds 3D models, `builder.py` turns recipes into objects and places and fulfils the wishes of a story, `packs.py` and `series.py` add the trade and the memory to the brief. `parts.py` reads the folder `parts`, `workshop.py` holds the commands `parts` and `check-plan`, `studio/blender/check.py` measures without rendering. `stage.py` starts Blender (`studio/blender/`, in its own Python under `runtime/blender`) for 3D scenes and turns its pictures into movement. `little.py` runs stable-diffusion.cpp for small graphics cards; its log is `runtime/little.log`. The result's `voice_offset_ms` says how far the voice in the finished file is from the plan that captions and cuts follow: more than 80 is reported as a problem.
+`drama.py` checks the plot, `dialogue.py` gives every character a voice. `library.py` imports and finds 3D models, `builder.py` turns recipes into objects and places and fulfils the wishes of a story, `packs.py` and `series.py` add the trade and the memory to the brief. `parts.py` reads the folder `parts`, `workshop.py` holds the commands `parts` and `check-plan`, `studio/blender/check.py` measures without rendering. `stage.py` starts Blender (`studio/blender/`, in its own Python under `runtime/blender`) for 3D scenes and turns its pictures into movement. `little.py` runs stable-diffusion.cpp for small graphics cards; its log is `runtime/little.log`. The result's `voice_offset_ms` says how far the voice in the finished file is from the plan that captions and cuts follow: more than 80 is reported as a problem.
 
 The big engine (WanGP with the Wan, LTX, Kandinsky and MiniMax models) goes first when it is installed. What it cannot make goes to the light engine, then to Gemini inside the budget, and else a camera moves through the picture. 3D scenes never go to a video model. When a service fails, the next one takes over, and the result's `notes` say so. WanGP runs as a separate program in `runtime/WanGP` with its own Python. Do not merge the two environments. Its log is `runtime/ai.log`. Errors from online services are in `runtime/services.log`, without keys.

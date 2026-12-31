@@ -21,4 +21,6 @@ Complete plans for the 3D studio, made only from forms. Check one with `cmd /c S
 | `eleven-minutes.json` | Funny, restaurant | A business pack. A countdown that makes every scene shorter |
 | `kite-without-a-string.json` | Emotional, Sankranti | A place dressed for a festival with `sets` |
 
+**For the plot, begin with [`../my-stories/i-lied-to-a-little-boy.json`](../my-stories/i-lied-to-a-little-boy.json):** one wish, three wrong guesses, characters who speak themselves, a first line that comes back at the end. The older examples here teach staging, light and genres. Some were written before the plot check and get a `STORY` line from it. In `kite-without-a-string.json`, `nobody-will-see-me.json` and `eleven-minutes.json` characters speak with their own voices.
+
 The people and events are invented. Before a story about your own business goes online, replace invented facts with true ones.

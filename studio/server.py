@@ -20,7 +20,7 @@ PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = RUNTIME / "uploads"
 LARGEST_UPLOAD = 600 * 1024 * 1024
 SECRETS = ("gemini_key", "nvidia_key", "sarvam_key", "pexels_key", "writer_key", "speech_key")  # never sent to the page
-PLAIN_SETTINGS = ("stage_quality", "ai_model", "ai_goal", "accept_h3", "budget", "brain", "pictures", "clips", "review", "scene_sounds", "speech_url", "speech_model", "speech_voice", "writer_url", "writer_model", "build_parts")
+PLAIN_SETTINGS = ("stage_quality", "ai_model", "ai_goal", "accept_h3", "budget", "brain", "pictures", "clips", "review", "scene_sounds", "speech_url", "speech_model", "speech_voice", "writer_url", "writer_model", "build_parts", "silent_test")
 
 
 def _uploaded(value):
@@ -429,7 +429,7 @@ def _change_settings(studio, data):
         if name in SECRETS or name in PLAIN_SETTINGS:
             if name == "budget":
                 value = min(max(float(value or 0), 0.0), 50.0)
-            elif name in ("review", "accept_h3", "scene_sounds", "build_parts"):
+            elif name in ("review", "accept_h3", "scene_sounds", "build_parts", "silent_test"):
                 value = bool(value)
             else:
                 value = str(value).strip()
