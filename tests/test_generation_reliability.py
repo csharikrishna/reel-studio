@@ -37,6 +37,61 @@ class TestBrainsReliability(unittest.TestCase):
         err_key = ServiceError("Bad key", "key")
         self.assertEqual(brains.cooldown_for(err_key), 0)
 
+        err_incomplete = ServiceError("Gemini gave an incomplete answer.", "incomplete")
+        self.assertEqual(brains.cooldown_for(err_incomplete), 0)
+        self.assertLessEqual(brains.BUSY_COOLDOWN, 60)
+
+    def test_all_models_locked_still_tries_soonest_first(self):
+        fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SECRET-KEY", ("m-late", "m-soon"))
+        fake_brain.offered = lambda timeout=20: ["m-late", "m-soon"]
+        calls = []
+
+        def fake_chat(brain, model, system, user, images, cancelled, patient, craft=False):
+            calls.append(model)
+            if len(calls) <= 2:
+                raise ServiceError("503 unavailable", "busy")
+            return {"scenes": [{"say": "Recovered."}]}
+
+        with mock.patch.object(brains, "available", return_value=[fake_brain]), \
+             mock.patch.object(brains, "_chat", side_effect=fake_chat):
+            # First call fails on both models, locking both.
+            with self.assertRaises(ServiceError):
+                brains.ask("sys", "user")
+            self.assertEqual(len(calls), 2)
+            # Push m-late further into the future so m-soon frees soonest.
+            now = time.monotonic()
+            brains._tired["m-late"] = now + 1800
+            brains._tired["m-soon"] = now + 30
+            # Next call must NOT skip the provider; it must try m-soon first and succeed.
+            answer, who = brains.ask("sys", "user")
+            self.assertEqual(who, "Gemini, m-soon")
+            self.assertEqual(calls[2], "m-soon")
+            self.assertIn("scenes", answer)
+
+    def test_incomplete_answer_does_not_lock_best_writer(self):
+        fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SECRET-KEY", ("gemini-3.5-flash",))
+        fake_brain.offered = lambda timeout=20: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
+        calls = []
+        fail_once = [True]
+
+        def fake_chat(brain, model, system, user, images, cancelled, patient, craft=False):
+            calls.append(model)
+            if fail_once[0]:
+                fail_once[0] = False
+                return {"wrong_key": []}  # missing `need="scenes"` -> incomplete answer
+            return {"scenes": [{"say": "Good."}]}
+
+        with mock.patch.object(brains, "available", return_value=[fake_brain]), \
+             mock.patch.object(brains, "_chat", side_effect=fake_chat):
+            _, who1 = brains.ask("sys", "user", craft=True)
+            self.assertEqual(who1, "Gemini, gemini-3.6-flash")
+            self.assertEqual(calls, ["gemini-3.8-flash", "gemini-3.6-flash"])
+            # Next craft call must ask gemini-3.8-flash again (no lock!)
+            calls.clear()
+            _, who2 = brains.ask("sys", "user", craft=True)
+            self.assertEqual(who2, "Gemini, gemini-3.8-flash")
+            self.assertEqual(calls, ["gemini-3.8-flash"])
+
     def test_503_puts_model_on_cooldown_and_falls_back(self):
         fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SUPER-SECRET-KEY-123", ("gemini-3.5-flash",))
         fake_brain.offered = lambda timeout=20: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]

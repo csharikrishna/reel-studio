@@ -23,7 +23,7 @@ GEMINI_WRITERS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash")
 NVIDIA_MODELS = ("moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b", "deepseek-ai/deepseek-v4.1-flash", "nvidia/nemotron-3-ultra-550b-a55b")
 SEES = re.compile(r"gemini|kimi-k3|glm-5|minimax-m3|-vl|vision|gemma-?[34]|qwen3\.?\d*-?(vl|omni)|gpt-[45]|claude|llava|pixtral", re.I)
 DAILY_COOLDOWN = 1800   # 30 minutes when a daily quota is exhausted
-BUSY_COOLDOWN = 600     # 10 minutes on HTTP 503 / overload / timeout so we fall back fast
+BUSY_COOLDOWN = 60      # at most 60 seconds on HTTP 503 / overload / timeout so we fall back fast
 _OVERLOAD = re.compile(r"\b503\b|unavailable|overload|temporarily|rate.?limit|timeout|timed out", re.I)
 
 
@@ -77,7 +77,7 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
     brains = available()
     if not brains:
         raise ServiceError("To plan a reel from an idea, the studio needs a language model. Add a free Gemini or NVIDIA key in Settings.", "key")
-    problems, line = [], []
+    problems, line, backup = [], [], []
     now = time.monotonic()
     for brain in brains:
         models = list(brain.models)
@@ -91,16 +91,17 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
                 if exc.kind in ("key", "network"):
                     problems.append(_scrub(str(exc), brain.secret))
                     continue
-        fresh = [m for m in models if _tired.get(m, 0) <= now]
-        if fresh:
-            models = fresh
-        else:
-            # Every model on this provider is cooling down; skip for now unless no other provider exists.
-            problems.append(f"{brain.name}: all models are cooling down")
-            continue
         if images:  # a model that can see goes first
             models.sort(key=lambda m: not SEES.search(m))
-        line += [(brain, m) for m in models[:7 if craft else 5] if SEES.search(m) or not must_see]
+        allowed = [m for m in models[:7 if craft else 5] if SEES.search(m) or not must_see]
+        fresh = [m for m in allowed if _tired.get(m, 0) <= now]
+        if fresh:
+            line += [(brain, m) for m in fresh]
+        else:
+            backup += [(brain, m) for m in allowed]
+    if not line and backup:
+        # Every model of every provider is locked: try them anyway, soonest-to-free first.
+        line = sorted(backup, key=lambda pair: _tired.get(pair[1], 0))
     if images and not must_see:  # any model that can see is better than a blind one
         line.sort(key=lambda pair: not SEES.search(pair[1]))
     lost = set()
@@ -114,7 +115,7 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         try:
             answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last, craft)
             if need not in answer:
-                raise ServiceError(f"{brain.name} gave an incomplete answer.", "busy")
+                raise ServiceError(f"{brain.name} gave an incomplete answer.", "incomplete")
             _record_health(brain.name, model, ok=True, latency_s=time.monotonic() - started)
             return answer, f"{brain.name}, {model}"
         except ServiceError as exc:
@@ -149,6 +150,8 @@ def cooldown_for(exc, busy_cooldown=BUSY_COOLDOWN, daily_cooldown=DAILY_COOLDOWN
     if getattr(exc, "daily", False):
         return daily_cooldown
     kind = getattr(exc, "kind", "")
+    if kind == "incomplete":
+        return 0
     if kind in ("busy", "slow") or _OVERLOAD.search(str(exc)):
         return busy_cooldown
     return 0
@@ -230,9 +233,9 @@ def _chat(brain, model, system, user, images, cancelled, patient, craft=False):
         if isinstance(text, list):
             text = "".join(part.get("text", "") for part in text)
     except (KeyError, IndexError, TypeError) as exc:
-        raise ServiceError(f"{brain.name} sent an empty answer.", "busy") from exc
+        raise ServiceError(f"{brain.name} sent an empty answer.", "incomplete") from exc
     if choice.get("finish_reason") == "length":
-        raise ServiceError(f"The answer of {brain.name} was cut off.", "busy")
+        raise ServiceError(f"The answer of {brain.name} was cut off.", "incomplete")
     return parse(text, brain.name)
 
 
