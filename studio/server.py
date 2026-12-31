@@ -62,33 +62,44 @@ class Studio:
         while True:
             self.wake.wait()
             self.wake.clear()
-            while job := next((j for j in list(self.jobs) if j["state"] == "waiting"), None):
-                self.stop.clear()
-                job.update(state="running", text="Starting")
+            while True:
+                with self.lock:
+                    job = next((j for j in self.jobs if j["state"] == "waiting"), None)
+                    if not job:
+                        break
+                    self.stop.clear()
+                    job.update(state="running", text="Starting")
 
                 def tell(text, part=0.0, job=job):
-                    job.update(text=text, part=round(part, 4))
+                    with self.lock:
+                        job.update(text=text, part=round(part, 4))
 
                 try:
                     job["work"](tell, self.stop.is_set)
-                    job.update(state="done", part=1.0)
+                    with self.lock:
+                        job.update(state="done", part=1.0)
                 except Cancelled:
-                    job.update(state="stopped", text="Stopped")
+                    with self.lock:
+                        job.update(state="stopped", text="Stopped")
                 except StudioError as exc:
-                    job.update(state="failed", error=str(exc))
+                    with self.lock:
+                        job.update(state="failed", error=str(exc))
                 except Exception as exc:
                     traceback.print_exc()
-                    job.update(state="failed", error=f"Something unexpected went wrong ({type(exc).__name__}: {exc}). The window behind the app shows the details.")
-                self.jobs[:] = self.jobs[-12:]
+                    with self.lock:
+                        job.update(state="failed", error=f"Something unexpected went wrong ({type(exc).__name__}: {exc}). The window behind the app shows the details.")
+                with self.lock:
+                    self.jobs[:] = self.jobs[-12:]
 
     def cancel(self, number):
-        for job in self.jobs:
-            if job["id"] == number:
-                if job["state"] == "waiting":
-                    job.update(state="stopped", text="Stopped")
-                elif job["state"] == "running":
-                    job["text"] = "Stopping"
-                    self.stop.set()
+        with self.lock:
+            for job in self.jobs:
+                if job["id"] == number:
+                    if job["state"] == "waiting":
+                        job.update(state="stopped", text="Stopped")
+                    elif job["state"] == "running":
+                        job["text"] = "Stopping"
+                        self.stop.set()
 
     # ------------------------------------------------------------- jobs
 
@@ -325,7 +336,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self.close_connection = True
+            return self._send(400, {"error": "Invalid Content-Length header."})
+        if length < 0:
+            self.close_connection = True
+            return self._send(400, {"error": "Invalid Content-Length header."})
         if not self._trusted(True) or length > LARGEST_UPLOAD:
             self.close_connection = True
             return self._send(403, {"error": "Not allowed, or the file is larger than 600 MB."})
