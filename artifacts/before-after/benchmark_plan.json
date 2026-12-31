@@ -1,0 +1,465 @@
+{
+  "title": "The Stone Payment",
+  "idea": {
+    "text": "a tea seller and a customer who never pays",
+    "seconds": 45,
+    "chosen": false,
+    "genre": [
+      "emotional",
+      "funny"
+    ],
+    "story": "A tea seller realizes the man who pays with stones is actually building a wall to protect his stall from road dust.",
+    "narrator": "Gopal, the tea stall owner.",
+    "facts": [],
+    "thread": "Gray river stones, moving from a pile on the wooden counter into a heavy sack, and finally into a protective roadside wall.",
+    "requests": {
+      "ok": 13,
+      "failed": 9,
+      "attempts": 22
+    },
+    "notes": [
+      "Directed by Gemini, gemini-3.5-flash.",
+      "Story: The Barrier Stone. Gopal is sick of getting paid in worthless river rocks every morning. Today, he collects all fifty rocks in a heavy sack to dump them outside the man's home. He follows the customer down to the main road near his shop. There, he finds the man carefully laying the rocks into a neat protective wall around Gopal's outdoor kitchen. The wall keeps speeding truck dust off the clean cups.",
+      "New in your studio, built for this story: river stone.",
+      "New in your studio, built for this story: stone wall.",
+      "Watched without sound: 4 scenes were staged more clearly.",
+      "The story could be stronger. RHYTHM. Every line has 7 to 11 words. That sounds like reading aloud. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant (“He ran.” / “No duck.” is good; “Swollen hands.” is bad)."
+    ]
+  },
+  "mix": "everyday",
+  "cast": "",
+  "language": "en",
+  "look": "warm",
+  "music": "warm",
+  "voice": "auto-male",
+  "voice_style": "Warm Indian tea seller, slightly frustrated at first, growing quiet and deeply touched at the end.",
+  "tempo": "calm",
+  "players": {
+    "gopal": {
+      "type": "man",
+      "skin": "brown",
+      "hair": "black",
+      "hair_style": "short",
+      "clothes": "shirt",
+      "colour": "blue"
+    },
+    "customer": {
+      "type": "grandpa",
+      "skin": "brown",
+      "hair": "white",
+      "hair_style": "bun",
+      "clothes": "kurta",
+      "colour": "white"
+    },
+    "visitor": {
+      "type": "boy",
+      "skin": "brown",
+      "hair": "black",
+      "clothes": "tshirt",
+      "colour": "red"
+    }
+  },
+  "narrator": "gopal",
+  "engine": "Gopal wants cash payment for his tea, BUT an old customer pays only in smooth river rocks; SO Gopal collects fifty rocks in a sack to throw them back at him; BUT he finds the man setting the stones along the roadside; UNTIL he realizes the stone wall keeps highway dust off his tea cups.",
+  "retell": "A tea seller realizes the man who pays with stones is actually building a wall to protect his stall from road dust.",
+  "sets": {
+    "shop": {
+      "wall": "yellow",
+      "floor": "red_oxide"
+    },
+    "street": {
+      "wall": "grey",
+      "floor": "mud"
+    }
+  },
+  "style": "",
+  "scenes": [
+    {
+      "say": "He drinks my tea and pays with a stone.",
+      "title": "The Stone Payment",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "dry, annoyed, staring at the counter",
+      "strong": "stone",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "morning",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "gopal",
+            "face": "annoyed",
+            "does": "tilt",
+            "pose": "stand",
+            "holds": "river_stone",
+            "at": "center",
+            "look": "down"
+          }
+        ],
+        "things": [],
+        "focus": "gopal"
+      }
+    },
+    {
+      "say": "Keep the change, Gopal, I have plenty more in my pockets.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_right",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "complaining, shaking his head",
+      "strong": "",
+      "roman": "",
+      "speaker": "customer",
+      "stage": {
+        "place": "shop",
+        "time": "morning",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "gopal",
+            "face": "confused",
+            "does": "breathe",
+            "pose": "stand",
+            "at": "left",
+            "look": "customer"
+          },
+          {
+            "who": "customer",
+            "face": "happy",
+            "does": "talk",
+            "pose": "sit_hold",
+            "holds": "cup",
+            "at": "right",
+            "look": "gopal"
+          }
+        ],
+        "things": [],
+        "then": {
+          "people": [
+            {
+              "who": "customer",
+              "face": "smirk",
+              "holds": "river_stone"
+            }
+          ],
+          "on": "pockets"
+        }
+      }
+    },
+    {
+      "say": "I'm sorry, friend, I didn't mean to make such a mess.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_left",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "upset, pointing toward the dirty street",
+      "strong": "",
+      "roman": "",
+      "speaker": "visitor",
+      "stage": {
+        "place": "shop",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "gopal",
+            "face": "worried",
+            "does": "talk",
+            "pose": "stand",
+            "at": "left",
+            "look": "visitor"
+          },
+          {
+            "who": "visitor",
+            "face": "disgusted",
+            "does": "shake",
+            "pose": "sit",
+            "holds": "cup",
+            "at": "right",
+            "look": "down"
+          }
+        ],
+        "things": [
+          {
+            "what": "pot",
+            "at": "table"
+          }
+        ]
+      }
+    },
+    {
+      "say": "I followed him to give them back.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_right",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "marching intently, holding back anger",
+      "strong": "followed",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "street",
+        "time": "morning",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "customer",
+            "face": "calm",
+            "pose": "walk",
+            "at": "right",
+            "enters": "walk",
+            "look": "right"
+          },
+          {
+            "who": "gopal",
+            "face": "angry",
+            "pose": "walk",
+            "holds": "bag",
+            "at": "left",
+            "look": "customer"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "But near the road, he dropped to his knees.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.5,
+      "effect": "",
+      "acting": "stopping short, bewildered",
+      "strong": "knees",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "street",
+        "time": "morning",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "customer",
+            "face": "calm",
+            "pose": "pray",
+            "at": "right",
+            "look": "down"
+          },
+          {
+            "who": "gopal",
+            "face": "confused",
+            "does": "breathe",
+            "pose": "stand",
+            "holds": "bag",
+            "at": "left",
+            "look": "customer"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "He was stacking the stones into a wall.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "rise",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "softening, realization dawning",
+      "strong": "wall",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "street",
+        "time": "morning",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "low",
+        "people": [
+          {
+            "who": "customer",
+            "face": "determined",
+            "does": "breathe",
+            "pose": "sit",
+            "holds": "river_stone",
+            "at": "right",
+            "look": "down"
+          },
+          {
+            "who": "gopal",
+            "face": "surprised",
+            "pose": "stand",
+            "holds": "bag",
+            "at": "left",
+            "look": "customer"
+          }
+        ],
+        "things": [
+          {
+            "what": "stone_wall",
+            "at": "right"
+          }
+        ]
+      }
+    },
+    {
+      "say": "A truck passed, but no dust hit my tea.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "pull_out",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.8,
+      "effect": "",
+      "acting": "quiet awe, humbled",
+      "strong": "dust",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "day",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "gopal",
+            "face": "shocked",
+            "does": "breathe",
+            "pose": "stand",
+            "holds": "bag",
+            "at": "left",
+            "look": "right"
+          }
+        ],
+        "things": [
+          {
+            "what": "truck_red",
+            "at": "right"
+          },
+          {
+            "what": "stone_wall",
+            "at": "front"
+          }
+        ]
+      }
+    },
+    {
+      "say": "Now he drinks my tea. I count his stones.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 1.0,
+      "effect": "",
+      "acting": "warm smile, deep gratitude",
+      "strong": "count",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "morning",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "gopal",
+            "face": "happy",
+            "does": "nod",
+            "pose": "stand",
+            "holds": "river_stone",
+            "at": "left",
+            "look": "down"
+          },
+          {
+            "who": "customer",
+            "face": "happy",
+            "does": "breathe",
+            "pose": "sit",
+            "holds": "cup",
+            "at": "right",
+            "look": "gopal"
+          }
+        ],
+        "things": [
+          {
+            "what": "stone_wall",
+            "at": "front"
+          }
+        ]
+      }
+    }
+  ],
+  "end": {},
+  "post": {
+    "caption": "Not every payment comes in coins. Sometimes, a quiet customer gives you something far more valuable.",
+    "hashtags": [
+      "shortfilm",
+      "storytelling",
+      "chai",
+      "kindness",
+      "indianstories",
+      "microdrama",
+      "warmth",
+      "heartwarming"
+    ]
+  },
+  "shape": "9:16",
+  "brand": {},
+  "letters": "spoken"
+}

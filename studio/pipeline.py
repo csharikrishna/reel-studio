@@ -1,6 +1,7 @@
 """From plan to finished video: voice, pictures, timing, drawing, sound, check."""
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -12,8 +13,10 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-from . import ai, brains, cloud, dialogue, enlarge, little, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, voice
+from . import ai, brains, cloud, continuity, dialogue, enlarge, little, metadata as meta_mod, motion, music, pictures as makers, plan as plans, quality, render, sfx, stage, stock, thumbnail as thumb_mod, timing as timing_mod, voice
 from .common import FPS, RATE, SHAPES, Cancelled, StudioError, fingerprint, run_ffmpeg, settings, write_json
+
+logger = logging.getLogger(__name__)
 
 GOES_ON = re.compile(r"^(and|but|so|because|then|or|కానీ|అందుకే|మరి|అప్పుడు|और|लेकिन|इसलिए|फिर|पर|ஆனா|அதனால|அப்புறம்)\b", re.I)  # this line continues the last one
 SILENT_SCENE, SHORTEST, END_CARD = 2.6, 1.7, 3.0
@@ -138,6 +141,11 @@ def _open(folder):
 def _created(plan, folder, size, progress, budget, notes):
     """Create the pictures the plan asks for and note what every scene shows, for the storyboard."""
     forms = {i: s["stage"] for i, s in enumerate(plan["scenes"]) if s["stage"]}
+    for index, form in forms.items():
+        info = stage.route_info(form)
+        plan["scenes"][index]["route"] = info
+        if info["unsupported"]:
+            raise StudioError(f"Scene {index + 1} requests unsupported 3D action(s): {', '.join(info['unsupported'])}.")
     built = stage.render(forms, plan["players"], size, stage.CACHE, progress.say, progress.stopped, notes)
     for index, place in built.items():
         plan["scenes"][index].update(stage_folder=place, media=place / "base.png", picture="", references=[])
@@ -193,13 +201,52 @@ def make(folder, tell=None, cancelled=None):
     timeline, total = _timeline(plan, speech, end_speech, beat)
     raw_head = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
     target_seconds = raw_head.get("seconds") or ((raw_head.get("idea") or {}).get("seconds") if isinstance(raw_head.get("idea"), dict) else None)
+    timing_summary = None
     if target_seconds:
         try:
-            dur_ok, dur_note = check_duration(total, float(target_seconds))
+            target_f = float(target_seconds)
+            pre_total = total
+            if speech:
+                speech_durs = [len(speech[i][0]) / RATE if i in speech else 0.0 for i in range(len(plan["scenes"]))]
+                word_timings = [timeline[i]["words"] for i in range(len(plan["scenes"]))]
+                end_dur = len(end_speech[0]) / RATE if end_speech else 0.0
+                rec = timing_mod.reconcile_timing(
+                    plan["scenes"], speech_durs, target_f, tempo=plan["tempo"],
+                    word_timings=word_timings, beat=beat,
+                    has_end_card=bool(plan["end"]), end_speech_duration=end_dur,
+                )
+                # Apply reconciled pauses, rests, end_hold, and transitions and REBUILD the timeline.
+                if rec.get("adjustments"):
+                    plan["scenes"] = timing_mod.apply_reconciliation(plan["scenes"], rec)
+                    timeline, total = _timeline(plan, speech, end_speech, beat)
+                timing_summary = {
+                    "target_seconds": target_f,
+                    "pre_reconciled_seconds": round(pre_total, 2),
+                    "raw_reconciler_estimate_seconds": round(rec.get("raw_reconciler_estimate_seconds", total), 2),
+                    "reconciled_timeline_seconds": round(rec.get("reconciled_total_seconds", total), 2),
+                    "final_timeline_seconds": round(total, 2),
+                    "rounding_delta_seconds": round(rec.get("rounding_delta_seconds", 0.0), 2),
+                    "status": rec.get("status", "ok"),
+                    "adjustments": len(rec.get("adjustments") or ()),
+                }
+                for rn in rec.get("notes") or []:
+                    if rn not in notes:
+                        notes.append(rn)
+            dur_ok, dur_note = check_duration(total, target_f)
             if not dur_ok and dur_note:
                 notes.append(dur_note)
-        except (TypeError, ValueError):
-            pass
+        except Exception as exc:
+            logger.warning("Timing reconciliation failed: %s", exc, exc_info=True)
+            notes.append(f"Timing reconciliation skipped due to error: {exc}")
+    if has_stage:
+        try:
+            for ci in continuity.check_continuity(raw_head)[:3]:
+                msg = f"Continuity: {ci}"
+                if msg not in notes:
+                    notes.append(msg)
+        except Exception as exc:
+            logger.warning("Continuity check failed: %s", exc, exc_info=True)
+            notes.append(f"Continuity check skipped due to error: {exc}")
 
     progress.stage(0.26, 0.32)
     pictures = [_picture(scene, size, cache, progress, number, len(timeline), notes) for number, scene in enumerate(timeline, 1)]
@@ -229,6 +276,11 @@ def make(folder, tell=None, cancelled=None):
         cover = folder / "cover.jpg"
         run_ffmpeg("-ss", f"{min(1.6, total / 3):.2f}", "-i", draft, "-frames:v", 1, "-q:v", 3, "-update", 1, cover)
         draft.replace(output)
+        thumb_path = cover
+        try:
+            thumb_path = thumb_mod.build_thumbnail(output, folder, plan=raw_head, timeline=timeline, title=plan.get("title"))
+        except Exception as exc:
+            notes.append(f"Thumbnail selection fell back to cover.jpg: {exc}")
     finally:
         draft.unlink(missing_ok=True)
         for shot in {id(s): s for scene in shots for _, s in scene}.values():
@@ -237,15 +289,24 @@ def make(folder, tell=None, cancelled=None):
                 clip.store.close()
     raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
     req_counts = (raw.get("idea") or {}).get("requests") if isinstance(raw.get("idea"), dict) else None
+    if timing_summary is not None and isinstance(facts, dict) and facts.get("seconds") is not None:
+        timing_summary["rendered_seconds"] = round(float(facts["seconds"]), 2)
     result = {
-        "video": str(output), "cover": str(cover), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
+        "video": str(output), "cover": str(cover), "thumbnail": str(thumb_path), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
         "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began),
         **({"requests": req_counts} if req_counts else {}),
+        **({"timing": timing_summary} if timing_summary else {}),
         "check": facts, "problems": problems, "notes": notes,
     }
+    try:
+        meta = meta_mod.build_metadata(raw, result=result, timeline=timeline, thumbnail_path=str(thumb_path))
+        meta_path = meta_mod.write_metadata(folder, meta)
+        result["metadata"] = str(meta_path)
+    except Exception as exc:
+        notes.append(f"Metadata generation skipped: {exc}")
     if raw.get("series"):
         from . import series
-        series.remember(raw["series"], raw)
+        series.remember(raw["series"], {**raw, **({"voice_identities": plan["voice_identities"]} if plan.get("voice_identities") else {})})
     progress.say("Done", 1)
     return result
 
@@ -287,18 +348,29 @@ def _speech(plan, cache, progress, notes):
 
     try:
         plan["voice"] = read({"", narrator}, plan["voice"])
-        for name, (wanted, pitch) in dialogue.cast(plan["players"], narrator, plan["voices"], plan["voice"], plan["language"]).items():
+        # Load saved series voice assignments as defaults; explicit user plan["voices"] always win.
+        effective_voices = dict(plan.get("voices") or {})
+        if plan.get("series"):
+            from . import series
+            effective_voices = {**series.voice_map(plan["series"]), **effective_voices}
+        assigned_cast = dialogue.cast(plan["players"], narrator, effective_voices, plan["voice"], plan["language"])
+        plan["voice_identities"] = {}
+        if narrator:
+            plan["voice_identities"][narrator] = dialogue.character_identity(narrator, (plan.get("players") or {}).get(narrator), plan["voice"], 1.0)
+        for name, (wanted, pitch) in assigned_cast.items():
             if name == narrator:
                 continue
             simple = voice.maker(wanted) not in ("gemini", "sarvam", "server")
             pitch = pitch if simple else min(max(pitch, 0.95), 1.10)
             try:
-                read({name}, wanted, pitch if simple else 1.0, pitch)
+                used = read({name}, wanted, pitch if simple else 1.0, pitch)
+                plan["voice_identities"][name] = dialogue.character_identity(name, (plan.get("players") or {}).get(name), used, pitch)
             except voice.Cancelled:
                 raise
             except StudioError as exc:
                 notes.append(f"{name.capitalize()} is spoken by the narrator: {exc}")
-                read({name}, plan["voice"])
+                used = read({name}, plan["voice"])
+                plan["voice_identities"][name] = {**dialogue.character_identity(name, (plan.get("players") or {}).get(name), used, 1.0), "fallback_to_narrator": True}
     except voice.Cancelled:
         raise
     except StudioError as exc:
@@ -321,18 +393,20 @@ def _span(turns, who):
 
 
 def _timeline(plan, speech, end_speech, beat):
-    """Scene lengths follow the voice, rounded up to the music's half beat so cuts land on it."""
-    step, tempo = beat / 2, plans.TEMPO[plan["tempo"]]
-    if plan["tempo"] == "calm":
-        step /= 2  # the breath of the voice matters more than the beat
+    """Scene lengths follow the voice, rounded up to the music's half beat using the shared timing model."""
+    speech_durs = [len(speech[i][0]) / RATE if i in speech else 0.0 for i in range(len(plan["scenes"]))]
+    end_dur = len(end_speech[0]) / RATE if end_speech else 0.0
+    _, total_expected, scene_lengths = timing_mod.estimate_timeline(
+        plan["scenes"], speech_durs, tempo=plan["tempo"], beat=beat,
+        has_end_card=bool(plan["end"]), end_speech_duration=end_dur,
+    )
     timeline, now = [], 0.0
     for index, scene in enumerate(plan["scenes"]):
         entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0, "mouths": {}}
+        length = scene_lengths[index]
         if index in speech:
             audio, words, turns = speech[index]
-            lead = (0.12 if index == 0 and plan["tempo"] == "brisk" else 0.45 if index == 0 and plan["tempo"] == "calm" else tempo["lead"]) + scene["pause"]
-            following = plan["scenes"][index + 1]["say"] if index + 1 < len(plan["scenes"]) else ""
-            length = lead + len(audio) / RATE + tempo["rest"] * (0.6 if GOES_ON.match(following) else 1)
+            lead = timing_mod.scene_lead(index, plan["tempo"], scene["pause"])
             entry["said"] = now + lead + len(audio) / RATE
             entry["speech"] = (audio, now + lead)
             entry["words"] = [(w, a + lead, b + lead) for w, a, b in words]
@@ -340,27 +414,19 @@ def _timeline(plan, speech, end_speech, beat):
             entry["mouths"] = {"*": (lead, dialogue.mouth(audio)), **{who: (lead, dialogue.mouth_for_turns(audio, intervals)) for who, intervals in speaker_turns.items() if who}}
             entry["turn"] = lead  # the moment when the first word falls
         elif scene["say"]:
-            length = _read_time(scene["say"]) + scene["pause"]
             words = scene["say"].split()
-            edges = np.linspace(0.3 + scene["pause"], length - 0.4, len(words) + 1)
+            edges = np.linspace(0.3 + scene["pause"], max(length - 0.4, 0.31 + scene["pause"]), len(words) + 1)
             entry["words"] = [(w, float(edges[i]), float(edges[i + 1])) for i, w in enumerate(words)]
-        else:
-            length = _read_time(scene["title"])
-        if index == len(plan["scenes"]) - 1 and not plan["end"]:
-            length += tempo["end"] - tempo["rest"]  # the last line needs a moment to land
-        length = math.ceil(max(length, SHORTEST) / step - 0.05) * step
         entry["length"] = length
         now += length
         timeline.append(entry)
     if plan["end"]:
-        length = END_CARD
+        card_len = total_expected - now
         entry = {"say": plan["end"]["say"], "title": "", "media": None, "camera": "push_in", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "pause": 0.0, "effect": "", "turn": 0.0, "visuals": "photo", "index": len(timeline),
-                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}}
+                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}, "length": card_len}
         if end_speech:
             entry["speech"] = (end_speech[0], now + 0.55)
-            length = max(length, 0.55 + len(end_speech[0]) / RATE + 0.9)
-        entry["length"] = math.ceil(length / beat - 0.05) * beat
-        now += entry["length"]
+        now += card_len
         timeline.append(entry)
     return timeline, now
 
@@ -558,22 +624,32 @@ def _cloud_clips(requests, cache, budget, progress, notes):
     return clips
 
 
-def _melt(plan):
+def _melt(plan, timeline=None):
     """Seconds that two pictures share at a scene change."""
+    if timeline:
+        for scene in timeline:
+            if scene.get("transition") is not None:
+                return float(scene["transition"])
+    for scene in plan.get("scenes") or ():
+        if scene.get("transition") is not None:
+            return float(scene["transition"])
     return plans.TEMPO[plan["tempo"]]["cut"] or render.CUT[plan["look"]]
 
 
 def _shots(plan, timeline, pictures, clips, size, accent):
     """For every scene a list of (start inside the scene, shot). Long photo scenes get two cameras."""
     shots = []
+    melt = _melt(plan, timeline)
     for scene, picture in zip(timeline, pictures):
-        length = scene["length"] + _melt(plan)
+        length = scene["length"] + melt
         if picture["kind"] == "none":
             shots.append([(0.0, render.ColorShot(size, accent, scene["index"]))])
             continue
         image = picture["image"]
         if picture["kind"] == "stage":
-            shots.append([(0.0, stage.shot(scene["stage_folder"], scene, size, _camera(scene, scene["index"])))])
+            route = scene.get("route") or stage.route_info(scene.get("stage"))
+            shot_obj = stage.shot(scene["stage_folder"], scene, size, _camera(scene, scene["index"]), route=route)
+            shots.append([(0.0, shot_obj)])
             continue
         wide = _wide(image, size)
         box = _card_box(image, size, bool(scene["title"])) if wide else (0, 0, *size)
@@ -675,7 +751,7 @@ def _logo(file, size):
 def _draw(plan, timeline, shots, total, size, accent, sound, target, progress, codec):
     """Draw every frame and send it to the file. Several frames are drawn at once, one per processor core."""
     look, letters = plan["look"], plan["letters"] if plan["language"] != "en" else "spoken"
-    overlap = _melt(plan)
+    overlap = _melt(plan, timeline)
     change = "warm" if plan["tempo"] == "calm" else look  # calm stories melt from one picture into the next
     fade = 0 if plan["end"] or plan["tempo"] == "brisk" else 1.6 if plan["tempo"] == "calm" else 1.0  # a story closes its eyes at the end
     written = plan["captions"] != "none"

@@ -91,6 +91,100 @@ def wood(tone=1.0):
     return clay((0.10 * tone, 0.045 * tone, 0.020 * tone), 0.45, 0.22, 3.0, second=(0.24 * tone, 0.115 * tone, 0.050 * tone), stretch=(1, 9, 1), detail=9)
 
 
+def _set_input(shader, name, value):
+    if name in shader.inputs:
+        shader.inputs[name].default_value = value
+
+
+def ceramic(colour, rough=0.18, bump=0.04, scale=18, coat=0.45):
+    """Glazed clay/ceramic surface with gentle clearcoat sheen."""
+    key = ("ceramic", tuple(colour), rough, bump, scale, coat)
+    if key in _made:
+        return _made[key]
+    material = clay(colour, rough, bump, scale)
+    shader = material.node_tree.nodes["Principled BSDF"]
+    _set_input(shader, "Coat Weight", coat)
+    _set_input(shader, "Coat Roughness", 0.08)
+    _made[key] = material
+    return material
+
+
+def glass(colour=(0.95, 0.97, 0.97), rough=0.03, ior=1.45, clear=0.9):
+    """Clear or tinted glass without expensive caustics."""
+    key = ("glass", tuple(colour), rough, ior, clear)
+    if key in _made:
+        return _made[key]
+    material = clay(colour, rough, 0.0, clear=clear)
+    shader = material.node_tree.nodes["Principled BSDF"]
+    _set_input(shader, "IOR", ior)
+    _made[key] = material
+    return material
+
+
+def metal(colour=(0.55, 0.56, 0.58), rough=0.26, bump=0.06, brushed=False):
+    """Metallic surface with optional subtle brushed grain."""
+    stretch = (1, 12, 1) if brushed else (1, 1, 1)
+    return clay(colour, rough, bump, 24 if brushed else 12, metal=1.0, stretch=stretch)
+
+
+def cloth(colour, rough=0.92, bump=0.24, scale=34, sheen=0.45):
+    """Soft woven fabric surface with subtle grazing sheen."""
+    key = ("cloth", tuple(colour), rough, bump, scale, sheen)
+    if key in _made:
+        return _made[key]
+    material = clay(colour, rough, bump, scale)
+    shader = material.node_tree.nodes["Principled BSDF"]
+    _set_input(shader, "Sheen Weight", sheen)
+    _set_input(shader, "Sheen Roughness", 0.65)
+    _made[key] = material
+    return material
+
+
+def stone(colour=(0.45, 0.43, 0.40), rough=0.82, bump=0.30, scale=9, second=None):
+    """Matte mineral/stone/terracotta surface with natural variation."""
+    return clay(colour, rough, bump, scale, second=second, detail=7)
+
+
+def skin(colour, rough=0.52, bump=0.04, soft=0.38):
+    """Warm clay skin with gentle subsurface scattering."""
+    return clay(colour, rough, bump, 18, soft=soft)
+
+
+def ground(handle, z=0.0):
+    """Shift `handle` vertically so the lowest world-space point of its geometry rests at `z`."""
+    bpy.context.view_layer.update()
+    shapes = bpy.context.evaluated_depsgraph_get()
+    low = None
+    for part in family(handle):
+        if part.type in ("MESH", "CURVE") and not part.hide_render:
+            pts = corners(part, shapes)
+            if pts:
+                part_low = min(c.z for c in pts)
+                low = part_low if low is None else min(low, part_low)
+    if low is not None:
+        handle.location.z += z - low
+    return handle
+
+
+def metadata(handle, anchors=None):
+    """Compute reusable asset bounds metadata (dimensions, origin, ground_z, anchors) for a handle."""
+    bpy.context.view_layer.update()
+    shapes = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for part in family(handle):
+        if part.type in ("MESH", "CURVE") and not part.hide_render:
+            pts += corners(part, shapes)
+    if pts:
+        xs, ys, zs = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
+        dims = (round(max(xs) - min(xs), 4), round(max(ys) - min(ys), 4), round(max(zs) - min(zs), 4))
+        ground_z = round(min(zs), 4)
+    else:
+        dims, ground_z = (0.0, 0.0, 0.0), 0.0
+    loc = handle.matrix_world.translation
+    info = {"dimensions": dims, "origin": (round(loc.x, 4), round(loc.y, 4), round(loc.z, 4)), "ground_z": ground_z, "anchors": dict(anchors or {})}
+    return info
+
+
 def _link(thing):
     bpy.context.scene.collection.objects.link(thing)
     return thing

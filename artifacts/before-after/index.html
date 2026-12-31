@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reel Studio — Before / After Comparison</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #eceff4; margin: 0; padding: 24px; }
+  h1, h2 { margin: 0 0 12px; }
+  .sub { color: #9aa4b2; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 28px; }
+  .card { background: #171a21; border: 1px solid #262b36; border-radius: 12px; padding: 14px; }
+  video, img { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .missing { display: none; padding: 18px; border-radius: 8px; background: #1e222c; border: 1px dashed #3d4557; color: #b7c0ce; font-size: 13px; line-height: 1.5; }
+  .missing code { background: #11141a; padding: 1px 5px; border-radius: 4px; color: #9ad1ff; }
+  .tag { display: inline-block; background: #232936; color: #9ad1ff; padding: 3px 9px; border-radius: 999px; margin: 3px 4px 0 0; font-size: 13px; }
+  a { color: #9ad1ff; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid #262b36; padding: 8px 10px; text-align: left; }
+  th { color: #9aa4b2; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Reel Studio — Film Intelligence Upgrade</h1>
+  <p class="sub">Frozen benchmark: <strong>The Stone Payment</strong> &middot; Baseline <code>main@93da484</code> vs Upgraded <code>feature/film-intelligence-upgrade</code> &middot; <a href="COMPARISON.md">Read COMPARISON.md</a></p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Baseline Video (365 s)</h2>
+      <video src="baseline/video.mp4" controls preload="metadata" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"></video>
+      <div class="missing">Local video <code>baseline/video.mp4</code> is intentionally gitignored to keep the repo small. Regenerate locally with <code>STUDIO.bat make artifacts/before-after/benchmark_plan.json</code> on <code>main@93da484</code>.</div>
+    </div>
+    <div class="card">
+      <h2>Upgraded Video (331 s, &minus;9.3%)</h2>
+      <video src="upgraded/video.mp4" controls preload="metadata" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"></video>
+      <div class="missing">Local video <code>upgraded/video.mp4</code> is intentionally gitignored to keep the repo small. Regenerate locally with <code>STUDIO.bat make artifacts/before-after/benchmark_plan.json</code> on <code>feature/film-intelligence-upgrade</code>.</div>
+    </div>
+    <div class="card">
+      <h2>Side-by-Side Sync</h2>
+      <video src="side_by_side.mp4" controls preload="metadata" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"></video>
+      <div class="missing">Combined preview <code>side_by_side.mp4</code> is intentionally gitignored. Use the contact sheet below or stack both rendered MP4s locally with <code>ffmpeg -filter_complex hstack</code>.</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Baseline Cover</h2><img src="baseline/cover.jpg" alt="Baseline cover" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="missing"><code>baseline/cover.jpg</code> is unavailable in this checkout.</div></div>
+    <div class="card"><h2>Upgraded Thumbnail (caption-free)</h2><img src="upgraded/thumbnail.jpg" alt="Upgraded thumbnail" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="missing"><code>upgraded/thumbnail.jpg</code> is unavailable in this checkout.</div></div>
+    <div class="card">
+      <h2>Publishing Metadata</h2>
+      <p><strong>Title:</strong> The Stone Payment</p>
+      <p><strong>Hook:</strong> Not every payment comes in coins.</p>
+      <p><strong>Description:</strong> Not every payment comes in coins. A tea seller realizes the man who pays with stones is actually building a wall to protect his stall from road dust.</p>
+      <div><span class="tag">#shortfilm</span> <span class="tag">#storytelling</span> <span class="tag">#chai</span> <span class="tag">#kindness</span> <span class="tag">#indianstories</span> <span class="tag">#microdrama</span> <span class="tag">#warmth</span> <span class="tag">#heartwarming</span> <span class="tag">#stonepayment</span> <span class="tag">#emotional</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <h2>Scene-by-Scene Contact Sheet (Top: Baseline, Bottom: Upgraded)</h2>
+    <img src="side_by_side.jpg" alt="Side by side contact sheet" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+    <div class="missing"><code>side_by_side.jpg</code> is unavailable in this checkout. See <code>COMPARISON.md</code> for regeneration steps.</div>
+  </div>
+</body>
+</html>

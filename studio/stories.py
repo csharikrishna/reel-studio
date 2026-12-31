@@ -25,8 +25,9 @@ FACTUAL = tuple(k for k, v in GENRES.items() if v[3])
 
 HOLD = """HOW TO KEEP PEOPLE WATCHING
 People do not stay for information. They stay because they care about someone and need to know what happens to them.
-1. ONE SMALL STORY, built like this before you write a line: WHO wants WHAT, today, and why it matters to them; BUT something stands in the way; SO they do something, and it gets worse or stranger; BUT now it costs something; UNTIL one thing turns it round. If nobody wants anything, it is not a story yet, however true and clever the lines are.
-   One character, one wish, one place, one feeling that grows. Every scene must be literally clear to a first-time viewer watching with no backstory: say WHO did WHAT and WHY it matters. If you can take something out and the story still works, take it out. A clever fact, a second joke or a second idea makes it heavier, not better.
+1. ONE SMALL STORY, built like this before you write a line: WHO wants WHAT, today, and why it matters to them; what they are afraid to lose (STAKES); BUT something stands in the way; SO they do something, and it gets worse or stranger (escalation); BUT now it costs something (turning point); UNTIL one thing turns it round (climax and payoff). If nobody wants anything, it is not a story yet, however true and clever the lines are.
+   Arc: setup -> conflict -> escalation -> turning point -> climax -> payoff. Every scene moves the story forward or changes a feeling.
+   One character, one wish, one place, one feeling that grows. Plant one small motif (an object, a gesture, or a phrase) early and bring it back changed at the end so the central dramatic question is answered. Every scene must be literally clear to a first-time viewer watching with no backstory: say WHO did WHAT and WHY it matters. If you can take something out and the story still works, take it out. A clever fact, a second joke or a second idea makes it heavier, not better.
 2. THE OPENING PICTURE is the strangest, tensest or most tender moment, already happening, understood in half a second without sound.
 3. THE FIRST LINE has at most 8 plain words and opens a question about someone. What works: a clock ("I have one night to live."), a contradiction ("Every night, my grandmother sets two plates."), a confession, a threat to something we love, a normal thing that behaves wrongly. The first line must leave something open: a line that answers itself ("Everyone thinks I have a brain. I don't.") has already let the viewer go. What fails: a greeting, a topic, a definition, a general truth, "Did you know".
 4. THE SECOND AND THIRD LINE say in the simplest words who this is and what is going on. Nobody watches on if they have to think about it.
@@ -43,6 +44,7 @@ Someone is telling this to one person, late in the evening. They are not reading
 - Short sentences, mostly 3 to 9 words. One thought in each. Most scenes hold one or two of them.
 - Speech, not writing: "And she stopped crying." "So I stayed." Sentences may begin with And, But and So. A repeated word is fine. Now and then a sentence breaks off or corrects itself.
 - Characters speak for themselves. The one or two sentences that matter most are not reported, they are said, by the one who says them, in their own voice.
+- Every line of dialogue must do one of three jobs: reveal character, advance the plot, or change a relationship. Never make a character merely describe what the viewer already sees, and never write filler lines just to sound chatty.
 - Rhythm: lines of one to four words between longer ones. "He ran to the pond. He looked everywhere." – "No duck." A story in which every line is equally long puts people to sleep.
 - Never explain a feeling. "She held on to her teddy bear", not "she was very anxious".
 - Someone who has heard it once can retell it in one sentence. Write that sentence in "retell" before you write the scenes.
@@ -126,7 +128,7 @@ Throw away every story in which nobody wants anything, that lists facts or advic
 Then judge the rest as a bored person of 22 with the thumb on the screen: "stop" (do I stop?), "stay" (do I need to know the end?), "send" (whom do I send this to?), each from 1 to 10. Be harsh: 8 is rare. Choose the best.
 
 Answer with one JSON object:
-{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 2", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 3", "opening": "matching first picture", "answer": "matching last line"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
+{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 2", "opening": "matching first picture", "answer": "matching last line"}}, {{"hook": "option 3", "opening": "matching first picture", "answer": "matching last line"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "stakes": "what the character risks losing if they fail", "motif": "one small object, gesture or phrase that returns changed", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
 Write title, hook, hooks (including each answer) and plot in {language}{mix}."""
 
 
@@ -257,6 +259,13 @@ GENERIC_OPENERS = (
     (re.compile(r"^\s*(everyone thinks|everybody knows|people always|in today'?s world)\b", re.I), "broad generalization opener"),
 )
 
+# Only unambiguous fairy-tale openers per Indic script (never English word lists on Indic text).
+INDIC_GENERIC_OPENERS = {
+    "te": ((re.compile(r"^\s*(ఒకప్పుడు|చాలా\s+కాలం\s+క్రితం)"), "generic fairy-tale opener"),),
+    "hi": ((re.compile(r"^\s*(एक\s+बार\s+की\s+बात\s+है|बहुत\s+साल\s+पहले)"), "generic fairy-tale opener"),),
+    "ta": ((re.compile(r"^\s*(ஒரு\s+காலத்தில்|பல\s+ஆண்டுகளுக்கு\s+முன்பு)"), "generic fairy-tale opener"),),
+}
+
 FACT_CHECK = """You are a strict fact-checker for short educational stories.
 Read the user's question/brief and the story lines. Check:
 1. Does the story actually answer the core question accurately for the target age group?
@@ -351,6 +360,11 @@ def generic_hook(text, language="en"):
     s = " ".join(str(text or "").split())
     if not s:
         return "empty hook"
+    if language in INDIC_GENERIC_OPENERS:
+        for pattern, reason in INDIC_GENERIC_OPENERS[language]:
+            if pattern.search(s):
+                return reason
+        return None
     if language != "en" or re.search(r"[\u0900-\u0dff]", s):
         return None
     for pattern, reason in GENERIC_OPENERS:
@@ -421,14 +435,15 @@ def tidy(item):
     text = lambda key, limit: " ".join(str(item.get(key) or "").split())[:limit]
     facts = [{"claim": " ".join(str(f.get("claim") or "").split())[:300], "check": " ".join(str(f.get("check") or "").split())[:200]} for f in item.get("facts") or [] if isinstance(f, dict) and f.get("claim")][:8] if isinstance(item.get("facts"), list) else []
     feelings = item.get("feelings") if isinstance(item.get("feelings"), list) else []
-    return {"title": text("title", 80), "genre": clean(item.get("genre")), "hook": text("hook", 160), "opening": text("opening", 500), "plot": text("plot", 1500), "engine": text("engine", 500), "better": text("better", 300), "answer": text("answer", 400),
+    return {"title": text("title", 80), "genre": clean(item.get("genre")), "hook": text("hook", 160), "opening": text("opening", 500), "plot": text("plot", 1500), "engine": text("engine", 500), "stakes": text("stakes", 240), "motif": text("motif", 200), "better": text("better", 300), "answer": text("answer", 400),
             "feelings": [str(f)[:30] for f in feelings[:5]], "facts": facts}
 
 
 def brief(concept):
     """The chosen story as the brief for the director."""
     facts = "\nFacts it uses: " + json.dumps(concept["facts"], ensure_ascii=False) if concept["facts"] else ""
-    return (f"THE STORY TO TELL\nThis one was chosen. Keep its idea, its first line (you may sharpen it), its twist and its end.\nTitle: {concept['title']}\nFirst line: {concept['hook']}\nOpening picture: {concept['opening']}\nPlot: {concept['plot']}\n" + (f"What drives it: {concept['engine']}\n" if concept.get("engine") else "") + (f"A stranger who read it said: {concept['better']}\n" if concept.get("better") else "") +
+    extra = (f"What is at stake: {concept['stakes']}\n" if concept.get("stakes") else "") + (f"Recurring motif to pay off: {concept['motif']}\n" if concept.get("motif") else "")
+    return (f"THE STORY TO TELL\nThis one was chosen. Keep its idea, its first line (you may sharpen it), its twist and its end.\nTitle: {concept['title']}\nFirst line: {concept['hook']}\nOpening picture: {concept['opening']}\nPlot: {concept['plot']}\n" + (f"What drives it: {concept['engine']}\n" if concept.get("engine") else "") + extra + (f"A stranger who read it said: {concept['better']}\n" if concept.get("better") else "") +
             f"How the promise is kept: {concept['answer']}\nFeelings in order: {', '.join(concept['feelings'])}{facts}")
 
 
@@ -439,6 +454,7 @@ Now repair for CLARITY, NOT by gutting the script. Keep most story lines as comp
 NEVER delete WHO did WHAT, WHY it matters, or causal connectors ("because", "so", "but", "after", "when", "since").
 NEVER turn complete sentences into cryptic, verbless fragments (bad: "Swollen hands.", "Made during unpaid night shifts.", "Today, he left."). Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant ("He ran." and "No duck." are good; "Swollen hands." is bad).
 Cut filler words and stiff phrasing, and replace confusing leaps with plain everyday speech so a stranger watching once immediately understands what is literally happening in front of them.
+Check every quoted character line: it must reveal character, advance the plot, or change a relationship — never merely describe what is already visible on screen, and never be artificial filler.
 "shows" is what the picture shows with a line: make sure the words match what can actually be seen. Keep the words in quotation marks for the one who speaks them, and keep every word that stands after “On” in "shows", because the picture changes on it.
 Look longest at the first line (would a stranger need to know more?) and at the last two (do they answer the first line, in simple clear words, so that nothing more needs to be said?).
 

@@ -84,11 +84,11 @@ def floor_of(kind):
     if kind == "red_oxide":                                   # the polished red floor of old South Indian houses
         return clay((0.30, 0.045, 0.030), 0.22, 0.04, 5)
     if kind == "marble":
-        return clay((0.62, 0.60, 0.56), 0.18, 0.02, 2, second=(0.42, 0.41, 0.40))
+        return kit.ceramic((0.62, 0.60, 0.56), 0.18, 0.02, 2, coat=0.35)
     if kind == "carpet":
-        return clay((0.20, 0.24, 0.32), 0.98, 0.5, 34)
+        return kit.cloth((0.20, 0.24, 0.32), 0.98, 0.5, 34, sheen=0.5)
     if kind == "mud":
-        return clay((0.34, 0.20, 0.11), 0.97, 0.35, 7)
+        return kit.stone((0.34, 0.20, 0.11), 0.97, 0.35, 7)
     if kind == "tiles":
         line = clay((0.30, 0.28, 0.26), 0.8, 0)
         for k in range(-7, 8):
@@ -110,8 +110,8 @@ def room(wall, floor=None, rug=None):
     sheet(30, 30, (0, 0, 0), floor or wood(0.75))
     box((30, 0.10, 0.26), (0, 3.44, 0.13), clay(tuple(c * 0.55 for c in wall), 0.8, 0.05), 0.02)
     if rug:
-        turned([(0, 0), (2.7, 0), (2.8, 0.03), (2.7, 0.06), (0, 0.06)], clay(COLOURS[rug], 0.98, 0.5, 30), (0, 0.1, 0), squash=0.62)
-        ring(2.35, 0.045, (0, 0.1, 0.055), clay(COLOURS["cream"], 0.95, 0.3), (0, 0, 0)).scale = (1, 0.62, 0.5)
+        turned([(0, 0), (2.7, 0), (2.8, 0.03), (2.7, 0.06), (0, 0.06)], kit.cloth(COLOURS[rug], 0.98, 0.5, 30, sheen=0.45), (0, 0.1, 0), squash=0.62)
+        ring(2.35, 0.045, (0, 0.1, 0.055), kit.cloth(COLOURS["cream"], 0.95, 0.3, 24, sheen=0.35), (0, 0, 0)).scale = (1, 0.62, 0.5)
 
 
 def frame(x, z, colour, wide=0.8, tall=0.9):
@@ -139,7 +139,7 @@ def bedroom(time, weather):
 def living(time, weather):
     room((0.36, 0.25, 0.16), rug="teal")
     window(time, 1.45, 3.6, weather=weather)
-    cloth = clay((0.30, 0.10, 0.06), 0.95, 0.35, 30)
+    cloth = kit.cloth((0.30, 0.10, 0.06), 0.95, 0.35, 30, sheen=0.50)
     box((3.9, 1.3, 0.72), (-1.3, 2.62, 0.48), cloth, 0.18)
     box((3.9, 0.45, 1.55), (-1.3, 3.12, 1.0), cloth, 0.20)
     for x in (-3.2, 0.6):
@@ -321,6 +321,14 @@ def build(place, time, weather, style=None):
 # name: (builder, indoors)
 PLACES = {"bedroom": (bedroom, True), "living": (living, True), "kitchen": (kitchen, True), "classroom": (classroom, True), "office": (office, True),
           "street": (street, False), "shop": (shop, False), "rooftop": (rooftop, False), "park": (park, False), "plain": (plain, True)}
+# Common grounded contact surface heights for reusable asset placement.
+PLACE_ANCHORS = {
+    "floor": 0.0,
+    "table": 1.12,
+    "counter": 1.67,
+    "chair": 0.77,
+    "bed": 0.97,
+}
 # How bright the finished picture is: the level of its brighter parts
 BRIGHT = {"natural": 0.62, "lamp": 0.52, "dark": 0.21, "glow": 0.36, "spot": 0.40, "party": 0.46}
 
