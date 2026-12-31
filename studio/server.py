@@ -68,12 +68,16 @@ class Studio:
         with self.lock:
             return any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs)
 
+    def _project_folder(self, project):
+        """Resolve an existing project directory; kept as a seam for deterministic concurrency tests."""
+        return projects.find(project)
+
     def delete_project(self, project):
         """Atomically block deletion if the project has a waiting/running job, then remove its directory."""
         with self.lock:
             if any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs):
                 raise StudioError("Stop the video first.")
-            folder = projects.find(project)
+            folder = self._project_folder(project)
             return shutil.rmtree(folder)
 
     def _enqueue(self, kind, label, make_work, project=None):
@@ -82,7 +86,7 @@ class Studio:
             # Either enqueue wins and deletion is refused, or deletion wins and this
             # lookup rejects the job instead of queuing work for a deleted directory.
             if project is not None:
-                projects.find(project)
+                self._project_folder(project)
             same = next((j for j in self.jobs if j["kind"] == kind and project and j["project"] == project and j["state"] in ("waiting", "running")), None)
             if same:
                 return same["id"]

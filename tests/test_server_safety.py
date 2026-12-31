@@ -26,6 +26,8 @@ def _make_studio_stub():
     st.computer = {"ai_models": []}
     st.directors = []
     st.abilities = {}
+    # Tests use synthetic project identifiers unless a test overrides this resolver.
+    st._project_folder = lambda _project: Path.cwd()
     return st
 
 
@@ -285,14 +287,14 @@ class TestStudioJobsSafety(unittest.TestCase):
                 except StudioError:
                     outcomes["delete"] = "blocked"
 
-            with mock.patch.object(server.projects, "find", side_effect=find_project):
-                threads = [threading.Thread(target=enqueue), threading.Thread(target=delete)]
-                for thread in threads:
-                    thread.start()
-                start.wait(timeout=5)
-                for thread in threads:
-                    thread.join(timeout=5)
-                    self.assertFalse(thread.is_alive(), "delete/enqueue race thread did not finish")
+            st._project_folder = find_project
+            threads = [threading.Thread(target=enqueue), threading.Thread(target=delete)]
+            for thread in threads:
+                thread.start()
+            start.wait(timeout=5)
+            for thread in threads:
+                thread.join(timeout=5)
+                self.assertFalse(thread.is_alive(), "delete/enqueue race thread did not finish")
 
             self.assertIn(outcomes["delete"], ("deleted", "blocked"))
             self.assertIn(outcomes["enqueue"][0], ("accepted", "rejected"))
