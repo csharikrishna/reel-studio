@@ -169,6 +169,109 @@ def test_sit_stand_and_missing_target_error():
     check("missing target raises ValueError (no silent skip)", raised)
 
 
+def test_adversarial_ownership_and_conflicts():
+    print("[7] adversarial: non-owner drop/put_down/pass, pick_up transfer, conflicts, duplicate cleanup, repeated apply")
+    # Non-owner drop / put_down / pass must raise ValueError.
+    for act in ("drop", "put_down", "pass"):
+        sc = _make_scene({
+            "place": "living", "time": "day", "light": "natural", "shot": "medium",
+            "people": [{"who": "raju", "at": "left", "pose": "hold", "holds": "cup"}, {"who": "amma", "at": "right", "pose": "stand"}],
+            "things": [],
+        })
+        extra = {"to": "raju"} if act == "pass" else {}
+        raised = False
+        try:
+            sc._interaction_specs({"people": [{"who": "amma", "action": act, "target": "cup", **extra}]}, {})
+        except ValueError:
+            raised = True
+        check(f"non-owner {act} raises ValueError", raised)
+
+    # pick_up transfer from another holder updates both owners cleanly.
+    sc = _make_scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [{"who": "raju", "at": "left", "pose": "hold", "holds": "cup"}, {"who": "amma", "at": "right", "pose": "stand"}],
+        "things": [],
+        "then": {"on": "took", "people": [{"who": "amma", "action": "pick_up", "target": "cup"}]},
+    })
+    cup_id = id(sc.names["raju"].held["cup"])
+    later = {a.name: dict(sc._later(a) or a.form) for a in sc.actors}
+    specs = sc._interaction_specs(sc.form["then"], later)
+    sc._step_interaction(specs[0], 1.0, 1.0)
+    sc._finalize_interaction(specs[0], later)
+    sc._assert_ownership_invariant()
+    check("pick_up transfer removes from raju", "cup" not in sc.names["raju"].held)
+    check("pick_up transfer assigns to amma with same id", id(sc.names["amma"].held["cup"]) == cup_id)
+    # Repeated Actor.apply() must not reattach to raju.
+    sc.names["raju"].apply(later["raju"])
+    sc.names["amma"].apply(later["amma"])
+    sc._assert_ownership_invariant()
+    check("repeated apply keeps ownership invariant", "cup" not in sc.names["raju"].held and "cup" in sc.names["amma"].held)
+
+    # Conflicting two actions on the same prop in one `then` block must raise ValueError.
+    sc_conflict = _make_scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [{"who": "raju", "at": "left", "pose": "hold", "holds": "cup"}, {"who": "amma", "at": "right", "pose": "stand"}],
+        "things": [],
+    })
+    raised_conflict = False
+    try:
+        sc_conflict._interaction_specs({"people": [
+            {"who": "raju", "action": "drop", "target": "cup"},
+            {"who": "raju", "action": "pass", "target": "cup", "to": "amma"},
+        ]}, {})
+    except ValueError:
+        raised_conflict = True
+    check("conflicting actions on same prop raise ValueError", raised_conflict)
+
+    # Accidental duplicate in both held and self.props is cleaned up by _finalize_interaction.
+    sc_dup = _make_scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [{"who": "raju", "pose": "hold", "holds": "cup"}],
+        "things": [],
+        "then": {"on": "drop", "people": [{"who": "raju", "action": "drop", "target": "cup"}]},
+    })
+    cup_obj = sc_dup.names["raju"].held["cup"]
+    sc_dup.props.append(cup_obj)  # simulate accidental duplicate entry
+    later_dup = {a.name: dict(sc_dup._later(a) or a.form) for a in sc_dup.actors}
+    specs_dup = sc_dup._interaction_specs(sc_dup.form["then"], later_dup)
+    sc_dup._step_interaction(specs_dup[0], 1.0, 1.0)
+    sc_dup._finalize_interaction(specs_dup[0], later_dup)
+    sc_dup._assert_ownership_invariant()
+    check("accidental duplicate cleaned up cleanly", sc_dup.props.count(cup_obj) == 1 and "cup" not in sc_dup.names["raju"].held)
+
+
+def test_mixed_multi_interaction_full_change():
+    print("[8] mixed then: light + switch + open + drop + pass in ONE Scene._change()")
+    sc = _make_scene({
+        "place": "living", "time": "night", "light": "lamp", "shot": "medium",
+        "people": [
+            {"who": "raju", "at": "left", "pose": "hold", "holds": "cup"},
+            {"who": "amma", "at": "right", "pose": "hold", "holds": "book"},
+        ],
+        "things": [
+            {"what": "lamp", "at": "left", "on": True},
+            {"what": "box", "at": "front", "state": "closed"},
+        ],
+        "then": {
+            "on": "dark",
+            "light": "spot",
+            "people": [
+                {"who": "raju", "action": "drop", "target": "cup", "face": "shocked"},
+                {"who": "amma", "action": "pass", "target": "book", "to": "raju"},
+                {"who": "raju", "action": "open", "target": "box"},
+            ],
+            "things": [{"what": "lamp", "on": False}],
+        },
+    })
+    with tempfile.TemporaryDirectory() as tmp:
+        out = sc._change(Path(tmp), 4, sc.form["then"], lambda: None)
+    own = out.get("ownership") or {}
+    check("mixed multi-interaction rendered then.png", out.get("full") == "then.png")
+    check("mixed multi-interaction light=spot", out.get("light") == "spot")
+    check("cup dropped into loose props", "cup" in own.get("props", []) and own.get("parents", {}).get("cup") is None, str(own))
+    check("book passed from amma to raju", own.get("held", {}).get("raju") == ["book"] and "amma" not in own.get("held", {}), str(own))
+
+
 def main():
     test_drop_ownership()
     test_put_down_table()
@@ -176,6 +279,8 @@ def main():
     test_pass_ownership()
     test_mixed_light_and_interaction()
     test_sit_stand_and_missing_target_error()
+    test_adversarial_ownership_and_conflicts()
+    test_mixed_multi_interaction_full_change()
     print(f"\nALL {passed} BLENDER INTERACTION TESTS PASSED.")
 
 

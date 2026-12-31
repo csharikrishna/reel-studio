@@ -833,6 +833,26 @@ class Scene:
                     seen.add(id(obj))
         return found
 
+    def _assert_ownership_invariant(self):
+        """Verify every physical prop instance has exactly one authoritative state:
+        either held by exactly one actor OR detached in self.props, never both."""
+        seen_ids = {}
+        for actor in self.actors:
+            if not actor.person:
+                continue
+            for prop_name, obj in actor.held.items():
+                oid = id(obj)
+                if oid in seen_ids:
+                    raise AssertionError(f"Ownership invariant violated: {prop_name!r} held by both {seen_ids[oid]} and {actor.name}.")
+                seen_ids[oid] = f"held:{actor.name}"
+                if obj.handle.parent is not actor.handle:
+                    raise AssertionError(f"Parent invariant violated: {actor.name}'s held {prop_name!r} is not parented to {actor.name}'s handle.")
+        for obj in self.props:
+            oid = id(obj)
+            if oid in seen_ids:
+                raise AssertionError(f"Ownership invariant violated: {obj.name!r} is both {seen_ids[oid]} and in scene.props.")
+            seen_ids[oid] = f"prop:{obj.name}"
+
     def _finalize_interaction(self, spec, later):
         """Apply authoritative final parenting, ownership, and actor state after an interaction completes."""
         action = spec["action"]
@@ -840,55 +860,49 @@ class Scene:
         obj = spec["obj"]
         giver = spec["actor"]
         receiver = spec.get("receiver")
+        # Clear any stale duplicate reference across all actors and loose props first.
+        for a in self.actors:
+            if a.person and a.held.get(prop_name) is obj:
+                a.held.pop(prop_name, None)
+                a._detached.add(prop_name)
+                astate = dict(later.get(a.name, a.form))
+                if astate.get("holds") == prop_name:
+                    astate["holds"] = ""
+                    later[a.name] = astate
+        while obj in self.props:
+            self.props.remove(obj)
+
         if action in ("drop", "put_down"):
             obj.handle.parent = None
             obj.handle.location = spec["end"].copy()
             if action == "drop":
                 obj.handle.rotation_euler = (0.35, 0.0, 0.0)
-            if giver.person:
-                giver.held.pop(prop_name, None)
-                giver._detached.add(prop_name)
-                state = dict(later[giver.name])
-                if state.get("holds") == prop_name:
-                    state["holds"] = ""
-                later[giver.name] = state
-            if obj not in self.props:
-                self.props.append(obj)
+            self.props.append(obj)
             kit.show(kit.family(obj.handle), True)
+            if giver.person:
+                giver.form = dict(later[giver.name])
+                giver.apply(later[giver.name])
         elif action == "pick_up":
-            if spec.get("prev_owner") and spec["prev_owner"] is not giver and spec["prev_owner"].person:
-                spec["prev_owner"].held.pop(prop_name, None)
-                spec["prev_owner"]._detached.add(prop_name)
-                pstate = dict(later[spec["prev_owner"].name])
-                if pstate.get("holds") == prop_name:
-                    pstate["holds"] = ""
-                later[spec["prev_owner"].name] = pstate
-            if obj in self.props:
-                self.props.remove(obj)
             if giver.person:
                 giver._detached.discard(prop_name)
                 giver.held[prop_name] = obj
                 state = dict(later[giver.name])
                 state["holds"] = prop_name
                 later[giver.name] = state
-                giver.apply(later[giver.name])
+                giver.form = dict(state)
+                giver.apply(state)
         elif action == "pass":
             if giver.person:
-                giver.held.pop(prop_name, None)
-                giver._detached.add(prop_name)
-                gstate = dict(later[giver.name])
-                if gstate.get("holds") == prop_name:
-                    gstate["holds"] = ""
-                later[giver.name] = gstate
-            if obj in self.props:
-                self.props.remove(obj)
+                giver.form = dict(later[giver.name])
+                giver.apply(later[giver.name])
             if receiver is not None and receiver.person:
                 receiver._detached.discard(prop_name)
                 receiver.held[prop_name] = obj
                 rstate = dict(later[receiver.name])
                 rstate["holds"] = prop_name
                 later[receiver.name] = rstate
-                receiver.apply(later[receiver.name])
+                receiver.form = dict(rstate)
+                receiver.apply(rstate)
         bpy.context.view_layer.update()
 
     def ownership(self):
@@ -897,6 +911,7 @@ class Scene:
             "held": {a.name: sorted(a.held.keys()) for a in self.actors if a.person and a.held},
             "props": [p.name for p in self.props],
             "parents": {p.name: (p.handle.parent.name if p.handle.parent else None) for p in self.props},
+            "held_parents": {f"{a.name}:{k}": (v.handle.parent.name if v.handle.parent else None) for a in self.actors if a.person for k, v in a.held.items()},
         }
 
     def _change(self, folder, samples, then, tell, previous_actors=None):
@@ -913,6 +928,13 @@ class Scene:
             prev_device = self.scene.cycles.device if prev_engine == "cycles" else None
             prev_denoise_gpu = self.scene.cycles.denoising_use_gpu if prev_engine == "cycles" else False
             prev_exposure = self.scene.view_settings.exposure
+            # Preserve pre-interaction ownership when building `again` so interactions execute from the true start state.
+            start_people = []
+            for a in self.actors:
+                sp = dict(later[a.name])
+                if a.person:
+                    sp["holds"] = a.form.get("holds") or ""
+                start_people.append(sp)
             # Build updated things list preserving BOTH `on` and `state` values.
             next_things = []
             for t in self.form.get("things") or []:
@@ -923,7 +945,7 @@ class Scene:
                     nt["state"] = prop_states[t["what"]]
                 next_things.append(nt)
             # Re-apply any interaction actions in a dedicated scene so light, prop states, and ownership ALL take effect.
-            again = Scene({**self.form, "then": None, "light": then.get("light") or self.light, "people": [later[a.name] for a in self.actors],
+            again = Scene({**self.form, "then": None, "light": then.get("light") or self.light, "people": start_people,
                            "things": next_things}, _Same(self.actors), self.width, self.height)
             again._render_setup(prev_engine)
             if prev_engine == "cycles":
@@ -936,9 +958,11 @@ class Scene:
                 again._finalize_interaction(spec, again_later)
             for a in again.actors:
                 if again_later[a.name] != a.form:
+                    a.form = dict(again_later[a.name])
                     a.apply(again_later[a.name])
             for p in again._find_openable_props(prop_states):
                 p.set_state(prop_states[p.name])
+            again._assert_ownership_invariant()
             again.scene.view_settings.exposure = prev_exposure
             again.expose(folder, limit=2)
             again._shoot(folder / "then.png", samples)
@@ -976,6 +1000,7 @@ class Scene:
         for spec in interactions:
             self._step_interaction(spec, 1.0, 1.0)
             self._finalize_interaction(spec, later)
+        self._assert_ownership_invariant()
         out["ownership"] = self.ownership()
         tell()
         for number, actor in enumerate(self.actors):
@@ -985,6 +1010,7 @@ class Scene:
                 prev = previous_actors[number]
                 out["actors"].append({"who": prev["who"], "blink": prev["blink"], "move": list(prev["move"]), "order": prev["order"]})
                 continue
+            actor.form = dict(state)
             actor.apply(state)
             out["actors"].append(self._act(folder, f"b{number}", samples, actor, state))
         return out
@@ -1000,8 +1026,10 @@ class Scene:
     def _interaction_specs(self, then, later):
         """Prepare deterministic prop-transform specs for drop, pick_up, put_down, and pass actions.
 
-        Raises ValueError on invalid/missing targets or receivers rather than silently skipping."""
+        Enforces strict ownership (only the holder may drop, put_down, or pass a prop),
+        rejects conflicting multiple actions on the same prop, and raises ValueError on invalid targets."""
         specs = []
+        touched = {}
         for change in then.get("people") or []:
             action = str(change.get("action") or "").strip().lower()
             who = change.get("who")
@@ -1011,21 +1039,30 @@ class Scene:
             prop_name = str(change.get("target") or change.get("holds") or actor.form.get("holds") or "").strip().lower()
             if not prop_name:
                 raise ValueError(f"{who}: action {action!r} requires an exact prop in 'holds' or 'target'.")
-            # Locate the existing prop instance (prefer actor's held prop, then another actor's held prop, then scene props).
+            if prop_name in touched:
+                prev_who, prev_act = touched[prop_name]
+                raise ValueError(f"{who}: conflicting action {action!r} on {prop_name!r} (already targeted by {prev_who}:{prev_act}).")
             prev_owner = None
             obj = actor.held.get(prop_name) if actor.person else None
             if obj is not None:
                 prev_owner = actor
-            if obj is None:
+            if action in ("drop", "put_down", "pass"):
+                if obj is None:
+                    raise ValueError(f"{who}: action {action!r} requires {who!r} to own {prop_name!r} (cannot {action} an unowned prop).")
+            else:
+                # pick_up: allow acquiring a loose prop or transferring from another holder.
+                if obj is not None:
+                    raise ValueError(f"{who}: already holds {prop_name!r}.")
                 for other in self.actors:
                     if other is not actor and other.person and prop_name in other.held:
                         obj = other.held[prop_name]
                         prev_owner = other
                         break
-            if obj is None:
-                obj = next((p for p in self.props if p.name == prop_name), None)
-            if obj is None:
-                raise ValueError(f"{who}: action {action!r} target prop {prop_name!r} was not found in scene or held objects.")
+                if obj is None:
+                    obj = next((p for p in self.props if p.name == prop_name), None)
+                if obj is None:
+                    raise ValueError(f"{who}: action {action!r} target prop {prop_name!r} was not found in scene or held objects.")
+            touched[prop_name] = (who, action)
             bpy.context.view_layer.update()
             start = obj.handle.matrix_world.translation.copy()
             # Detach from parent while preserving world transform so interpolation is smooth.

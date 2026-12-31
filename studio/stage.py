@@ -329,6 +329,10 @@ def form(raw, cast, where="stage"):
     people_by_name = {p["who"]: p for p in clean["people"]}
     held_by_name = {p["who"]: str(p.get("holds") or "").strip().lower() for p in clean["people"] if p.get("holds")}
     all_held = set(held_by_name.values())
+    # Track simulated ownership & props touched during `then` to reject conflicts and inconsistent ownership.
+    sim_held = dict(held_by_name)
+    sim_loose = set(thing_names)
+    then_touched_props = {}
     for phase_name, p_list in (("people", clean["people"]), ("then", (clean.get("then") or {}).get("people") or [])):
         valid_phase_people = []
         for one in p_list:
@@ -352,61 +356,87 @@ def form(raw, cast, where="stage"):
                 elif prop not in HELD:
                     faults.append(f"{where}: {who}: {prop!r} cannot be held (holdable: {', '.join(HELD[:12])}, ...).")
                     ok = False
-            elif act == "pass":
-                target_person = str(one.get("to") or "").strip().lower()
-                if len(clean["people"]) < 2:
-                    faults.append(f"{where}: {who}: action \"pass\" requires at least 2 people in the scene.")
+            elif act in ("pass", "pick_up", "put_down", "drop", "open", "close"):
+                # Reject conflicting multiple actions targeting the same prop in one `then` block.
+                if prop and prop in then_touched_props:
+                    prev_who, prev_act = then_touched_props[prop]
+                    faults.append(f"{where}: {who}: conflicting action {act!r} on {prop!r} (already targeted by {prev_who}:{prev_act} in the same \"then\").")
                     ok = False
-                elif not target_person:
-                    # Pick the other character if unambiguous (2-person scene).
-                    others = [n for n in people_by_name if n != who]
-                    if len(others) == 1:
-                        one["to"] = others[0]
-                    else:
-                        faults.append(f"{where}: {who}: action \"pass\" requires \"to\" when more than 2 people are in the scene.")
+                elif act == "pass":
+                    target_person = str(one.get("to") or "").strip().lower()
+                    if len(clean["people"]) < 2:
+                        faults.append(f"{where}: {who}: action \"pass\" requires at least 2 people in the scene.")
                         ok = False
-                elif target_person not in people_by_name or target_person == who:
-                    faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} must be another player in the scene.")
-                    ok = False
-                if not prop:
-                    faults.append(f"{where}: {who}: action \"pass\" requires an exact prop in \"holds\" or \"target\".")
-                    ok = False
-                elif prop not in HELD:
-                    faults.append(f"{where}: {who}: {prop!r} cannot be passed (must be holdable).")
-                    ok = False
-                elif held_by_name.get(who) != prop and prop not in thing_names and not one.get("holds"):
-                    faults.append(f"{where}: {who}: action \"pass\" prop {prop!r} is not held by {who!r} or present in \"things\".")
-                    ok = False
-            elif act == "pick_up":
-                if not prop:
-                    faults.append(f"{where}: {who}: action \"pick_up\" requires an exact prop in \"holds\" or \"target\".")
-                    ok = False
-                elif prop not in HELD:
-                    faults.append(f"{where}: {who}: {prop!r} cannot be picked up (must be holdable).")
-                    ok = False
-                elif prop not in thing_names and prop not in all_held:
-                    faults.append(f"{where}: {who}: action \"pick_up\" target {prop!r} is not in the scene's \"things\" or held by anyone.")
-                    ok = False
-            elif act in ("put_down", "drop"):
-                if not prop:
-                    faults.append(f"{where}: {who}: action {act!r} requires an exact prop in \"holds\" or \"target\".")
-                    ok = False
-                elif prop not in HELD:
-                    faults.append(f"{where}: {who}: {prop!r} cannot be manipulated by {act!r} (must be holdable).")
-                    ok = False
-                elif held_by_name.get(who) != prop and prop not in thing_names and not one.get("holds"):
-                    faults.append(f"{where}: {who}: action {act!r} prop {prop!r} is not held by {who!r} or present in \"things\".")
-                    ok = False
-            elif act in ("open", "close"):
-                if not prop:
-                    faults.append(f"{where}: {who}: action {act!r} requires an exact openable prop in \"target\" or \"holds\" ({', '.join(OPENABLE)}).")
-                    ok = False
-                elif prop not in OPENABLE:
-                    faults.append(f"{where}: {who}: action {act!r} is not supported on {prop!r} (openable: {', '.join(OPENABLE)}).")
-                    ok = False
-                elif prop not in thing_names and prop not in all_held:
-                    faults.append(f"{where}: {who}: action {act!r} target {prop!r} is not in the scene.")
-                    ok = False
+                    elif not target_person:
+                        others = [n for n in people_by_name if n != who]
+                        if len(others) == 1:
+                            one["to"] = others[0]
+                            target_person = others[0]
+                        else:
+                            faults.append(f"{where}: {who}: action \"pass\" requires \"to\" when more than 2 people are in the scene.")
+                            ok = False
+                    elif target_person not in people_by_name or target_person == who:
+                        faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} must be another player in the scene.")
+                        ok = False
+                    if not prop:
+                        faults.append(f"{where}: {who}: action \"pass\" requires an exact prop in \"holds\" or \"target\".")
+                        ok = False
+                    elif prop not in HELD:
+                        faults.append(f"{where}: {who}: {prop!r} cannot be passed (must be holdable).")
+                        ok = False
+                    elif sim_held.get(who) != prop:
+                        faults.append(f"{where}: {who}: action \"pass\" requires {who!r} to hold {prop!r} (cannot pass an unowned prop).")
+                        ok = False
+                    if ok:
+                        sim_held.pop(who, None)
+                        sim_held[target_person] = prop
+                        then_touched_props[prop] = (who, act)
+                elif act == "pick_up":
+                    if not prop:
+                        faults.append(f"{where}: {who}: action \"pick_up\" requires an exact prop in \"holds\" or \"target\".")
+                        ok = False
+                    elif prop not in HELD:
+                        faults.append(f"{where}: {who}: {prop!r} cannot be picked up (must be holdable).")
+                        ok = False
+                    elif prop not in sim_loose and prop not in sim_held.values():
+                        faults.append(f"{where}: {who}: action \"pick_up\" target {prop!r} is not in the scene's \"things\" or held by anyone.")
+                        ok = False
+                    elif sim_held.get(who) == prop:
+                        faults.append(f"{where}: {who}: already holds {prop!r}.")
+                        ok = False
+                    if ok:
+                        for owner_name, owner_prop in list(sim_held.items()):
+                            if owner_prop == prop:
+                                sim_held.pop(owner_name, None)
+                        sim_loose.discard(prop)
+                        sim_held[who] = prop
+                        then_touched_props[prop] = (who, act)
+                elif act in ("put_down", "drop"):
+                    if not prop:
+                        faults.append(f"{where}: {who}: action {act!r} requires an exact prop in \"holds\" or \"target\".")
+                        ok = False
+                    elif prop not in HELD:
+                        faults.append(f"{where}: {who}: {prop!r} cannot be manipulated by {act!r} (must be holdable).")
+                        ok = False
+                    elif sim_held.get(who) != prop:
+                        faults.append(f"{where}: {who}: action {act!r} requires {who!r} to hold {prop!r} (cannot {act} an unowned prop).")
+                        ok = False
+                    if ok:
+                        sim_held.pop(who, None)
+                        sim_loose.add(prop)
+                        then_touched_props[prop] = (who, act)
+                elif act in ("open", "close"):
+                    if not prop:
+                        faults.append(f"{where}: {who}: action {act!r} requires an exact openable prop in \"target\" or \"holds\" ({', '.join(OPENABLE)}).")
+                        ok = False
+                    elif prop not in OPENABLE:
+                        faults.append(f"{where}: {who}: action {act!r} is not supported on {prop!r} (openable: {', '.join(OPENABLE)}).")
+                        ok = False
+                    elif prop not in sim_loose and prop not in sim_held.values():
+                        faults.append(f"{where}: {who}: action {act!r} target {prop!r} is not in the scene.")
+                        ok = False
+                    if ok:
+                        then_touched_props[prop] = (who, act)
             if not ok:
                 one.pop("action", None)
                 if phase_name == "then" and len(one) <= 1:
