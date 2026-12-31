@@ -229,6 +229,8 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
             if left_facts:
                 fact_notes.append(f"Do not post before you correct this: {'; '.join(left_facts)}")
     answer = polish(answer, context, tell, cancelled)
+    answer = _add_dialogue(answer, context, tell, cancelled)
+    answer = _fit_length(answer, context, tell, cancelled)
     answer = silent(answer, context, tell, cancelled)
     left = problems(answer, context)
     if context["auto"]:
@@ -688,6 +690,134 @@ def _teller(answer, cast):
     return type_hits[0] if len(type_hits) == 1 else ""
 
 
+def _estimate_seconds(answer, c):
+    """Approximate finished duration in seconds from word count, pauses, and tempo rests."""
+    scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
+    if not scenes:
+        return 0.0
+    pace = max(pace_of(c), 0.5)
+    tempo = TEMPO[c["tempo"]]
+    total = 0.0
+    for s in scenes:
+        words = len(str(s.get("say") or "").split())
+        total += words / pace + _pause(s.get("pause")) + tempo["lead"] + tempo["rest"]
+    return total
+
+
+def _add_dialogue(answer, c, tell=lambda t: None, cancelled=lambda: False):
+    """When two characters meet and 0 lines are spoken by a non-narrator, ask once for 2 short lines."""
+    if c["world"] != "3d":
+        return answer
+    cast = stage.players(answer.get("players"))[0]
+    scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
+    if len(cast) < 2:
+        return answer
+    narrator = _teller(answer, cast)
+    meetings = [n for n, s in enumerate(scenes, 1) if len([p for p in ((s.get("stage") or {}).get("people") or []) if isinstance(p, dict)]) >= 2]
+    if len(meetings) < 2:
+        return answer
+    non_narr = sum(1 for s in scenes if (sp := str(s.get("speaker") or "").strip().lower()) in cast and sp != narrator)
+    if non_narr > 0:
+        return answer
+    other = [n for n in cast if n != narrator]
+    if not other:
+        return answer
+    tell("Adding character dialogue")
+    lines_info = [{"n": n, "say": s.get("say"), "people": [p.get("who") for p in ((s.get("stage") or {}).get("people") or []) if isinstance(p, dict)]} for n, s in enumerate(scenes, 1)]
+    prompt = f"Pick two scenes and rewrite them so a non-narrator character ({', '.join(other)}) speaks their own short line in quotation marks. Return JSON: {{\"lines\": [{{\"n\": 2, \"speaker\": \"{other[0]}\", \"say\": \"...\"}}]}}.\n\nSCENES\n{json.dumps(lines_info, ensure_ascii=False)}"
+    try:
+        reply, _ = brains.ask("You add two natural spoken lines for a supporting character. Answer JSON only.", prompt, (), tell, cancelled, need="lines", craft=False)
+    except StudioError:
+        return answer
+    fresh = json.loads(json.dumps(answer))
+    fresh_scenes = [s for s in fresh.get("scenes") or [] if isinstance(s, dict)]
+    for item in (reply.get("lines") or [])[:2]:
+        if not isinstance(item, dict):
+            continue
+        idx = item.get("n")
+        spk = str(item.get("speaker") or "").strip().lower()
+        say = str(item.get("say") or "").strip()
+        if isinstance(idx, int) and 1 <= idx <= len(fresh_scenes) and spk in cast and spk != narrator and say:
+            fresh_scenes[idx - 1]["speaker"] = spk
+            fresh_scenes[idx - 1]["say"] = _calm(say)
+    return fresh
+
+
+def _fit_length(answer, c, tell=lambda t: None, cancelled=lambda: False):
+    """If estimated length after polish is > 4 s off target, make one short request to add or cut one scene."""
+    if c.get("auto") or c.get("world") != "3d":
+        return answer
+    scenes = [s for s in answer.get("scenes") or [] if isinstance(s, dict)]
+    if len(scenes) < 3:
+        return answer
+    est = _estimate_seconds(answer, c)
+    diff = est - c["seconds"]
+    if abs(diff) <= 4.0:
+        return answer
+    fresh = json.loads(json.dumps(answer))
+    fresh_scenes = [s for s in fresh["scenes"] if isinstance(s, dict)]
+    if diff < -4.0:
+        tell("Adding one scene for length")
+        prompt = f"The story is about {est:.0f}s but needs about {c['seconds']}s. Write ONE clear connecting scene (JSON: {{\"scene\": {{...}}}}) matching the existing players and places.\n\nPLAYERS\n{json.dumps(fresh.get('players'), ensure_ascii=False)}\n\nSCENES\n{json.dumps(fresh_scenes, ensure_ascii=False)}"
+        try:
+            reply, _ = brains.ask("You add one clear story scene that fits between existing scenes. Answer JSON only.", prompt, (), tell, cancelled, need="scene", craft=False)
+            new_scene = reply.get("scene")
+            if isinstance(new_scene, dict) and str(new_scene.get("say") or "").strip():
+                fresh_scenes.insert(max(len(fresh_scenes) - 1, 1), new_scene)
+                fresh["scenes"] = fresh_scenes
+        except StudioError:
+            return answer
+    else:
+        tell("Cutting one scene for length")
+        prompt = f"The story is about {est:.0f}s but needs about {c['seconds']}s. Pick ONE middle scene number (2 to {len(fresh_scenes) - 1}) that can be cut without breaking the plot. Return JSON: {{\"cut\": 4}}."
+        try:
+            reply, _ = brains.ask("You tighten a short film by removing one scene. Answer JSON only.", prompt, (), tell, cancelled, need="cut", craft=False)
+            cut_n = reply.get("cut")
+            if isinstance(cut_n, int) and 2 <= cut_n <= len(fresh_scenes) - 1:
+                del fresh_scenes[cut_n - 1]
+                fresh["scenes"] = fresh_scenes
+        except StudioError:
+            return answer
+    return fresh
+
+
+_ALT_COLOURS = ("blue", "maroon", "teal", "orange", "green", "brown", "yellow", "purple", "grey")
+_ALT_CLOTHES = ("shirt", "kurta", "jacket", "tshirt", "waistcoat", "hoodie")
+_LIT_SOURCES = {"lamp", "candle", "diya", "bulb", "lantern", "phone", "tv", "laptop"}
+
+
+def _diversify_cast(cast):
+    """Ensure two human players of the same type always differ in colour AND clothes/hair."""
+    seen = {}
+    for name, look in cast.items():
+        ptype = look.get("type")
+        if ptype not in stage.PEOPLE:
+            continue
+        if ptype not in seen:
+            seen[ptype] = [look]
+            continue
+        used_cols = {l.get("colour") or "blue" for l in seen[ptype]}
+        used_cloth = {l.get("clothes") or "" for l in seen[ptype]}
+        if not look.get("colour") or look.get("colour") in used_cols:
+            look["colour"] = next((col for col in _ALT_COLOURS if col not in used_cols), "maroon")
+        if all(look.get(k) == prev.get(k) for k in ("clothes", "hair_style", "hair") for prev in seen[ptype]):
+            look["clothes"] = next((cl for cl in _ALT_CLOTHES if cl not in used_cloth), "kurta")
+        seen[ptype].append(look)
+    return cast
+
+
+def _fix_dark_closeup(form):
+    """Convert dim light='dark' close-ups without a visible light source to 'lamp'."""
+    if not isinstance(form, dict):
+        return form
+    if form.get("shot") in ("close", "extreme") and form.get("light") == "dark":
+        sources = {str(t.get("what") or "").lower() for t in form.get("things") or [] if isinstance(t, dict)}
+        sources |= {str(p.get("holds") or "").lower() for p in form.get("people") or [] if isinstance(p, dict) and p.get("holds")}
+        if not (sources & _LIT_SOURCES):
+            form["light"] = "lamp"
+    return form
+
+
 def _dedupe_held_things(form):
     """Never duplicate a prop in `things` when a character in the same scene already `holds` it."""
     if not isinstance(form, dict):
@@ -699,7 +829,7 @@ def _dedupe_held_things(form):
 
 
 def _plan(answer, c, photos):
-    scenes, cast = [], stage.players(answer.get("players"))[0] if c["world"] == "3d" else {}
+    scenes, cast = [], _diversify_cast(stage.players(answer.get("players"))[0]) if c["world"] == "3d" else {}
     for scene in answer["scenes"][:MOST]:
         if not isinstance(scene, dict):
             continue
@@ -715,7 +845,7 @@ def _plan(answer, c, photos):
         if photo:
             entry.update({"references": [photo]} if picture else {"media": photo})
         elif c["world"] == "3d":
-            built_stage = _dedupe_held_things(stage.form(scene.get("stage") or {}, cast)[0])
+            built_stage = _fix_dark_closeup(_dedupe_held_things(stage.form(scene.get("stage") or {}, cast)[0]))
             entry.update(picture="", motion="", search="", speaker=_speaker(scene, cast), stage=built_stage)
         if entry["say"] or entry["title"]:
             scenes.append(entry)

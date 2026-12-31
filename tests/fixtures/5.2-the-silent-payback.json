@@ -1,0 +1,412 @@
+{
+  "title": "The Silent Payback",
+  "idea": {
+    "text": "a tea seller and a customer who never pays",
+    "seconds": 45,
+    "chosen": false,
+    "genre": [
+      "mystery",
+      "emotional"
+    ],
+    "story": "A tea seller discovers that the metal scraps a customer leaves behind are actually pieces of a clock he is repairing.",
+    "narrator": "the tea seller, who finds meaning in the man's silent daily ritual",
+    "facts": [
+      {
+        "claim": "Currency evolution and bartering tokens.",
+        "check": "Numismatics history"
+      }
+    ],
+    "thread": "the rusty gear piece, moving from a discarded object to a vital part of a clock",
+    "notes": [
+      "Directed by Gemini, gemini-3.1-flash-lite.",
+      "Story: The Last Coin. He drank tea, left a gear, and walked away. I thought he was mocking me with scrap metal. One day, the pieces clicked together on my counter. He wasn't paying for tea; he was fixing time.",
+      "New in your studio, built for this story: brass gear.",
+      "Watched without sound: 4 scenes were staged more clearly.",
+      "Check before you post: Currency evolution and bartering tokens. (Numismatics history)",
+      "The story could be stronger. RHYTHM. Every line has 6 to 9 words. That sounds like reading aloud. Two or three lines of 1 to 4 words are welcome, above all at the turn and the end, as long as a stranger knows who and what is meant (“He ran.” / “No duck.” is good; “Swollen hands.” is bad)."
+    ]
+  },
+  "mix": "everyday",
+  "cast": "",
+  "language": "en",
+  "look": "warm",
+  "music": "curious",
+  "voice": "auto-male",
+  "voice_style": "gentle, slightly raspy, like a man sharing a long-held secret at dusk",
+  "tempo": "calm",
+  "players": {
+    "seller": {
+      "type": "man",
+      "clothes": "shirt"
+    },
+    "customer": {
+      "type": "man",
+      "clothes": "jacket"
+    }
+  },
+  "narrator": "seller",
+  "engine": "The tea seller wants to know why a man pays with scrap metal; he is confused and frustrated, but the man remains silent; the seller keeps the pieces; but one day they start to glow in the man's presence; the seller realizes they are parts of a lost clock; finally",
+  "retell": "A tea seller discovers that the metal scraps a customer leaves behind are actually pieces of a clock he is repairing.",
+  "sets": {
+    "shop": {
+      "wall": "cream",
+      "floor": "tiles"
+    }
+  },
+  "style": "",
+  "scenes": [
+    {
+      "say": "He never pays, but he leaves something behind.",
+      "title": "The Silent Payback",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "soft, matter of fact, hiding that it hurts",
+      "strong": "something",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "day",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "thinking",
+            "pose": "stand"
+          }
+        ],
+        "things": [
+          {
+            "what": "brass_gear",
+            "at": "front"
+          }
+        ]
+      }
+    },
+    {
+      "say": "Every day he drinks tea. Then, some scrap metal.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "dismissive, shaking his head",
+      "strong": "scrap",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "annoyed",
+            "pose": "stand"
+          },
+          {
+            "who": "customer",
+            "face": "calm",
+            "pose": "stand"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "At first, I thought he was mocking me.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "frowning, looking at the gear",
+      "strong": "mocking",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "day",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "worried",
+            "pose": "stand",
+            "look": "table"
+          }
+        ],
+        "things": [
+          {
+            "what": "brass_gear",
+            "at": "table"
+          }
+        ]
+      }
+    },
+    {
+      "say": "But the pieces fit together on my counter.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "surprised, touching the gear",
+      "strong": "fit",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "surprised",
+            "does": "nod",
+            "pose": "stand"
+          }
+        ],
+        "things": [
+          {
+            "what": "clock",
+            "at": "table"
+          }
+        ],
+        "then": {
+          "people": [
+            {
+              "who": "seller",
+              "face": "happy"
+            }
+          ],
+          "on": "fit"
+        }
+      }
+    },
+    {
+      "say": "They start to shine when he stands here.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 1.2,
+      "effect": "",
+      "acting": "whispering, in awe",
+      "strong": "shine",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "dark",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "shocked",
+            "look": "customer"
+          },
+          {
+            "who": "customer",
+            "face": "calm",
+            "look": "seller"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "He was not paying. He was fixing my clock.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "realizing, breathy",
+      "strong": "fixing",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "thinking",
+            "look": "table"
+          }
+        ],
+        "things": [
+          {
+            "what": "clock",
+            "at": "table"
+          }
+        ]
+      }
+    },
+    {
+      "say": "All the missing parts are finally back.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "gently, smiling",
+      "strong": "back",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "happy",
+            "pose": "stand"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "Every day he leaves a new piece.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 1.8,
+      "effect": "",
+      "acting": "peaceful",
+      "strong": "piece",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "dark",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "happy",
+            "does": "breathe"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "And now, my clock works again.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "auto",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "smiling, satisfied",
+      "strong": "works",
+      "roman": "",
+      "speaker": "",
+      "stage": {
+        "place": "shop",
+        "time": "evening",
+        "weather": "clear",
+        "light": "lamp",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "seller",
+            "face": "love",
+            "look": "table"
+          }
+        ],
+        "things": [
+          {
+            "what": "clock",
+            "at": "table",
+            "on": true
+          }
+        ]
+      }
+    }
+  ],
+  "end": {},
+  "post": {
+    "caption": "Sometimes the most valuable currency is the time we share. Every day he leaves a coin, and I finally have enough time.",
+    "hashtags": [
+      "storytelling",
+      "shortfilm",
+      "mystery",
+      "humanity",
+      "moments",
+      "time",
+      "reflection",
+      "tea",
+      "quiet",
+      "connection"
+    ]
+  },
+  "shape": "9:16",
+  "letters": "spoken"
+}

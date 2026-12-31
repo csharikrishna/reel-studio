@@ -1,0 +1,399 @@
+{
+  "title": "స్కూల్ కి late గా ఎందుకు?",
+  "idea": {
+    "text": "a boy is late for school every day",
+    "seconds": 45,
+    "chosen": false,
+    "genre": [
+      "emotional"
+    ],
+    "story": "The auto driver takes the boy on a long route to school because the boy is afraid of the empty school playground.",
+    "narrator": "the auto driver, who has seen the boy's fear every morning",
+    "facts": [
+      {
+        "claim": "Schools are closed on Sundays.",
+        "check": "Calendar"
+      }
+    ],
+    "thread": "the back seat of the auto, which shifts from a space of agitation to a safe, quiet refuge",
+    "notes": [
+      "Directed by Gemini, gemini-3.1-flash-lite.",
+      "Story: Auto lo late entry. The boy tells the auto driver to hurry, but the driver takes the longest route. The boy yells at him for being slow. When they reach school, it's totally deserted. The driver says 'It's Sunday, kid.' The boy stays in the auto, relieved he didn't have to face the empty playground alone.",
+      "Watched without sound: 1 scenes were staged more clearly.",
+      "Check before you post: Schools are closed on Sundays. (Calendar)",
+      "The story could be stronger. PICTURE. In scene 1 driver speaks and is not in the picture. Show the face, or the listener's face and \"driver\" beside it."
+    ]
+  },
+  "mix": "everyday",
+  "cast": "",
+  "language": "te",
+  "look": "warm",
+  "music": "calm",
+  "voice": "auto-male",
+  "voice_style": "Slow, reflective, like sharing a secret to a friend in the evening.",
+  "tempo": "calm",
+  "players": {
+    "boy": {
+      "type": "boy"
+    },
+    "driver": {
+      "type": "auto_rickshaw"
+    }
+  },
+  "narrator": "driver",
+  "engine": "The boy wants to go to school, BUT he dreads arriving early and facing the loneliness of the yard, SO the driver takes the longest route, BUT the boy gets frustrated by the delay, UNTIL they reach the school and find it empty, making the boy relieved to finally just stay in the auto.",
+  "retell": "The auto driver takes the boy on a long route to school because the boy is afraid of the empty school playground.",
+  "sets": {
+    "all": {
+      "wall": "cream",
+      "floor": "tiles"
+    }
+  },
+  "style": "",
+  "scenes": [
+    {
+      "say": "ప్రతి రోజు school కి late గా వెళ్ళమని డబ్బులు ఇస్తాడు.",
+      "title": "స్కూల్ కి late గా ఎందుకు?",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "matter of fact, hiding that it hurts",
+      "strong": "late",
+      "roman": "Prathi roju school ki late ga vellamani dabbulu isthadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "morning",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "worried",
+            "pose": "sit",
+            "holds": "bag",
+            "at": "center",
+            "look": "camera"
+          }
+        ],
+        "things": [],
+        "focus": "boy"
+      }
+    },
+    {
+      "say": "ప్రతి రోజు తొందరగా వెళ్లమని నన్ను అడుగుతాడు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_right",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "reflective",
+      "strong": "తొందరగా",
+      "roman": "Prati roju tondaraga vellamani nannu adugutadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "annoyed",
+            "does": "breathe",
+            "pose": "sit_think",
+            "at": "right"
+          }
+        ],
+        "things": [],
+        "then": {
+          "people": [
+            {
+              "who": "boy",
+              "face": "talking"
+            }
+          ],
+          "on": "తొందరగా"
+        }
+      }
+    },
+    {
+      "say": "అందుకే, నేను ఎప్పుడూ longest route లోనే వెళ్తాను.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "orbit",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "matter of fact",
+      "strong": "longest",
+      "roman": "Anduke, nenu eppudu longest route lone velthanu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "worried",
+            "pose": "sit_hold",
+            "holds": "bag",
+            "at": "center"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "ఏంటో ఇంత slow? అని గట్టిగా అరుస్తాడు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "push_in",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "mimicking the boy",
+      "strong": "slow",
+      "roman": "Ento intha slow? ani gattiga arusthadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "close",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "angry",
+            "does": "talk",
+            "at": "center"
+          }
+        ],
+        "things": [],
+        "then": {
+          "people": [
+            {
+              "who": "boy",
+              "face": "annoyed"
+            }
+          ],
+          "on": "slow"
+        }
+      }
+    },
+    {
+      "say": "ఆ గేట్ వైపు చూస్తూ, ఆ నిశ్శబ్దాన్ని తప్పించుకుంటాడు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_left",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "observing",
+      "strong": "తప్పించుకుంటాడు",
+      "roman": "Aa gate vaipu choosthoo, aa nissabdhanni thappinchukuntadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "scared",
+            "pose": "sit_think",
+            "at": "center",
+            "look": "left"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "చేరుకుంటాం. కానీ అక్కడ ఏమీ లేదు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "rise",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 1.2,
+      "effect": "",
+      "acting": "realizing",
+      "strong": "ఏమీ",
+      "roman": "Cherukuntam. Kani akkada emi ledu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "playground",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [],
+        "things": [
+          {
+            "what": "apartment_building",
+            "at": "back"
+          }
+        ]
+      }
+    },
+    {
+      "say": "అది చూసి వాడు మళ్ళీ ప్రశాంతంగా కూర్చుంటాడు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "slide_right",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "gentle",
+      "strong": "ప్రశాంతంగా",
+      "roman": "Adi choosi vaadu malli prashanthanga kurchuntadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "medium",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "relieved",
+            "pose": "sit",
+            "at": "center"
+          }
+        ],
+        "things": []
+      }
+    },
+    {
+      "say": "వాడు అట్లాగే కూర్చుండిపోయాడు.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "pull_out",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "softly",
+      "strong": "కూర్చుండిపోయాడు",
+      "roman": "Vadu atlage kuchundipoyadu.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "full",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "relieved",
+            "pose": "sit",
+            "at": "center"
+          }
+        ],
+        "things": [],
+        "then": {
+          "people": [
+            {
+              "who": "boy",
+              "face": "calm"
+            }
+          ],
+          "on": "కూర్చుండిపోయాడు"
+        }
+      }
+    },
+    {
+      "say": "అతనికి late గా ఉండటమే ప్రాణం.",
+      "title": "",
+      "picture": "",
+      "motion": "",
+      "camera": "pull_out",
+      "search": "",
+      "sound": "",
+      "cast": false,
+      "pause": 0.0,
+      "effect": "",
+      "acting": "whisper",
+      "strong": "ప్రాణం",
+      "roman": "Ataniki late ga undatame pranam.",
+      "speaker": "driver",
+      "stage": {
+        "place": "street",
+        "time": "day",
+        "weather": "clear",
+        "light": "natural",
+        "shot": "wide",
+        "angle": "eye",
+        "people": [
+          {
+            "who": "boy",
+            "face": "calm",
+            "pose": "sit",
+            "at": "center"
+          }
+        ],
+        "things": []
+      }
+    }
+  ],
+  "end": {},
+  "post": {
+    "caption": "కొన్నిసార్లు ఆలస్యం అవ్వడం కూడా ఒక రక్షణే. ఈ చిన్న కథ మీకు నచ్చిందా?",
+    "hashtags": [
+      "emotionalstories",
+      "shortfilm",
+      "telugustories",
+      "lifelessons",
+      "loneliness",
+      "schoollife",
+      "kindness",
+      "humanstories"
+    ]
+  },
+  "shape": "9:16",
+  "letters": "spoken"
+}
