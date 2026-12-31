@@ -26,6 +26,8 @@ RATE = 48000
 
 DEFAULT_SETTINGS = {
     "stage_quality": "auto",        # 3D scenes: auto, draft, good, high or best
+    "stage_engine": "cycles",       # 3D engine: cycles (default path tracing) or eevee (fast rasterized preview)
+    "stage_workers": 1,             # parallel Blender workers for multi-scene renders (1 or 2)
     "ai_upscale": True,             # AI clips are made small and then enlarged with FlashVSR
     "enlarge": True,                # small photos and pictures are made sharp before use
     "scene_sounds": True,           # quiet natural sounds of AI clips under the voice

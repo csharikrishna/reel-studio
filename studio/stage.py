@@ -441,6 +441,11 @@ def render(shots, cast, size, cache, tell, cancelled, notes):
     if not installed():
         install(tell, cancelled)
     short, samples = quality()
+    cfg = settings()
+    engine = str(cfg.get("stage_engine") or "cycles").lower()
+    if engine not in ("cycles", "eevee"):
+        engine = "cycles"
+    workers = max(1, min(int(cfg.get("stage_workers") or 1), 2))
     scale = short / min(size)
     width, height = (round(v * scale / 2) * 2 for v in size)
     cache = Path(cache)
@@ -448,7 +453,8 @@ def render(shots, cast, size, cache, tell, cancelled, notes):
     folders, missing = {}, {}
     for number, one in shots.items():
         used = {p["who"]: cast[p["who"]] for p in one["people"] if p["who"] in cast}
-        folder = cache / f"stage-{fingerprint('stage', VERSION, _source(one, used), _still(one), used, width, height, samples)}"
+        extra_key = (engine,) if engine != "cycles" else ()
+        folder = cache / f"stage-{fingerprint('stage', VERSION, _source(one, used), _still(one), used, width, height, samples, *extra_key)}"
         folders[number] = folder
         if (folder / "scene.json").is_file():
             try:
@@ -459,21 +465,40 @@ def render(shots, cast, size, cache, tell, cancelled, notes):
             missing.setdefault(folder, (number, {"id": number, "folder": str(folder), "form": one}))
     device, began, done = "auto", time.monotonic(), 0
     total = len(missing)
+    lock = threading.Lock()
     while missing:
         failed = {}
-        for news in _run([job for _, job in missing.values()], cast, width, height, samples, device, cache, cancelled):
-            if news.get("done"):
-                done += 1
-                known = _known()
-                if news.get("device") != "CPU" and (short, samples) == QUALITY["high"]:
-                    known["seconds"] = round(0.6 * known.get("seconds", news["seconds"]) + 0.4 * news["seconds"], 1)
-                write_json(KNOWN, {**known, "device": news.get("device"), "name": news.get("name")})
-            if news.get("failed"):
-                failed[news["failed"]] = news["reason"]
-            left = (time.monotonic() - began) / max(done, 0.5) * (total - done)
-            tell(f"Building 3D scenes ({min(done + 1, total)} of {total})" + (f", about {max(round(left / 60), 1)} min left" if done else ""), done / total)
+        jobs = [job for _, job in missing.values()]
+        n_workers = min(workers, len(jobs)) if device == "auto" and len(jobs) >= 4 else 1
+
+        def handle(news):
+            nonlocal done
+            with lock:
+                if news.get("done") is not None:
+                    done += 1
+                    known = _known()
+                    if news.get("device") not in ("CPU", "EEVEE") and (short, samples) == QUALITY["high"] and engine == "cycles":
+                        known["seconds"] = round(0.6 * known.get("seconds", news["seconds"]) + 0.4 * news["seconds"], 1)
+                    if engine == "cycles":
+                        write_json(KNOWN, {**known, "device": news.get("device"), "name": news.get("name")})
+                if news.get("failed") is not None:
+                    failed[news["failed"]] = news["reason"]
+                left = (time.monotonic() - began) / max(done, 0.5) * (total - done)
+                tell(f"Building 3D scenes ({min(done + 1, total)} of {total})" + (f", about {max(round(left / 60), 1)} min left" if done else ""), done / total)
+
+        if n_workers > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            buckets = [jobs[k::n_workers] for k in range(n_workers)]
+            def run_bucket(bucket):
+                for news in _run(bucket, cast, width, height, samples, device, cache, cancelled, engine=engine):
+                    handle(news)
+            with ThreadPoolExecutor(max_workers=n_workers) as pool:
+                list(pool.map(run_bucket, buckets))
+        else:
+            for news in _run(jobs, cast, width, height, samples, device, cache, cancelled, engine=engine):
+                handle(news)
         missing = {folder: job for folder, job in missing.items() if not (folder / "scene.json").is_file()}
-        if missing and device == "auto" and _known().get("device", "CPU") != "CPU":
+        if missing and device == "auto" and engine == "cycles" and _known().get("device", "CPU") != "CPU":
             device = "CPU"  # the graphics card gave up: the processor is slower but always works
             notes.append("The graphics card stopped while rendering 3D scenes, so the processor finished them.")
             continue
@@ -579,12 +604,12 @@ def _last_words():
         return ""
 
 
-def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None, measure=None):
+def _run(jobs, cast, width, height, samples, device, cache, cancelled, still=False, check=None, measure=None, engine="cycles"):
     """Start Blender once for all scenes and pass on what it says."""
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
     job = cache / f"stage-job-{os.getpid()}-{time.time_ns()}.json"
-    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "cast": cast, "shots": jobs, "still": still, "check": check, "measure": measure, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
+    write_json(job, {"width": width, "height": height, "samples": samples, "device": device, "engine": engine, "cast": cast, "shots": jobs, "still": still, "check": check, "measure": measure, "parts": {name: str(facts["FILE"]) for name, facts in parts.load()[0].items()}})
     with open(LOG, "wb") as log:
         process = subprocess.Popen([str(python()), str(ROOT / "studio" / "blender" / "worker.py"), str(job)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, env=_environment(), **quiet_window())
         lines, ended = [], threading.Event()

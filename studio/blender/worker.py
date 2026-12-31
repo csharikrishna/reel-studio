@@ -70,15 +70,20 @@ def main():
                 wrong = [f"{type(fault).__name__}: {str(fault)[:300]} ({line})"]
             say(checked=one["id"], wrong=wrong, **({"boxes": boxes} if boxes else {}))
         return
+    engine = job.get("engine", "cycles")
     for shot in job["shots"]:
         began = time.monotonic()
-        if not bpy.context.preferences.addons.get("cycles"):
+        if engine == "cycles" and not bpy.context.preferences.addons.get("cycles"):
             import addon_utils
             addon_utils.enable("cycles", default_set=True)
         try:
             built = (scenes.Film if shot["form"].get("film") else scenes.Scene)(shot["form"], job["cast"], job["width"], job["height"])
-            kind, name = device(built.scene, job.get("device", "auto"))
-            built.scene.cycles.denoising_use_gpu = kind != "CPU"
+            built._render_setup(engine)
+            if engine == "eevee":
+                kind, name = "EEVEE", "GPU/OpenGL"
+            else:
+                kind, name = device(built.scene, job.get("device", "auto"))
+                built.scene.cycles.denoising_use_gpu = kind != "CPU"
             if job.get("still"):
                 built.still(shot["folder"], job["samples"], **({"at": shot["at"]} if "at" in shot else {}))
                 say(done=shot["id"], seconds=round(time.monotonic() - began, 1), device=kind, name=name)

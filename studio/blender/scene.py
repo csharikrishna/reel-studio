@@ -438,16 +438,26 @@ class Scene:
 
     # ---------------------------------------------------------- rendering
 
-    def _render_setup(self):
+    def _render_setup(self, engine="cycles"):
         scene = self.scene
-        scene.render.engine = "CYCLES"
-        scene.cycles.use_denoising, scene.cycles.max_bounces = True, 4
-        scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 2, 2
-        scene.cycles.transmission_bounces, scene.cycles.transparent_max_bounces = 4, 4
-        scene.cycles.volume_bounces = 0
-        scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
-        scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.05
-        scene.cycles.sample_clamp_indirect = 6
+        self.engine = "eevee" if engine == "eevee" else "cycles"
+        if self.engine == "eevee":
+            scene.render.engine = "BLENDER_EEVEE"
+            ev = scene.eevee
+            ev.taa_render_samples = 12
+            ev.use_shadows = True
+            ev.use_raytracing = False
+            ev.shadow_ray_count = 1
+            ev.shadow_step_count = 4
+        else:
+            scene.render.engine = "CYCLES"
+            scene.cycles.use_denoising, scene.cycles.max_bounces = True, 4
+            scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 2, 2
+            scene.cycles.transmission_bounces, scene.cycles.transparent_max_bounces = 4, 4
+            scene.cycles.volume_bounces = 0
+            scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
+            scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.05
+            scene.cycles.sample_clamp_indirect = 6
         scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = self.width, self.height, 100
         scene.render.use_persistent_data = True
         scene.view_settings.view_transform = "AgX"
@@ -458,7 +468,11 @@ class Scene:
 
     def _shoot(self, path, samples, part=None, percent=100):
         render = self.scene.render
-        self.scene.cycles.samples, render.resolution_percentage = samples, percent
+        if getattr(self, "engine", "cycles") == "eevee":
+            self.scene.eevee.taa_render_samples = min(max(samples, 4), 12)
+        else:
+            self.scene.cycles.samples = samples
+        render.resolution_percentage = percent
         render.use_border = render.use_crop_to_border = part is not None
         if part is not None:
             render.border_min_x, render.border_max_x, render.border_min_y, render.border_max_y = part
@@ -475,7 +489,7 @@ class Scene:
         bpy.data.images.remove(image)
         return data.reshape(tall, wide, 4)[::-1, :, :3]
 
-    def expose(self, folder):
+    def expose(self, folder, limit=2):
         """Look at a tiny version first and set the brightness, so that no scene is too dark or washed out."""
         goal = places.BRIGHT[self.light]
         if self.time == "evening" and self.light == "natural":
@@ -483,20 +497,88 @@ class Scene:
         if self.time == "night" and self.light == "natural":
             goal *= 0.70
         percent = max(round(9600 / self.width), 5)
-        for _ in range(3):
-            self._shoot(folder / "tiny.png", 10, percent=percent)
-            small = self._read(folder / "tiny.png")
-            light = small @ np.array((0.2126, 0.7152, 0.0722), np.float32)
-            weights = np.ones_like(light)
-            rows, columns = light.shape
-            weights[int(rows * 0.18):int(rows * 0.82), int(columns * 0.12):int(columns * 0.88)] = 3
-            order = np.argsort(light, axis=None)
-            share = np.cumsum(weights.ravel()[order])
-            level = float(light.ravel()[order][np.searchsorted(share, 0.80 * share[-1])])
-            off = math.log2(max(goal, 0.02) / max(level, 0.004)) * 1.5
-            if abs(off) < 0.12:
-                break
-            self.scene.view_settings.exposure += max(min(off, 2.5), -2.5)
+        is_cycles = getattr(self, "engine", "cycles") != "eevee"
+        prev_denoise = self.scene.cycles.use_denoising if is_cycles else False
+        if is_cycles:
+            self.scene.cycles.use_denoising = False
+        tiny_samples = 5 if is_cycles else 8
+        try:
+            for _ in range(max(limit, 1)):
+                self._shoot(folder / "tiny.png", tiny_samples, percent=percent)
+                small = self._read(folder / "tiny.png")
+                light = small @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+                weights = np.ones_like(light)
+                rows, columns = light.shape
+                weights[int(rows * 0.18):int(rows * 0.82), int(columns * 0.12):int(columns * 0.88)] = 3
+                order = np.argsort(light, axis=None)
+                share = np.cumsum(weights.ravel()[order])
+                level = float(light.ravel()[order][np.searchsorted(share, 0.80 * share[-1])])
+                off = math.log2(max(goal, 0.02) / max(level, 0.004)) * 1.5
+                if abs(off) < 0.12:
+                    break
+                self.scene.view_settings.exposure += max(min(off, 2.5), -2.5)
+        finally:
+            if is_cycles:
+                self.scene.cycles.use_denoising = prev_denoise
+
+    def _shoot_with_depth(self, folder, samples):
+        """Render base.png and extract near.png from the same pass via Blender 5 compositor Z output when supported."""
+        near_path = folder / "near.png"
+        near_path.unlink(missing_ok=True)
+        layer = self.scene.view_layers[0]
+        if not hasattr(self.scene, "compositing_node_group") or not hasattr(layer, "use_pass_z"):
+            self._shoot(folder / "base.png", samples)
+            return False
+        tmp_dir = folder / "_depth_tmp"
+        if tmp_dir.exists():
+            import shutil
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        ng = None
+        prev_z = layer.use_pass_z
+        prev_ng = self.scene.compositing_node_group
+        try:
+            layer.use_pass_z = True
+            ng = bpy.data.node_groups.new("reel_depth_comp", "CompositorNodeTree")
+            ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+            self.scene.compositing_node_group = ng
+            rl = ng.nodes.new("CompositorNodeRLayers")
+            go = ng.nodes.new("NodeGroupOutput")
+            ng.links.new(rl.outputs["Image"], go.inputs["Image"])
+            div = ng.nodes.new("ShaderNodeMath")
+            div.operation = "DIVIDE"
+            div.use_clamp = True
+            div.inputs[0].default_value = self.sharp * 0.60
+            fo = ng.nodes.new("CompositorNodeOutputFile")
+            fo.directory = str(tmp_dir)
+            fo.file_name = "near"
+            if hasattr(fo.format, "media_type"):
+                fo.format.media_type = "IMAGE"
+            fo.format.file_format = "PNG"
+            fo.format.color_mode = "RGB"
+            fo.format.color_management = "OVERRIDE"
+            fo.format.display_settings.display_device = "sRGB"
+            fo.format.view_settings.view_transform = "Raw"
+            fo.format.view_settings.look = "None"
+            fo.format.view_settings.exposure = 0.0
+            fo.file_output_items.new("FLOAT", "d")
+            ng.links.new(rl.outputs["Depth"], div.inputs[1])
+            ng.links.new(div.outputs["Value"], fo.inputs["d"])
+            self._shoot(folder / "base.png", samples)
+            found = sorted(tmp_dir.glob("*.png"))
+            if found and (folder / "base.png").is_file():
+                found[0].replace(near_path)
+                return True
+        except Exception:
+            pass
+        finally:
+            self.scene.compositing_node_group = prev_ng
+            layer.use_pass_z = prev_z
+            if ng is not None:
+                bpy.data.node_groups.remove(ng, do_unlink=True)
+            import shutil
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        return False
 
     def depth(self, path):
         """How near everything is, for the camera move: white is near, black is far."""
@@ -513,10 +595,15 @@ class Scene:
         kept = view.view_transform, view.look, view.exposure
         view.view_transform, view.look, view.exposure = "Raw", "None", 0
         layer.material_override = material
-        self.scene.camera.data.dof.use_dof = self.scene.cycles.use_denoising = False
-        self._shoot(path, 2, percent=50)
+        is_cycles = getattr(self, "engine", "cycles") != "eevee"
+        self.scene.camera.data.dof.use_dof = False
+        if is_cycles:
+            self.scene.cycles.use_denoising = False
+        self._shoot(path, 2 if is_cycles else 1, percent=50)
         layer.material_override = None
-        self.scene.camera.data.dof.use_dof = self.scene.cycles.use_denoising = True
+        self.scene.camera.data.dof.use_dof = True
+        if is_cycles:
+            self.scene.cycles.use_denoising = True
         view.view_transform, view.look, view.exposure = kept
 
     def _corners(self, parts):
@@ -586,9 +673,14 @@ class Scene:
     def film(self, folder, samples, tell):
         """All pictures of the scene. Returns what the studio needs to play them."""
         folder = Path(folder)
-        self.still(folder, samples)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.expose(folder)
+        got_depth = self._shoot_with_depth(folder, samples)
         tell()
-        self.depth(folder / "near.png")
+        if not got_depth:
+            if not (folder / "base.png").is_file():
+                self._shoot(folder / "base.png", samples)
+            self.depth(folder / "near.png")
         result = {"size": [self.width, self.height], "base": "base.png", "near": "near.png", "flames": self.flames(), "light": self.light, "weather": self.weather, "inside": places.PLACES[self.place][1], "actors": [], "then": None}
         for number, actor in enumerate(self.actors):
             result["actors"].append(self._act(folder, f"a{number}", samples, actor, actor.form))
@@ -600,7 +692,7 @@ class Scene:
             tell()
         then = self.form.get("then")
         if then:
-            result["then"] = self._change(folder, samples, then, tell)
+            result["then"] = self._change(folder, samples, then, tell, previous_actors=result["actors"])
         return result
 
     def _act(self, folder, name, samples, actor, form):
@@ -608,7 +700,7 @@ class Scene:
         out = {"who": actor.name, "blink": None, "move": [], "order": ""}
         face = actor.figure.face if actor.person else actor.thing.face
         mood = form.get("face") or "calm"
-        patch_samples = max(samples * 2 // 3, 16) if samples > 16 else samples
+        patch_samples = max(samples // 2, 12) if samples > 12 else samples
         if face and people.FACES.get(mood, ("open",))[0] in ("open", "wide", "half"):
             self._watch = actor.moving({"blink": 1})
             before = self._corners(self._watch)
@@ -676,7 +768,7 @@ class Scene:
             spots = self._corners(kit.family(actor.handle))
             if min(c.x for c in spots) > 1.01 or max(c.x for c in spots) < -0.01:
                 break
-        walk_samples = max(samples // 2, 16) if samples > 16 else samples
+        walk_samples = max(samples * 3 // 7, 12) if samples > 12 else samples
         count = min(max(round(far / speed * RATE), 5), 30)
         for k in range(count):
             part = (k + 1) / count if leaving else k / count
@@ -693,7 +785,7 @@ class Scene:
         bpy.context.view_layer.update()
         return out
 
-    def _change(self, folder, samples, then, tell):
+    def _change(self, folder, samples, then, tell, previous_actors=None):
         """What is different in the second half of the scene: another light needs a new picture, a new pose only patches."""
         out = {"full": None, "steps": [], "actors": [], "flames": None}
         later = {a.name: self._later(a) or a.form for a in self.actors}
@@ -703,7 +795,12 @@ class Scene:
         if new_light or lit or switched:
             again = Scene({**self.form, "then": None, "light": then.get("light") or self.light, "people": [later[a.name] for a in self.actors],
                            "things": [{**t, **({"on": lit[t.get("what")]} if t.get("what") in lit else {})} for t in self.form.get("things") or []]}, _Same(self.actors), self.width, self.height)
-            again.expose(folder)
+            again._render_setup(getattr(self, "engine", "cycles"))
+            if getattr(self, "engine", "cycles") == "cycles":
+                again.scene.cycles.device = self.scene.cycles.device
+                again.scene.cycles.denoising_use_gpu = self.scene.cycles.denoising_use_gpu
+            again.scene.view_settings.exposure = self.scene.view_settings.exposure
+            again.expose(folder, limit=2)
             again._shoot(folder / "then.png", samples)
             tell()
             out.update(full="then.png", flames=again.flames(), light=again.light)
@@ -711,7 +808,7 @@ class Scene:
                 out["actors"].append(again._act(folder, f"b{number}", samples, actor, actor.form))
             return out
         moving = [a for a in self.actors if later[a.name] is not a.form]
-        patch_samples = max(samples * 2 // 3, 16) if samples > 16 else samples
+        patch_samples = max(samples // 2, 12) if samples > 12 else samples
         for step in range(1, STEPS + 1):
             t = step / STEPS
             t = t * t * (3 - 2 * t)
@@ -728,6 +825,10 @@ class Scene:
         tell()
         for number, actor in enumerate(self.actors):
             state = later[actor.name]
+            if state is actor.form and previous_actors and number < len(previous_actors):
+                prev = previous_actors[number]
+                out["actors"].append({"who": prev["who"], "blink": prev["blink"], "move": list(prev["move"]), "order": prev["order"]})
+                continue
             actor.apply(state)
             out["actors"].append(self._act(folder, f"b{number}", samples, actor, state))
         return out
