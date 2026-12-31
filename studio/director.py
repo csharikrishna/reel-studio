@@ -210,25 +210,45 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     _settle_length(answer, context)
     _wishes(answer, context, tell, cancelled)
     fact_wrong = []
+    fact_notes = []
     if stories.explains(context):
         checked = stories.verify_facts(answer, context, tell, cancelled)
         if checked.get("skipped"):
             notes.append("Check the facts before you post: automatic fact verification could not answer.")
         elif not checked.get("ok"):
-            for item in checked.get("missing") or []:
-                fact_wrong.append(f"FACT. Missing explanation: {item}")
-            for issue in checked.get("issues") or []:
-                if isinstance(issue, dict) and (issue.get("problem") or issue.get("fix")):
-                    fact_wrong.append(f"FACT. {issue.get('claim') or 'Claim'}: {issue.get('problem') or ''} {issue.get('fix') or ''}".strip())
-            if checked.get("correction"):
-                fact_wrong.append(f"FACT. Fix: {checked['correction']}")
+            fact_wrong = _fact_findings(checked)
+    before_repair = json.dumps(answer, ensure_ascii=False)
     answer, _ = _repair(answer, request, context, images, tell, cancelled, extra=fact_wrong)
+    if stories.explains(context) and (fact_wrong or json.dumps(answer, ensure_ascii=False) != before_repair):
+        rechecked = stories.verify_facts(answer, context, tell, cancelled)
+        if rechecked.get("skipped"):
+            if fact_wrong:
+                fact_notes.append(f"Do not post before you correct this: {'; '.join(fact_wrong)}")
+        elif not rechecked.get("ok"):
+            left_facts = _fact_findings(rechecked)
+            if left_facts:
+                fact_notes.append(f"Do not post before you correct this: {'; '.join(left_facts)}")
     answer = polish(answer, context, tell, cancelled)
     answer = silent(answer, context, tell, cancelled)
     left = problems(answer, context)
     if context["auto"]:
         notes.append(f"The director chose about {context['seconds']} seconds for this story.")
-    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + context.get("granted", []) + _claims(answer) + _remarks(left)
+    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + fact_notes + context.get("granted", []) + _claims(answer) + _remarks(left)
+
+
+def _fact_findings(checked):
+    """Turn a verify_facts() result into actionable correction lines."""
+    out = []
+    for item in checked.get("missing") or []:
+        out.append(f"FACT. Missing explanation: {item}")
+    for issue in checked.get("issues") or []:
+        if isinstance(issue, dict) and (issue.get("problem") or issue.get("fix")):
+            out.append(f"FACT. {issue.get('claim') or 'Claim'}: {issue.get('problem') or ''} {issue.get('fix') or ''}".strip())
+    if checked.get("correction") and not out:
+        out.append(f"FACT. Fix: {checked['correction']}")
+    elif checked.get("correction"):
+        out.append(f"FACT. Correction: {checked['correction']}")
+    return out
 
 
 def _claims(answer):
@@ -541,9 +561,11 @@ def _digits(text):
 
 
 def _repair(answer, request, c, images, tell, cancelled, again=True, extra=()):
-    """Ask once for a corrected version, and keep whichever version is better."""
+    """Ask once for a corrected version (and once more if needed), keeping whichever version is better."""
     answer = _tidy(answer)
-    wrong = problems(answer, c) + list(extra or ())
+    base_wrong = problems(answer, c)
+    extra_list = list(extra or ())
+    wrong = base_wrong + extra_list
     if not wrong:
         return answer, []
     tell("Improving the plan")
@@ -553,15 +575,18 @@ def _repair(answer, request, c, images, tell, cancelled, again=True, extra=()):
         _settle_length(better, c)
         _wishes(better, c, tell, cancelled)
         remaining = problems(better, c)
-        if len(remaining) < len(wrong) or (extra and len(remaining) <= len(problems(answer, c))):
-            answer, wrong = better, remaining
-            if again and len(wrong) > 2:                        # it helps, so once more
-                return _repair(answer, request, c, images, tell, cancelled, again=False)
+        # Never accept a repair that makes the plot worse by more than one finding.
+        plot_ok = len(remaining) <= len(base_wrong) + 1
+        improved = len(remaining) + len(extra_list) < len(wrong) or (extra_list and plot_ok and json.dumps(better, ensure_ascii=False) != json.dumps(answer, ensure_ascii=False))
+        if plot_ok and (len(remaining) < len(base_wrong) or improved):
+            answer, base_wrong = better, remaining
+            if again and len(base_wrong) > 2:                    # it helps, so once more (still carrying fact findings)
+                return _repair(answer, request, c, images, tell, cancelled, again=False, extra=extra_list)
     except StudioError:
         pass  # the first version is still usable
     if not isinstance(answer.get("scenes"), list) or not any(str(s.get("say") or "").strip() for s in answer["scenes"] if isinstance(s, dict)):
         raise StudioError("The language model did not return a usable plan. Try again, or choose another model in Settings.")
-    return answer, wrong
+    return answer, base_wrong
 
 
 def _tidy(answer):

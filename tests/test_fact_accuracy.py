@@ -121,7 +121,7 @@ def fake_verify_fail(plan_obj, ctx, tell=lambda t: None, cancelled=lambda: False
 with mock.patch.object(brains, "ask", side_effect=fake_direct_ask), \
      mock.patch.object(stories, "verify_facts", side_effect=fake_verify_fail):
     _, notes = director.direct(prepared)
-    check("director.direct() calls verify_facts() once for explainers", len(fact_calls) == 1, fact_calls)
+    check("director.direct() calls verify_facts() before and after repair for explainers", len(fact_calls) == 2, fact_calls)
     check("director.direct() feeds verify_facts findings to _repair()", any("blue light scatters more than red" in x for x in repair_inputs), repair_inputs)
 
 
@@ -133,5 +133,72 @@ with mock.patch.object(brains, "ask", side_effect=fake_direct_ask), \
      mock.patch.object(stories, "verify_facts", side_effect=fake_verify_skip):
     _, notes_skip = director.direct(prepared)
     check("director.direct() adds note when verify_facts cannot answer", any("check the facts" in n.lower() for n in notes_skip), notes_skip)
+
+# 6. Fix 2 (5.3): repair fails / returns unchanged -> "Do not post before you correct this:" note, and fact findings reach round 2
+def fake_ask_repair_raises(system, user, images=(), tell=lambda t: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
+    if need == "lines":
+        return {"lines": []}, "mock-fast"
+    if "CORRECT THESE POINTS" in user:
+        raise StudioError("temporary failure")
+    return json.loads(json.dumps(draft)), "mock"
+
+
+with mock.patch.object(brains, "ask", side_effect=fake_ask_repair_raises), \
+     mock.patch.object(stories, "verify_facts", side_effect=fake_verify_fail):
+    _, notes_err = director.direct(prepared)
+    check("repair error leaves 'Do not post before you correct this:' note", any("Do not post before you correct this:" in n for n in notes_err), notes_err)
+
+verify_calls = []
+
+
+def fake_verify_always_bad(plan_obj, ctx, tell=lambda t: None, cancelled=lambda: False):
+    verify_calls.append(1)
+    return {
+        "ok": False, "answered": False, "accurate": False,
+        "missing": [],
+        "issues": [{"claim": "The sky is blue because it keeps us warm.", "problem": "False reason.", "fix": "Air scatters shorter blue light most."}],
+        "correction": "Air scatters shorter blue light most.",
+        "skipped": False,
+    }
+
+
+with mock.patch.object(brains, "ask", side_effect=fake_direct_ask), \
+     mock.patch.object(stories, "verify_facts", side_effect=fake_verify_always_bad):
+    _, notes_same = director.direct(prepared)
+    check("unchanged repair leaves 'Do not post before you correct this:' note", any("Do not post before you correct this:" in n and "Air scatters shorter blue light most." in n for n in notes_same), notes_same)
+    check("verify_facts runs before AND after repair when plan changed/attempted", len(verify_calls) >= 2, verify_calls)
+
+# Fact findings passed to round 2 as well
+r2_users = []
+
+
+def fake_r2_ask(system, user, images=(), tell=lambda t: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
+    r2_users.append(user)
+    out = json.loads(json.dumps(draft))
+    if len(r2_users) == 1:
+        out["title"] = ""
+        out["voice_style"] = ""
+        out["scenes"][0]["say"] = "too long " * 12  # leaves 3 problems (< initial 5, > 2) so round 2 runs
+    return out, "mock"
+
+
+bad_draft = json.loads(json.dumps(draft))
+bad_draft["title"] = ""
+bad_draft["voice_style"] = ""
+bad_draft["retell"] = ""
+bad_draft["scenes"][0]["say"] = "bad line " * 12
+bad_draft["scenes"][1]["say"] = "bad line " * 12
+with mock.patch.object(brains, "ask", side_effect=fake_r2_ask):
+    director._repair(bad_draft, "BRIEF", prepared[0], (), lambda t: None, lambda: False, extra=["FACT. Fix: mention blue light scatters more."])
+check("round 2 of _repair still receives fact findings", len(r2_users) == 2 and "mention blue light scatters more" in r2_users[1], (len(r2_users), [u[-120:] for u in r2_users]))
+
+# A repair that fixes facts must be rejected if it makes the plot worse by > 1 finding
+worse_draft = json.loads(json.dumps(draft))
+worse_draft["title"] = ""
+worse_draft["voice_style"] = ""
+worse_draft["retell"] = ""
+with mock.patch.object(brains, "ask", return_value=(worse_draft, "mock")):
+    repaired, _ = director._repair(json.loads(json.dumps(draft)), "BRIEF", prepared[0], (), lambda t: None, lambda: False, extra=["FACT. Fix: sky."])
+check("repair worsening plot by >1 finding is rejected", repaired["title"] == draft["title"], repaired["title"])
 
 sys.exit(1 if wrong else 0)
