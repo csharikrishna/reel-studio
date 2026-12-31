@@ -12,7 +12,7 @@ from .common import ROOT, StudioError, write_json
 
 HOME = ROOT / "my-series"
 MEMORY = 12                  # episodes the writer hears about; older ones become one line each
-KEYS = ("title", "about", "tone", "language", "voice", "cast", "sets", "jokes", "episodes")
+KEYS = ("title", "about", "tone", "language", "voice", "voices", "cast", "sets", "jokes", "episodes")
 
 
 def name_of(text):
@@ -114,8 +114,19 @@ def dress(name, answer):
         answer["sets"] = {**fresh, **{place: {**({"decor": fresh[place]["decor"]} if isinstance(fresh.get(place), dict) and fresh[place].get("decor") else {}), **look} for place, look in data["sets"].items()}}
 
 
+def voice_map(name):
+    """Saved per-character voice assignments for a series (empty dict if missing/unset)."""
+    try:
+        data = _read(_file(name))
+    except StudioError:
+        return {}
+    if not data or not isinstance(data.get("voices"), dict):
+        return {}
+    return {str(k).lower(): str(v) for k, v in data["voices"].items() if k and v}
+
+
 def remember(name, plan):
-    """Write down what happened. A video that is made again does not become another episode."""
+    """Write down what happened and persist character voice assignments across episodes."""
     data = _read(_file(name))
     if data is None:
         return
@@ -133,4 +144,10 @@ def remember(name, plan):
     for place, look in (plan.get("sets") or {}).items():          # a room seen for the first time stays as it was
         data.setdefault("sets", {}).setdefault(place, {k: v for k, v in look.items() if k != "decor"})
     data["sets"] = {k: v for k, v in (data.get("sets") or {}).items() if v}
+    identities = plan.get("voice_identities")
+    if isinstance(identities, dict) and identities:
+        saved_voices = data.setdefault("voices", {})
+        for char_name, ident in identities.items():
+            if isinstance(ident, dict) and ident.get("voice") and not ident.get("fallback_to_narrator"):
+                saved_voices[str(char_name).lower()] = str(ident["voice"])
     save(name, data)

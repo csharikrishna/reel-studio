@@ -200,16 +200,30 @@ def sarvam_speech(text, voice, language, pace=1.0, cancelled=lambda: False):
     return base64.b64decode(reply["audios"][0])
 
 
-def server_speech(text, language, cancelled=lambda: False):
-    """Any voice server that follows OpenAI's speech address, for example Maya 2 on a Linux computer."""
+def server_speech(text, language, cancelled=lambda: False, instructions=None, speed=None):
+    """Any voice server that follows OpenAI's speech address, for example Maya 2 on a Linux computer.
+
+    Sends optional ``instructions`` and ``speed`` when provided, falling back safely if
+    the server rejects unsupported extra fields."""
     values = settings()
     address = values["speech_url"].rstrip("/")
     address += "/audio/speech" if address.endswith("/v1") else "/v1/audio/speech"
     head = {"Authorization": f"Bearer {values['speech_key']}"} if values["speech_key"] else {}
     payload = {"model": values["speech_model"] or "maya3", "input": text, "voice": values["speech_voice"] or "Ahana", "response_format": "wav"}
+    extras = {}
+    if instructions:
+        extras["instructions"] = str(instructions)[:160]
+    if speed is not None:
+        extras["speed"] = round(float(speed), 3)
     try:
-        return call(address, {**payload, "language": language}, head, "The voice server", timeout=300, attempts=2, cancelled=cancelled, raw=True)
+        return call(address, {**payload, "language": language, **extras}, head, "The voice server", timeout=300, attempts=2, cancelled=cancelled, raw=True)
     except ServiceError as exc:
         if exc.kind != "other":
             raise
+        if extras:
+            try:
+                return call(address, {**payload, "language": language}, head, "The voice server", timeout=300, attempts=2, cancelled=cancelled, raw=True)
+            except ServiceError as exc2:
+                if exc2.kind != "other":
+                    raise
         return call(address, payload, head, "The voice server", timeout=300, attempts=2, cancelled=cancelled, raw=True)  # servers without a language field

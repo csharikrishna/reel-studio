@@ -968,16 +968,19 @@ def _plan(answer, c, photos):
         if c.get("series"):
             plan["series"] = serial.name_of(c["series"])
         # Wire structured directing cards into scene camera choices where the writer left them "auto".
-        pkg = continuity.annotate_direction(plan)
-        for scene, card in zip(plan["scenes"], pkg["cards"]):
-            if scene.get("camera") in ("", "auto", None) and card.get("camera", {}).get("move") in CAMERAS:
-                scene["camera"] = card["camera"]["move"]
-        if pkg.get("issues"):
-            plan.setdefault("idea", {}).setdefault("notes", [])
-            for issue in pkg["issues"][:3]:
-                note = f"Continuity: {issue}"
-                if note not in plan["idea"]["notes"]:
-                    plan["idea"]["notes"].append(note)
+        try:
+            pkg = continuity.annotate_direction(plan)
+            for scene, card in zip(plan["scenes"], pkg["cards"]):
+                if scene.get("camera") in ("", "auto", None) and card.get("camera", {}).get("move") in CAMERAS:
+                    scene["camera"] = card["camera"]["move"]
+            if pkg.get("issues"):
+                plan.setdefault("idea", {}).setdefault("notes", [])
+                for issue in pkg["issues"][:3]:
+                    note = f"Continuity: {issue}"
+                    if note not in plan["idea"]["notes"]:
+                        plan["idea"]["notes"].append(note)
+        except Exception as exc:
+            plan.setdefault("idea", {}).setdefault("notes", []).append(f"Direction card annotation skipped: {exc}")
     return plan
 
 

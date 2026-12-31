@@ -545,7 +545,11 @@ def _request(lines, voice, language, tempo, cancelled):
         pace = min(max(pace, 0.80), 1.15)
         data = cloud.sarvam_speech("\n\n".join(_ended(text) for text, _ in lines), name, language, pace, cancelled)
     else:
-        data = cloud.server_speech("\n\n".join(_ended(text) for text, _ in lines), language, cancelled)
+        insts = [str(ctrl.get("instructions") or "").strip() for _, ctrl in lines if isinstance(ctrl, dict) and ctrl.get("instructions")]
+        speeds = [float(ctrl.get("speed")) for _, ctrl in lines if isinstance(ctrl, dict) and ctrl.get("speed") is not None]
+        instructions = insts[0] if insts else None
+        speed = round(sum(speeds) / len(speeds), 3) if speeds else None
+        data = cloud.server_speech("\n\n".join(_ended(text) for text, _ in lines), language, cancelled, instructions=instructions, speed=speed)
     return _clean(_decode(data))
 
 
@@ -584,7 +588,19 @@ def _together(lines, voice, language, style, cache, acting, tempo, cancelled):
             parts = [_request([said[i]], voice, language, tempo, cancelled) for i in batch]
         level = np.sqrt(np.mean(np.concatenate(parts) ** 2)) or 1
         for i, part in zip(batch, parts):
-            np.save(keys[i], (part * min(0.1 / level, 6)).astype(np.float32))
+            audio = (part * min(0.1 / level, 6)).astype(np.float32)
+            # Apply client-side pause padding for providers (Sarvam/server) that lack native pause tags.
+            ctrl = said[i][1]
+            if who in ("sarvam", "server") and isinstance(ctrl, dict):
+                pre = float(ctrl.get("pause_before") or 0.0)
+                post = float(ctrl.get("pause_after") or 0.0)
+                if pre > 0.0 or post > 0.0:
+                    audio = np.concatenate([
+                        np.zeros(int(pre * RATE), dtype=np.float32),
+                        audio,
+                        np.zeros(int(post * RATE), dtype=np.float32),
+                    ]).astype(np.float32)
+            np.save(keys[i], audio)
     return [(audio, time_words(line, audio)) for line, audio in ((line, np.load(k)) for line, k in zip(lines, keys))]
 
 

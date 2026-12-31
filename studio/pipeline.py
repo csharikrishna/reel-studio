@@ -306,7 +306,7 @@ def make(folder, tell=None, cancelled=None):
         notes.append(f"Metadata generation skipped: {exc}")
     if raw.get("series"):
         from . import series
-        series.remember(raw["series"], raw)
+        series.remember(raw["series"], {**raw, **({"voice_identities": plan["voice_identities"]} if plan.get("voice_identities") else {})})
     progress.say("Done", 1)
     return result
 
@@ -348,7 +348,12 @@ def _speech(plan, cache, progress, notes):
 
     try:
         plan["voice"] = read({"", narrator}, plan["voice"])
-        assigned_cast = dialogue.cast(plan["players"], narrator, plan["voices"], plan["voice"], plan["language"])
+        # Load saved series voice assignments as defaults; explicit user plan["voices"] always win.
+        effective_voices = dict(plan.get("voices") or {})
+        if plan.get("series"):
+            from . import series
+            effective_voices = {**series.voice_map(plan["series"]), **effective_voices}
+        assigned_cast = dialogue.cast(plan["players"], narrator, effective_voices, plan["voice"], plan["language"])
         plan["voice_identities"] = {}
         if narrator:
             plan["voice_identities"][narrator] = dialogue.character_identity(narrator, (plan.get("players") or {}).get(narrator), plan["voice"], 1.0)
