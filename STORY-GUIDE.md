@@ -34,7 +34,7 @@ The right column is `my-stories/i-lied-to-a-little-boy.json`. Take only the one 
 
 ## 4. The telling
 
-- Lines of one to four words between longer ones. “No duck.”
+- Two or three lines of 1 to 4 words are welcome between longer ones, above all at the turn and the end, as long as a stranger knows who and what is meant. “He ran.” and “No duck.” are good. “Swollen hands.” is bad.
 - **Characters say the most important sentences themselves.** They get their own voice, and their mouth follows it:
   ```json
   {"say": "She said: “Eat. It is hot only once.”", "speaker": "ammamma"}
