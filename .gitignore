@@ -6,6 +6,7 @@ projects/
 
 # Local secrets & user settings (API keys live here — never commit!)
 settings.json
+learning.json
 *.env
 .env.*
 

@@ -126,8 +126,8 @@ Throw away every story in which nobody wants anything, that lists facts or advic
 Then judge the rest as a bored person of 22 with the thumb on the screen: "stop" (do I stop?), "stay" (do I need to know the end?), "send" (whom do I send this to?), each from 1 to 10. Be harsh: 8 is rare. Choose the best.
 
 Answer with one JSON object:
-{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the first line, at most 9 words", "opening": "the first picture, in English", "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
-Write title, hook and plot in {language}{mix}."""
+{{"concepts": [{{"title": "2 to 5 words", "genre": ["one or two of: {genres}"], "hook": "the best first line, at most 9 words", "opening": "its matching first picture, in English", "hooks": [{{"hook": "option 1, at most 9 words", "opening": "matching first picture"}}, {{"hook": "option 2", "opening": "matching first picture"}}, {{"hook": "option 3", "opening": "matching first picture"}}], "engine": "WHO wants WHAT today, BUT …, SO …, BUT …, UNTIL …", "plot": "the whole story in 3 to 5 plain sentences, with what changes everything", "answer": "the last two lines, word for word, and how they answer the first line", "feelings": ["two to four, in order, one growing out of the other"], "facts": [{{"claim": "a real-world claim it uses", "check": "where to check it"}}], "stop": 0, "stay": 0, "send": 0}}], "best": 1}}
+Write title, hook, hooks and plot in {language}{mix}."""
 
 
 def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), count=6):
@@ -157,12 +157,24 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
                      + "); places (" + stage.about(stage.PLACES) + "); at most four characters, best one or two; faces, poses, light and small movements, no fights, no crowds. One or two other objects or places can be built if the story lives from them: describe them in the plot." + (" All stories are about the regular characters." if context.get("series") else " At least two of the stories are told by an object."))
     if explains(context):
         parts.append(EXPLAIN)
+    from . import learning
+    learned = learning.brief()
+    if learned:
+        parts.append(learned)
     parts.append(everyday.rules(language, context["mix"]))
     tell("Inventing stories")
     answer, _ = brains.ask(system, "\n\n".join(parts), images, tell, cancelled, need="concepts", craft=True)
     found = [c for c in answer["concepts"] if isinstance(c, dict) and str(c.get("hook") or "").strip() and str(c.get("plot") or "").strip()] if isinstance(answer["concepts"], list) else []
     if not found:
         raise StudioError("The language model returned no usable stories. Try again.")
+    for item in found:
+        raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+        if raw_hooks:
+            best_hook = pick_hook(raw_hooks)
+            if not best_hook["rejected"]:
+                item["hook"] = best_hook["hook"]
+                if best_hook["opening"]:
+                    item["opening"] = best_hook["opening"]
     best = answer.get("best")
     first = found[best - 1] if isinstance(best, int) and 1 <= best <= len(found) else None
 
@@ -183,18 +195,18 @@ def concepts(context, tell=lambda t: None, cancelled=lambda: False, images=(), c
 
 
 JUDGE = """You are three people who have never met: a tired student in bed, a mother in a bus, and a film editor who has seen everything. You did not write these stories, and nobody will be hurt by the truth.
-For every story you first get only the first line and the first picture. Decide there: would the thumb stop? Then read the plot.
+For every story you first get its candidate first lines and matching first pictures (in "hooks", or "first_line"/"first_picture"). Pick the strongest non-generic hook number in "hook" (1-based) and decide there: would the thumb stop? Then read the plot.
 - "guess": what you expected to happen after the first line. If it is what happens, the story is predictable.
 - "wants": who wants what. If you cannot name it, write "nobody".
 - "lecture": true when it explains, advises or lists instead of letting something happen.
 - "points": 1 to 10. Above 7 only when you would send it to one certain person. At most 4 when "wants" is "nobody" or "lecture" is true.
 - "better": one sentence, the one change that would make this story stronger.
-Answer with one JSON object: {"verdicts": [{"n": 1, "guess": "...", "wants": "...", "lecture": false, "points": 5, "better": "..."}]}"""
+Answer with one JSON object: {"verdicts": [{"n": 1, "hook": 1, "guess": "...", "wants": "...", "lecture": false, "points": 5, "better": "..."}]}"""
 
 
 def _judged(ranked, tell, cancelled):
-    """Strangers judge the ideas, not the one who had them. Without an answer the order stays."""
-    listed = [{"n": n, "first_line": i.get("hook"), "first_picture": i.get("opening"), "plot": i.get("plot"), "last_lines": i.get("answer")} for n, i in enumerate(ranked, 1)]
+    """Strangers judge the ideas and pick each idea's best hook (no extra request). Without an answer the order stays."""
+    listed = [{"n": n, "first_line": i.get("hook"), "first_picture": i.get("opening"), "hooks": i.get("hooks") or [], "plot": i.get("plot"), "last_lines": i.get("answer")} for n, i in enumerate(ranked, 1)]
     tell("Three strangers choose the story")
     try:
         answer, _ = brains.ask(JUDGE, json.dumps(listed, ensure_ascii=False), (), tell, cancelled, need="verdicts")
@@ -203,9 +215,18 @@ def _judged(ranked, tell, cancelled):
     points = {}
     for verdict in answer["verdicts"] if isinstance(answer["verdicts"], list) else ():
         if isinstance(verdict, dict) and isinstance(verdict.get("points"), (int, float)) and verdict.get("n") in range(1, len(ranked) + 1):
+            item = ranked[verdict["n"] - 1]
             weak = verdict.get("lecture") is True or str(verdict.get("wants") or "").strip().lower() in ("nobody", "no one", "nothing", "")
             points[verdict["n"]] = min(verdict["points"], 4) if weak else verdict["points"]
-            ranked[verdict["n"] - 1]["better"] = str(verdict.get("better") or "")
+            item["better"] = str(verdict.get("better") or "")
+            raw_hooks = [h for h in (item.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
+            pick_n = verdict.get("hook")
+            if isinstance(pick_n, int) and 1 <= pick_n <= len(raw_hooks):
+                chosen = raw_hooks[pick_n - 1]
+                if not generic_hook(chosen["hook"]):
+                    item["hook"] = str(chosen["hook"]).strip()
+                    if str(chosen.get("opening") or "").strip():
+                        item["opening"] = str(chosen["opening"]).strip()
     if len(points) < len(ranked):
         return ranked
     return [item for _, item in sorted(enumerate(ranked, 1), key=lambda pair: (-points[pair[0]], pair[0]))]
@@ -236,16 +257,6 @@ Read the user's question/brief and the story lines. Check:
 
 Answer with one JSON object:
 {"answered": true, "accurate": true, "missing": ["concise missing concept"], "issues": [{"claim": "exact line or claim", "problem": "what is wrong or misleading", "fix": "short plain-language correction"}], "correction": "one short plain-language sentence that fixes the biggest gap or error"}"""
-
-HOOKS = """You are a short-video hook editor.
-Given a story brief/plot, write 3 distinct opening hooks. Each hook must:
-- Be at most 9 plain words.
-- Open a specific question, contradiction, confession, or stake about someone.
-- Pair with a concrete opening visual understood in half a second without sound.
-- NEVER use generic openers ("Once upon a time", "One day", "Do you know why", "Did you know", "Have you ever wondered", "Hello everyone", "Today I will").
-
-Answer with one JSON object:
-{"hooks": [{"hook": "short opening line", "opening": "concrete first visual in English", "why": "why the thumb stops"}]}"""
 
 
 def factual_prompt(text, requested_genres=()):
@@ -382,18 +393,6 @@ def pick_hook(candidates):
     pool = viable if viable else scored
     best = max(pool, key=lambda c: (c["score"], len(c["opening"]) > 0, -len(c["hook"].split())))
     return {**best, "candidates": scored}
-
-
-def generate_hooks(idea, plot="", context=None, tell=lambda t: None, cancelled=lambda: False):
-    """Ask the LLM for 3 candidate hooks with matching visuals, then pick the best one."""
-    tell("Testing opening hooks")
-    prompt = json.dumps({"brief": str(idea or ""), "plot": str(plot or "")}, ensure_ascii=False)
-    try:
-        answer, _ = brains.ask(HOOKS, prompt, (), tell, cancelled, need="hooks")
-    except StudioError:
-        return None
-    raw = [h for h in (answer.get("hooks") or []) if isinstance(h, dict) and h.get("hook")]
-    return pick_hook(raw) if raw else None
 
 
 def explains(context):

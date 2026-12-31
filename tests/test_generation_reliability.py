@@ -12,7 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from studio import brains, director, learning, plan, stage_guide
+from studio import brains, director, learning, plan, stage_guide, stories
 from studio.net import ServiceError
 
 
@@ -362,6 +362,91 @@ class TestLearningHelper(unittest.TestCase):
             self.assertAlmostEqual(s["avg_rating"], 4.0, places=2)
             self.assertEqual(s["by_genre"]["emotional"]["count"], 2)
             self.assertEqual(s["by_genre"]["funny"]["count"], 1)
+
+        # 2. HOOKS and generate_hooks are deleted (hooks live inside ROOM / concepts(), zero extra requests)
+        self.assertFalse(hasattr(stories, "HOOKS"))
+        self.assertFalse(hasattr(stories, "generate_hooks"))
+
+        # 3. learning.json CLI fields (views, drop_second) + brief() + .gitignore
+        with tempfile.TemporaryDirectory() as tmp:
+            lpath = Path(tmp) / "learning.json"
+            self.assertEqual(learning.brief(lpath), "")
+            learning.record("v1", genre=["emotional"], views=1200, drop_second=9.5, rating=5, notes="Strong twist", path=lpath)
+            brief = learning.brief(lpath)
+            self.assertIn("1200", brief)
+            self.assertIn("9.5", brief)
+            self.assertIn("emotional", brief)
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("learning.json", gitignore)
+
+    def test_normal_story_at_most_8_requests(self):
+        calls = []
+        concept_resp = {
+            "concepts": [
+                {
+                    "title": f"Idea {i}",
+                    "genre": ["emotional"],
+                    "hook": f"He waited at the gate {i}.",
+                    "opening": "Boy at gate looking worried.",
+                    "hooks": [
+                        {"hook": "Once upon a time.", "opening": "A street."},
+                        {"hook": f"He waited at the gate {i}.", "opening": "Boy at gate looking worried."},
+                        {"hook": "Every morning he left early.", "opening": "Empty desk."},
+                    ],
+                    "engine": "Boy wants his mother to see him win, but he is late.",
+                    "plot": "He runs every morning and arrives just in time.",
+                    "answer": "He stayed at the gate. And she smiled.",
+                    "feelings": ["worry", "warmth"],
+                    "facts": [],
+                    "stop": 7, "stay": 7, "send": 6,
+                }
+                for i in range(1, 4)
+            ],
+            "best": 1,
+        }
+        verdicts_resp = {"verdicts": [{"n": i, "guess": "late", "wants": "approval", "lecture": False, "points": 8 - i, "hook": 2, "better": ""} for i in range(1, 4)]}
+        script_resp = {
+            "title": "At the Gate",
+            "genre": ["emotional"],
+            "retell": "A boy waits at the gate so his mother sees him arrive on time.",
+            "engine": "Boy wants his mother to see him, but he drops his bag, until she waves.",
+            "narrator": "the boy himself",
+            "voice": "male",
+            "voice_style": "Warm and steady.",
+            "players": {"boy": {"type": "boy"}, "amma": {"type": "woman"}},
+            "scenes": [
+                {"say": "He waited at the gate every morning.", "speaker": "", "acting": "quiet", "stage": {"place": "street", "shot": "close", "people": [{"who": "boy", "face": "worried"}]}},
+                {"say": "But today the bus never came.", "speaker": "", "acting": "tense", "stage": {"place": "street", "shot": "medium", "people": [{"who": "boy", "face": "sad"}, {"who": "amma", "face": "calm"}]}},
+                {"say": "So he started running toward school.", "speaker": "", "acting": "urgent", "stage": {"place": "street", "shot": "wide", "people": [{"who": "boy", "face": "determined"}]}},
+                {"say": "Amma saw him and called: “Slow down.”", "speaker": "amma", "acting": "gentle", "pause": 0.6, "stage": {"place": "street", "shot": "medium", "people": [{"who": "boy", "face": "surprised"}, {"who": "amma", "face": "happy"}]}},
+                {"say": "He reached her before the bell.", "speaker": "", "acting": "relieved", "stage": {"place": "street", "shot": "close", "people": [{"who": "boy", "face": "relieved"}]}},
+                {"say": "He waited at the gate, smiling now.", "speaker": "", "acting": "warm", "pause": 0.8, "stage": {"place": "street", "shot": "close", "people": [{"who": "boy", "face": "happy"}]}},
+            ],
+        }
+
+        def fake_ask(system, user, images=(), tell=lambda t: None, cancelled=lambda: False, need="scenes", must_see=False, craft=False):
+            calls.append(need)
+            if need == "concepts":
+                return concept_resp, "mock"
+            if need == "verdicts":
+                return verdicts_resp, "mock"
+            if need == "lines":
+                return {"lines": []}, "mock"
+            if need == "seen":
+                return {"seen": [], "story": "boy waits", "lost": []}, "mock"
+            if need == "better":
+                return {"better": []}, "mock"
+            return json.loads(json.dumps(script_resp)), "mock"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_pic = Path(tmp) / "p1.jpg"
+            fake_pic.write_bytes(b"jpg")
+            stills_ret = ({i: fake_pic for i in range(1, 7)}, {})
+            prepared = director.prepare("a boy waits at the gate for his mother", seconds=30, world="3d")
+            with mock.patch.object(brains, "ask", side_effect=fake_ask), \
+                 mock.patch.object(director.stage, "stills", return_value=stills_ret):
+                director.direct(prepared)
+        self.assertLessEqual(len(calls), 8, f"Normal story used {len(calls)} requests (limit 8): {calls}")
 
 
 if __name__ == "__main__":

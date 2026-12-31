@@ -400,6 +400,10 @@ def _brief(c):
         parts.append("Before you write, invent six different stories for this brief in your head, throw away the obvious one, and take the one a stranger would send to a friend.")
     if stories.explains(c):
         parts.append(stories.EXPLAIN)
+    from . import learning
+    learned = learning.brief()
+    if learned:
+        parts.append(learned)
     parts.append(stories.craft(c["genres"]))
     parts.append(stories.truth(c["genres"], c["idea"]))
     if c["found"]:

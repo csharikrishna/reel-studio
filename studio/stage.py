@@ -537,9 +537,9 @@ def stills(forms, cast, size, folder, tell=lambda text, part=0: None, cancelled=
     return {n: p for n, p in pictures.items() if p.is_file()}, failed
 
 
-def dry_run(checks, folder, tell=lambda text, part=0: None, cancelled=lambda: False, size=(432, 768)):
+def dry_run(checks, folder, tell=lambda text, part=0: None, cancelled=lambda: False, size=(432, 768), boxes_out=None):
     """Build without rendering and measure. `checks` is a list of {"id", "name", "kind", "facts"} for parts or
-    {"id", "form", "cast"} for scenes. Returns {id: [what is wrong]}."""
+    {"id", "form", "cast"} for scenes. Returns {id: [what is wrong]}. When `boxes_out` is a dict, fills {id: boxes}."""
     if not installed():
         install(tell, cancelled)
     folder.mkdir(parents=True, exist_ok=True)
@@ -547,6 +547,8 @@ def dry_run(checks, folder, tell=lambda text, part=0: None, cancelled=lambda: Fa
     for news in _run([], {}, *size, 1, "CPU", folder, cancelled, check=checks):
         if "checked" in news:
             found[news["checked"]] = news["wrong"]
+            if boxes_out is not None and "boxes" in news:
+                boxes_out[news["checked"]] = news["boxes"]
             tell(f"Checking {news['checked']}", len(found) / max(len(checks), 1))
     return {c["id"]: found.get(c["id"], [f"Blender stopped here. {_last_words()}"]) for c in checks}
 

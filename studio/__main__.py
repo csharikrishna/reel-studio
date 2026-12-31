@@ -113,6 +113,17 @@ def main():
     looker = commands.add_parser("check-plan", help="check a 3D plan without rendering: words, rules, and whether every face is in the picture")
     looker.add_argument("plan", type=Path)
     looker.add_argument("--look", action="store_true", help="also take a small picture of every scene: runtime/looks/PLAN.jpg")
+    learner = commands.add_parser("learn", help="save views, rating and drop-off second for a video in learning.json")
+    learner.add_argument("video", nargs="?", default="", help="video folder name or id")
+    learner.add_argument("--title", default="")
+    learner.add_argument("--language", default="en")
+    learner.add_argument("--genre", default="", help="comma-separated genres")
+    learner.add_argument("--views", type=int)
+    learner.add_argument("--rating", type=int, help="1 to 5")
+    learner.add_argument("--drop-second", type=float, dest="drop_second", help="second at which viewers left")
+    learner.add_argument("--retention", type=float, help="0.0 to 1.0")
+    learner.add_argument("--notes", default="")
+    learner.add_argument("--summary", action="store_true", help="print saved results summary")
     changer = commands.add_parser("change", help="change a finished video in plain words")
     changer.add_argument("folder", type=Path)
     changer.add_argument("wish", help="for example: make the first line funnier")
@@ -135,6 +146,26 @@ def main():
         return serve(getattr(options, "port", 7788), not getattr(options, "no_browser", False))
     if options.command == "check":
         print(install.write_agent_facts())
+        return 0
+    if options.command == "learn":
+        from . import learning
+        if options.summary or not options.video:
+            text = learning.brief()
+            print(text or "No learning.json entries saved yet.")
+            return 0
+        genres = [g.strip() for g in options.genre.split(",") if g.strip()] if options.genre else ()
+        entry = learning.record(
+            options.video,
+            title=options.title,
+            language=options.language,
+            genre=genres,
+            views=options.views,
+            drop_second=options.drop_second,
+            retention=options.retention,
+            rating=options.rating,
+            notes=options.notes,
+        )
+        print(json.dumps(entry, indent=2, ensure_ascii=False))
         return 0
     if options.command == "voices":
         from .voice import catalog
