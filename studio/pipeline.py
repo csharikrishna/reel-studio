@@ -209,7 +209,12 @@ def make(folder, tell=None, cancelled=None):
             if speech:
                 speech_durs = [len(speech[i][0]) / RATE if i in speech else 0.0 for i in range(len(plan["scenes"]))]
                 word_timings = [timeline[i]["words"] for i in range(len(plan["scenes"]))]
-                rec = timing_mod.reconcile_timing(plan["scenes"], speech_durs, target_f, tempo=plan["tempo"], word_timings=word_timings)
+                end_dur = len(end_speech[0]) / RATE if end_speech else 0.0
+                rec = timing_mod.reconcile_timing(
+                    plan["scenes"], speech_durs, target_f, tempo=plan["tempo"],
+                    word_timings=word_timings, beat=beat,
+                    has_end_card=bool(plan["end"]), end_speech_duration=end_dur,
+                )
                 # Apply reconciled pauses, rests, end_hold, and transitions and REBUILD the timeline.
                 if rec.get("adjustments"):
                     plan["scenes"] = timing_mod.apply_reconciliation(plan["scenes"], rec)
@@ -217,8 +222,10 @@ def make(folder, tell=None, cancelled=None):
                 timing_summary = {
                     "target_seconds": target_f,
                     "pre_reconciled_seconds": round(pre_total, 2),
-                    "reconciled_seconds": round(rec.get("reconciled_total_seconds", total), 2),
-                    "final_seconds": round(total, 2),
+                    "raw_reconciler_estimate_seconds": round(rec.get("raw_reconciler_estimate_seconds", total), 2),
+                    "reconciled_timeline_seconds": round(rec.get("reconciled_total_seconds", total), 2),
+                    "final_timeline_seconds": round(total, 2),
+                    "rounding_delta_seconds": round(rec.get("rounding_delta_seconds", 0.0), 2),
                     "status": rec.get("status", "ok"),
                     "adjustments": len(rec.get("adjustments") or ()),
                 }
@@ -282,6 +289,8 @@ def make(folder, tell=None, cancelled=None):
                 clip.store.close()
     raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
     req_counts = (raw.get("idea") or {}).get("requests") if isinstance(raw.get("idea"), dict) else None
+    if timing_summary is not None and isinstance(facts, dict) and facts.get("seconds") is not None:
+        timing_summary["rendered_seconds"] = round(float(facts["seconds"]), 2)
     result = {
         "video": str(output), "cover": str(cover), "thumbnail": str(thumb_path), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
         "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began),
@@ -379,28 +388,20 @@ def _span(turns, who):
 
 
 def _timeline(plan, speech, end_speech, beat):
-    """Scene lengths follow the voice, rounded up to the music's half beat so cuts land on it."""
-    step, tempo = beat / 2, plans.TEMPO[plan["tempo"]]
-    if plan["tempo"] == "calm":
-        step /= 2  # the breath of the voice matters more than the beat
+    """Scene lengths follow the voice, rounded up to the music's half beat using the shared timing model."""
+    speech_durs = [len(speech[i][0]) / RATE if i in speech else 0.0 for i in range(len(plan["scenes"]))]
+    end_dur = len(end_speech[0]) / RATE if end_speech else 0.0
+    _, total_expected, scene_lengths = timing_mod.estimate_timeline(
+        plan["scenes"], speech_durs, tempo=plan["tempo"], beat=beat,
+        has_end_card=bool(plan["end"]), end_speech_duration=end_dur,
+    )
     timeline, now = [], 0.0
-    last_idx = len(plan["scenes"]) - 1
     for index, scene in enumerate(plan["scenes"]):
         entry = {**scene, "index": index, "start": now, "words": [], "speech": None, "turn": 0.0, "mouths": {}}
-        scene_rest = float(scene["rest"]) if scene.get("rest") is not None else tempo["rest"]
-        scene_end_hold = float(scene["end_hold"]) if scene.get("end_hold") is not None else None
+        length = scene_lengths[index]
         if index in speech:
             audio, words, turns = speech[index]
-            lead = (0.12 if index == 0 and plan["tempo"] == "brisk" else 0.45 if index == 0 and plan["tempo"] == "calm" else tempo["lead"]) + scene["pause"]
-            following = plan["scenes"][index + 1]["say"] if index + 1 < len(plan["scenes"]) else ""
-            if index == last_idx and not plan["end"] and scene_end_hold is not None:
-                # Reconciled end_hold replaces the trailing rest cleanly (no double-counting).
-                tail = scene_end_hold
-            else:
-                tail = scene_rest * (0.6 if GOES_ON.match(following) else 1.0)
-                if index == last_idx and not plan["end"]:
-                    tail += tempo["end"] - scene_rest
-            length = lead + len(audio) / RATE + tail
+            lead = timing_mod.scene_lead(index, plan["tempo"], scene["pause"])
             entry["said"] = now + lead + len(audio) / RATE
             entry["speech"] = (audio, now + lead)
             entry["words"] = [(w, a + lead, b + lead) for w, a, b in words]
@@ -408,33 +409,19 @@ def _timeline(plan, speech, end_speech, beat):
             entry["mouths"] = {"*": (lead, dialogue.mouth(audio)), **{who: (lead, dialogue.mouth_for_turns(audio, intervals)) for who, intervals in speaker_turns.items() if who}}
             entry["turn"] = lead  # the moment when the first word falls
         elif scene["say"]:
-            length = _read_time(scene["say"]) + scene["pause"]
-            if index == last_idx and not plan["end"] and scene_end_hold is not None:
-                length += scene_end_hold
-            elif index == last_idx and not plan["end"]:
-                length += tempo["end"] - tempo["rest"]
             words = scene["say"].split()
-            edges = np.linspace(0.3 + scene["pause"], length - 0.4, len(words) + 1)
+            edges = np.linspace(0.3 + scene["pause"], max(length - 0.4, 0.31 + scene["pause"]), len(words) + 1)
             entry["words"] = [(w, float(edges[i]), float(edges[i + 1])) for i, w in enumerate(words)]
-        else:
-            length = _read_time(scene["title"])
-            if index == last_idx and not plan["end"] and scene_end_hold is not None:
-                length += scene_end_hold
-            elif index == last_idx and not plan["end"]:
-                length += tempo["end"] - tempo["rest"]
-        length = math.ceil(max(length, SHORTEST) / step - 0.05) * step
         entry["length"] = length
         now += length
         timeline.append(entry)
     if plan["end"]:
-        length = END_CARD
+        card_len = total_expected - now
         entry = {"say": plan["end"]["say"], "title": "", "media": None, "camera": "push_in", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "pause": 0.0, "effect": "", "turn": 0.0, "visuals": "photo", "index": len(timeline),
-                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}}
+                 "start": now, "words": [], "speech": None, "end": True, "mouths": {}, "length": card_len}
         if end_speech:
             entry["speech"] = (end_speech[0], now + 0.55)
-            length = max(length, 0.55 + len(end_speech[0]) / RATE + 0.9)
-        entry["length"] = math.ceil(length / beat - 0.05) * beat
-        now += entry["length"]
+        now += card_len
         timeline.append(entry)
     return timeline, now
 

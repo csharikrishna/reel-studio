@@ -117,33 +117,67 @@ def test_action_contract_and_validation():
     check("valid pass accepted", not faults, f"faults={faults}")
     check("valid pass routes to object_anim", stage.route_info(cleaned)["mode"] == "object_anim")
 
+    # Non-owner drop/put_down/pass rejected even when `holds` is redundantly set in `then.people`.
+    for act in ("drop", "put_down", "pass"):
+        extra = {"to": "raju"} if act == "pass" else {}
+        _, faults = stage.form({
+            "place": "living",
+            "people": [{"who": "raju", "holds": "cup"}, {"who": "amma"}],
+            "then": {"on": "now", "people": [{"who": "amma", "action": act, "holds": "cup", "target": "cup", **extra}]},
+        }, CAST)
+        check(f"non-owner {act} with holds bypass rejected", any("cannot" in f or "own" in f or "hold" in f for f in faults), f"faults={faults}")
+
+    # Conflicting two actions on the same prop in one `then` block rejected.
+    _, faults = stage.form({
+        "place": "living",
+        "people": [{"who": "raju", "holds": "cup"}, {"who": "amma"}],
+        "then": {"on": "now", "people": [
+            {"who": "raju", "action": "drop", "target": "cup"},
+            {"who": "raju", "action": "pass", "target": "cup", "to": "amma"},
+        ]},
+    }, CAST)
+    check("conflicting actions on same prop rejected in stage.form", any("conflicting" in f.lower() for f in faults), f"faults={faults}")
+
 
 def test_timing_reconciliation_affects_timeline():
-    print("[2] Audio-aware timing reconciliation affects _timeline()")
-    scenes = [
-        {"say": "One short line here.", "pause": 0.9, "title": "T", "camera": "auto", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "effect": "", "visuals": "photo", "media": None, "stage": None, "speaker": "", "acting": "", "recording": None},
-        {"say": "Middle line with pause.", "pause": 1.1, "title": "", "camera": "auto", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "effect": "", "visuals": "photo", "media": None, "stage": None, "speaker": "", "acting": "", "recording": None},
-        {"say": "Final line lands softly.", "pause": 0.8, "title": "", "camera": "auto", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "effect": "", "visuals": "photo", "media": None, "stage": None, "speaker": "", "acting": "", "recording": None},
+    print("[2] Audio-aware timing reconciliation matches _timeline() EXACTLY")
+    def mk_scene(say, pause=0.0, title="", effect=""):
+        return {"say": say, "pause": pause, "title": title, "camera": "auto", "motion": "", "search": "", "sound": "", "roman": "", "strong": "", "effect": effect, "visuals": "photo", "media": None, "stage": None, "speaker": "", "acting": "", "recording": None}
+
+    def mk_speech(durs):
+        return {i: (np.zeros(int(d * RATE), dtype=np.float32), [("w", 0.0, max(d, 0.01))], [("", 0.0, d)]) for i, d in enumerate(durs) if d > 0}
+
+    # Test matrix across tempos, GOES_ON, closing cards, mixed spoken/non-spoken, and beat rounding.
+    cases = [
+        ("multi-spoken natural no-card", [mk_scene("One line.", 0.9), mk_scene("And another line.", 1.1), mk_scene("Final line.", 0.8)], [3.0, 3.0, 3.0], "natural", 0.5, False, 0.0, 10.5),
+        ("multi-spoken calm with-card", [mk_scene("First.", 0.5), mk_scene("But wait.", 0.4), mk_scene("Last.", 0.3)], [2.2, 2.8, 1.9], "calm", 0.6, True, 1.5, 16.0),
+        ("single-spoken brisk no-card", [mk_scene("Only line.", 0.2)], [4.0], "brisk", 0.4, False, 0.0, 8.0),
+        ("mixed spoken & silent scenes", [mk_scene("Spoken.", 0.3), mk_scene("", 0.0, title="Card"), mk_scene("Spoken end.", 0.4)], [2.5, 0.0, 2.5], "natural", 0.5, False, 0.0, 14.0),
+        ("no target duration", [mk_scene("Hi.", 0.2), mk_scene("Bye.", 0.2)], [2.0, 2.0], "natural", 0.5, False, 0.0, None),
+        ("unreachable over target", [mk_scene("Long one.", 0.2), mk_scene("Long two.", 0.2)], [10.0, 10.0], "natural", 0.5, False, 0.0, 12.0),
+        ("unreachable under target", [mk_scene("Tiny.", 0.0)], [1.0], "natural", 0.5, False, 0.0, 25.0),
     ]
-    # Deterministic audio arrays: 3.0s each = 9.0s speech.
-    speech = {
-        i: (np.zeros(int(3.0 * RATE), dtype=np.float32), [("word", 0.0, 1.0)], [("", 0.0, 3.0)])
-        for i in range(3)
-    }
-    plan = {"scenes": [dict(s) for s in scenes], "tempo": "natural", "look": "warm", "end": {}, "narrator": ""}
-    beat = 0.5
-    _, pre_total = pipeline._timeline(plan, speech, None, beat)
-    rec = timing_mod.reconcile_timing(plan["scenes"], [3.0, 3.0, 3.0], target_seconds=10.5, tempo="natural")
-    check("reconcile_timing trims over-target pauses/rests/hold/transition", len(rec["adjustments"]) > 0, str(rec))
-    check("original_total excludes overlapping transitions", rec["original_total_seconds"] > 9.0 + 0.9 + 1.1 + 0.8 and rec["transition_seconds"] >= 0.0)
-    reconciled_scenes = timing_mod.apply_reconciliation(plan["scenes"], rec)
-    check("apply_reconciliation applies rest", "rest" in reconciled_scenes[0])
-    check("apply_reconciliation applies end_hold on last scene", "end_hold" in reconciled_scenes[-1])
-    check("apply_reconciliation applies transition", "transition" in reconciled_scenes[0])
-    plan["scenes"] = reconciled_scenes
-    tl_after, post_total = pipeline._timeline(plan, speech, None, beat)
-    check("reconciled _timeline() is shorter than pre-reconciliation", post_total < pre_total, f"{post_total} vs {pre_total}")
-    check("_melt(plan, timeline) honors reconciled transition", abs(pipeline._melt(plan, tl_after) - rec["transition_seconds"]) < 1e-6)
+    for label, scenes, durs, tempo, beat, has_card, end_dur, target in cases:
+        speech = mk_speech(durs)
+        end_sp = (np.zeros(int(end_dur * RATE), dtype=np.float32), [], []) if (has_card and end_dur > 0) else None
+        plan = {"scenes": [dict(s) for s in scenes], "tempo": tempo, "look": "warm", "end": {"say": "Call."} if has_card else {}, "narrator": ""}
+        _, pre_total = pipeline._timeline(plan, speech, end_sp, beat)
+        rec = timing_mod.reconcile_timing(plan["scenes"], durs, target, tempo=tempo, beat=beat, has_end_card=has_card, end_speech_duration=end_dur)
+        reconciled_scenes = timing_mod.apply_reconciliation(plan["scenes"], rec)
+        plan["scenes"] = reconciled_scenes
+        tl_after, post_total = pipeline._timeline(plan, speech, end_sp, beat)
+        check(f"{label}: reconciler matches rebuilt _timeline()", abs(rec["reconciled_total_seconds"] - post_total) < 0.02, f"rec={rec['reconciled_total_seconds']} vs tl={post_total}")
+        if has_card:
+            check(f"{label}: closing card suppresses end_hold adjustment", rec["end_hold"] is None and all(a["kind"] != "hold" for a in rec["adjustments"]), str(rec))
+        if label.startswith("multi-spoken natural"):
+            check("reconcile_timing trims over-target pauses/rests/hold/transition", len(rec["adjustments"]) > 0, str(rec))
+            check("original_total excludes overlapping transitions", rec["transition_seconds"] >= 0.0 and abs(rec["original_total_seconds"] - pre_total) < 0.02, f"orig={rec['original_total_seconds']} vs pre={pre_total}")
+            check("reconciled _timeline() is shorter than pre-reconciliation", post_total < pre_total, f"{post_total} vs {pre_total}")
+            check("_melt(plan, timeline) honors reconciled transition", abs(pipeline._melt(plan, tl_after) - rec["transition_seconds"]) < 1e-6)
+        if label == "unreachable over target":
+            check("unreachable over reports over_target status", rec["status"] == "over_target", str(rec))
+        if label == "unreachable under target":
+            check("unreachable under reports under_target status", rec["status"] == "under_target", str(rec))
 
 
 def test_fit_length_protects_beats():
