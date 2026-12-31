@@ -7,11 +7,14 @@ falls back cleanly to the deterministic output.
 """
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 from typing import Any, Callable
 
 from .common import write_json
+
+logger = logging.getLogger(__name__)
 
 # Generic marketing filler phrases to strip from descriptions/hooks.
 _FLUFF_PATTERNS = (
@@ -426,16 +429,22 @@ def build_metadata(
                     if clean_tags:
                         metadata["hashtags"] = clean_tags
                 if isinstance(enhanced.get("keywords"), list):
-                    clean_kw = [
-                        _clean_text(k).lower()
-                        for k in enhanced["keywords"]
-                        if _clean_text(k) and _clean_text(k).lower() not in _BANNED_TAGS
-                    ]
+                    clean_kw: list[str] = []
+                    seen_kw: set[str] = set()
+                    for raw in enhanced["keywords"]:
+                        kw = re.sub(r"[^\w\s\u0900-\u0dff-]", "", _clean_text(raw).lower()).strip()
+                        if not kw or len(kw) < 3 or len(kw) > 40 or kw in _BANNED_TAGS:
+                            continue
+                        if "trending" in kw or "viral" in kw or "clickbait" in kw:
+                            continue
+                        if kw not in seen_kw and len(clean_kw) < _MAX_KEYWORDS:
+                            seen_kw.add(kw)
+                            clean_kw.append(kw)
                     if clean_kw:
-                        metadata["keywords"] = list(dict.fromkeys(clean_kw))[:_MAX_KEYWORDS]
-        except Exception:
+                        metadata["keywords"] = clean_kw
+        except Exception as exc:
             # Never break publishing metadata generation if optional LLM enhancement fails.
-            pass
+            logger.warning("Metadata enhancer failed; keeping deterministic metadata: %s: %s", type(exc).__name__, exc)
 
     return metadata
 

@@ -214,6 +214,17 @@ A film has 12 pictures a second. `build` makes everything once and may return `m
 | `HEAD must be ...`, `... needs a FACE` | The head of the file: literal values only, no calculation |
 | Something else | `runtime/blender.log` has the full message and the line |
 
+## Authoritative action contract
+
+- **Initial `people[].action`:** only `hold`, `sit`, and `stand`. Transition actions placed on initial `people` are rejected with a validation fault.
+- **Mid-scene `then.people[].action`:** `pick_up`, `put_down`, `drop`, `pass`, `open`, and `close` (plus `hold`, `sit`, `stand`).
+- **Exact target rules:**
+  - `hold`, `pick_up`, `put_down`, `drop`, and `pass` require an exact holdable prop in `target` or `holds` (or already held by that character).
+  - `pass` requires at least 2 players in the scene and a valid receiver in `to` (inferred automatically only in a 2-person scene).
+  - `open` and `close` require an exact openable prop (`box`, `gift`, `book`, `laptop`, `fridge`, `oven`) present in the scene or held by a character.
+- **Mixed `then` transitions:** lighting changes, `on` switches, `open`/`close` prop states, poses, and physical interactions execute together in a single `then` transition without discarding ownership or prop states.
+- **Ownership & parenting:** `drop`/`put_down` clear the giver's ownership and detach the prop onto the ground/table; `pick_up` and `pass` transfer the same prop instance to the new holder without duplicating objects.
+
 ## Rules
 
 - Original figures only. No characters, logos or mascots of others, and no likeness of real people.

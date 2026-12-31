@@ -105,7 +105,11 @@ def test_semantic_stage_and_routing():
     still_form, _ = stage.form({"place": "shop", "shot": "medium", "people": [{"who": "gopal", "pose": "stand"}]}, cast)
     _check("route_scene returns hybrid_still for simple scene", stage.route_scene(still_form) == "hybrid_still")
 
-    anim_form, _ = stage.form({"place": "shop", "shot": "medium", "people": [{"who": "gopal", "pose": "hold", "holds": "cup", "action": "drop"}]}, cast)
+    anim_form, _ = stage.form({
+        "place": "shop", "shot": "medium",
+        "people": [{"who": "gopal", "pose": "hold", "holds": "cup"}],
+        "then": {"on": "fell", "people": [{"who": "gopal", "action": "drop", "target": "cup"}]},
+    }, cast)
     _check("route_scene returns object_anim for drop interaction", stage.route_scene(anim_form) == "object_anim")
 
     walk_form, _ = stage.form({"place": "street", "shot": "wide", "people": [{"who": "gopal", "pose": "walk", "enters": "walk"}]}, cast)

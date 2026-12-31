@@ -528,14 +528,22 @@ def _stored(parts, cache, work):
 # ---------------------------------------------------- all lines in one go
 
 def _request(lines, voice, language, tempo, cancelled):
-    """`lines` are (text, how it is said). Returns one recording of all of them."""
+    """`lines` are (text, control) where `control` is a direction string (Gemini) or provider mapping dict.
+    Returns one recording of all of them."""
     who, name = voice.split(":")
     if who == "gemini":
         between = {"calm": " <long pause>", "natural": " <short pause>", "brisk": " <short pause>"}[tempo]
         inside = " <short pause> " if tempo == "calm" else " "
-        data = cloud.gemini_speech([(re.sub(r"(?<=[.?!।…])\s+", inside, _ended(text)) + (between if n < len(lines) else ""), feeling) for n, (text, feeling) in enumerate(lines, 1)], name, cancelled)
+        items = []
+        for n, (text, ctrl) in enumerate(lines, 1):
+            feeling = ctrl.get("style", "") if isinstance(ctrl, dict) else str(ctrl or "")
+            items.append((re.sub(r"(?<=[.?!।…])\s+", inside, _ended(text)) + (between if n < len(lines) else ""), feeling))
+        data = cloud.gemini_speech(items, name, cancelled)
     elif who == "sarvam":
-        data = cloud.sarvam_speech("\n\n".join(_ended(text) for text, _ in lines), name, language, {"calm": 0.85, "natural": 0.95, "brisk": 1.05}[tempo], cancelled)
+        paces = [float(ctrl.get("pace")) for _, ctrl in lines if isinstance(ctrl, dict) and ctrl.get("pace") is not None]
+        pace = round(sum(paces) / len(paces), 2) if paces else {"calm": 0.85, "natural": 0.95, "brisk": 1.05}[tempo]
+        pace = min(max(pace, 0.80), 1.15)
+        data = cloud.sarvam_speech("\n\n".join(_ended(text) for text, _ in lines), name, language, pace, cancelled)
     else:
         data = cloud.server_speech("\n\n".join(_ended(text) for text, _ in lines), language, cancelled)
     return _clean(_decode(data))
@@ -547,15 +555,25 @@ def _together(lines, voice, language, style, cache, acting, tempo, cancelled):
     manner = _short(style) or "warm, close and unhurried, like talking to one person"
     prepared = [prepare_spoken_text(line, language) for line in lines]
     said = []
+    cache_controls = []
     for p_line, feeling in zip(prepared, acting):
+        perf = performance_for({"acting": feeling}, default_mood=manner, tempo=tempo)
+        mapped = map_performance(perf, who, base_style=manner, tempo=tempo)
         if who == "gemini":
-            perf = performance_for({"acting": feeling}, default_mood=manner, tempo=tempo)
-            direction = map_performance(perf, "gemini", base_style=manner, tempo=tempo)["style"]
+            ctrl = mapped["style"]
+            cache_controls.append(ctrl)
+        elif who == "sarvam":
+            ctrl = {"pace": mapped["pace"], "pause_before": mapped.get("pause_before", 0.0), "pause_after": mapped.get("pause_after", 0.0)}
+            cache_controls.append(json.dumps(ctrl, sort_keys=True))
+        elif who == "server":
+            ctrl = {"instructions": mapped.get("instructions", ""), "speed": mapped.get("speed", 1.0), "pause_before": mapped.get("pause_before", 0.0), "pause_after": mapped.get("pause_after", 0.0)}
+            cache_controls.append(json.dumps(ctrl, sort_keys=True))
         else:
-            direction = ""
-        said.append((p_line, direction))
+            ctrl = ""
+            cache_controls.append("")
+        said.append((p_line, ctrl))
     same = [who, voice, language, tempo, settings()["speech_url"] if who == "server" else "", settings()["speech_voice"] if who == "server" else ""]
-    keys = [cache / f"{fingerprint('line-2', line, feeling, *same)}.npy" for line, feeling in said]
+    keys = [cache / f"{fingerprint('line-2', line, ctrl_key, *same)}.npy" for (line, _), ctrl_key in zip(said, cache_controls)]
     if not all(k.is_file() for k in keys):
         missing = [i for i, k in enumerate(keys) if not k.is_file()]
         # After a small edit only the changed lines are spoken again. A new script is read in one go.

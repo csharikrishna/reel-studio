@@ -268,7 +268,13 @@ def check_continuity(plan):
         form = scene.get("stage") if isinstance(scene.get("stage"), dict) else {}
         if not form or form.get("film"):
             prev_form = None
+            prev_people = {}
             prev_left = set()
+            prev_owners = {}
+            prev_place = ""
+            prev_time = ""
+            prev_weather = ""
+            prev_pair_dirs = {}
             continue
 
         place = str(form.get("place") or "").lower()

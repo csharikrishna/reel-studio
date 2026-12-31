@@ -53,9 +53,11 @@ COMING = ("walk", "run")
 THING_SPOTS = ("left", "right", "front", "back", "table", "sky")
 OPENABLE = ("box", "gift", "book", "laptop", "fridge", "oven")
 PROP_STATES = ("open", "closed")
-SUPPORTED_ACTIONS = ("hold", "pick_up", "put_down", "drop", "pass", "open", "close", "sit", "stand")
+INITIAL_ACTIONS = ("hold", "sit", "stand")
+TRANSITION_ACTIONS = ("pick_up", "put_down", "drop", "pass", "open", "close")
+SUPPORTED_ACTIONS = INITIAL_ACTIONS + TRANSITION_ACTIONS
 UNSUPPORTED_ACTIONS = ("fight", "punch", "kick", "climb", "swim", "fly", "drive", "cook", "pour", "cut", "break", "smash", "throw_catch", "carry_person", "ride", "hug_lift", "kiss", "write", "eat_bite", "drink_sip", "dance_partner", "fold", "tie", "sew")
-OBJECT_ANIM_ACTIONS = ("pick_up", "put_down", "drop", "pass", "open", "close")
+OBJECT_ANIM_ACTIONS = TRANSITION_ACTIONS
 ROUTING_MODES = ("hybrid_still", "object_anim", "full_3d")
 MOST = 3                                # people in one picture
 FILMS = {}
@@ -325,30 +327,98 @@ def form(raw, cast, where="stage"):
     # Semantic validation for physical interaction actions across base people and then.people.
     thing_names = {t["what"] for t in clean["things"]}
     people_by_name = {p["who"]: p for p in clean["people"]}
+    held_by_name = {p["who"]: str(p.get("holds") or "").strip().lower() for p in clean["people"] if p.get("holds")}
+    all_held = set(held_by_name.values())
     for phase_name, p_list in (("people", clean["people"]), ("then", (clean.get("then") or {}).get("people") or [])):
+        valid_phase_people = []
         for one in p_list:
             act = one.get("action")
             if not act:
+                valid_phase_people.append(one)
                 continue
             who = one["who"]
             base_p = people_by_name.get(who, {})
-            prop = one.get("holds") or base_p.get("holds") or one.get("target")
-            if act == "pass":
-                target_person = one.get("to")
+            if phase_name == "people" and act in TRANSITION_ACTIONS:
+                faults.append(f"{where}: {who}: action {act!r} requires a \"then\" transition (initial people only support: {', '.join(INITIAL_ACTIONS)}).")
+                one.pop("action", None)
+                valid_phase_people.append(one)
+                continue
+            prop = str(one.get("target") or one.get("holds") or base_p.get("holds") or "").strip().lower()
+            ok = True
+            if act == "hold":
+                if not prop:
+                    faults.append(f"{where}: {who}: action \"hold\" requires a prop in \"holds\" or \"target\".")
+                    ok = False
+                elif prop not in HELD:
+                    faults.append(f"{where}: {who}: {prop!r} cannot be held (holdable: {', '.join(HELD[:12])}, ...).")
+                    ok = False
+            elif act == "pass":
+                target_person = str(one.get("to") or "").strip().lower()
                 if len(clean["people"]) < 2:
                     faults.append(f"{where}: {who}: action \"pass\" requires at least 2 people in the scene.")
-                elif target_person and target_person not in people_by_name:
-                    faults.append(f"{where}: {who}: action \"pass\" target {target_person!r} is not in the scene.")
+                    ok = False
+                elif not target_person:
+                    # Pick the other character if unambiguous (2-person scene).
+                    others = [n for n in people_by_name if n != who]
+                    if len(others) == 1:
+                        one["to"] = others[0]
+                    else:
+                        faults.append(f"{where}: {who}: action \"pass\" requires \"to\" when more than 2 people are in the scene.")
+                        ok = False
+                elif target_person not in people_by_name or target_person == who:
+                    faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} must be another player in the scene.")
+                    ok = False
                 if not prop:
-                    faults.append(f"{where}: {who}: action \"pass\" requires a prop in \"holds\" or \"target\".")
-            elif act in ("pick_up", "put_down", "drop", "hold"):
-                if not prop and not thing_names:
-                    faults.append(f"{where}: {who}: action {act!r} requires a prop in \"holds\" or \"things\".")
+                    faults.append(f"{where}: {who}: action \"pass\" requires an exact prop in \"holds\" or \"target\".")
+                    ok = False
+                elif prop not in HELD:
+                    faults.append(f"{where}: {who}: {prop!r} cannot be passed (must be holdable).")
+                    ok = False
+                elif held_by_name.get(who) != prop and prop not in thing_names and not one.get("holds"):
+                    faults.append(f"{where}: {who}: action \"pass\" prop {prop!r} is not held by {who!r} or present in \"things\".")
+                    ok = False
+            elif act == "pick_up":
+                if not prop:
+                    faults.append(f"{where}: {who}: action \"pick_up\" requires an exact prop in \"holds\" or \"target\".")
+                    ok = False
+                elif prop not in HELD:
+                    faults.append(f"{where}: {who}: {prop!r} cannot be picked up (must be holdable).")
+                    ok = False
+                elif prop not in thing_names and prop not in all_held:
+                    faults.append(f"{where}: {who}: action \"pick_up\" target {prop!r} is not in the scene's \"things\" or held by anyone.")
+                    ok = False
+            elif act in ("put_down", "drop"):
+                if not prop:
+                    faults.append(f"{where}: {who}: action {act!r} requires an exact prop in \"holds\" or \"target\".")
+                    ok = False
+                elif prop not in HELD:
+                    faults.append(f"{where}: {who}: {prop!r} cannot be manipulated by {act!r} (must be holdable).")
+                    ok = False
+                elif held_by_name.get(who) != prop and prop not in thing_names and not one.get("holds"):
+                    faults.append(f"{where}: {who}: action {act!r} prop {prop!r} is not held by {who!r} or present in \"things\".")
+                    ok = False
             elif act in ("open", "close"):
-                if prop and prop not in OPENABLE:
+                if not prop:
+                    faults.append(f"{where}: {who}: action {act!r} requires an exact openable prop in \"target\" or \"holds\" ({', '.join(OPENABLE)}).")
+                    ok = False
+                elif prop not in OPENABLE:
                     faults.append(f"{where}: {who}: action {act!r} is not supported on {prop!r} (openable: {', '.join(OPENABLE)}).")
-                elif not prop and not (thing_names & set(OPENABLE)):
-                    faults.append(f"{where}: {who}: action {act!r} requires an openable prop ({', '.join(OPENABLE)}).")
+                    ok = False
+                elif prop not in thing_names and prop not in all_held:
+                    faults.append(f"{where}: {who}: action {act!r} target {prop!r} is not in the scene.")
+                    ok = False
+            if not ok:
+                one.pop("action", None)
+                if phase_name == "then" and len(one) <= 1:
+                    continue
+            valid_phase_people.append(one)
+        if phase_name == "then":
+            if clean.get("then"):
+                clean["then"]["people"] = valid_phase_people
+                if not clean["then"]["people"] and not clean["then"].get("things") and not clean["then"].get("light"):
+                    clean.pop("then", None)
+        else:
+            clean["people"] = valid_phase_people
     if clean["shot"] in ("close", "extreme") and any(one.pop(k, None) for one in clean["people"] for k in ("enters", "leaves")):
         faults.append(f"{where}: walking is not seen in a close-up. Use the shot wide or full.")
     return clean, faults
@@ -388,15 +458,15 @@ def route_info(form):
             act = str(p.get("action") or "").strip().lower()
             if act in UNSUPPORTED_ACTIONS:
                 unsupported.append(f"{p.get('who')}:{act}")
-            elif act in OBJECT_ANIM_ACTIONS:
-                interactions.append(f"{p.get('who')}:{act}")
+            elif act in TRANSITION_ACTIONS:
+                unsupported.append(f"{p.get('who')}:{act}:needs_then")
     then = form.get("then") if isinstance(form.get("then"), dict) else {}
     for p in then.get("people") or ():
         if isinstance(p, dict):
             act = str(p.get("action") or "").strip().lower()
             if act in UNSUPPORTED_ACTIONS:
                 unsupported.append(f"{p.get('who')}:{act}")
-            elif act in OBJECT_ANIM_ACTIONS:
+            elif act in TRANSITION_ACTIONS:
                 interactions.append(f"{p.get('who')}:{act}")
     for t in then.get("things") or ():
         if isinstance(t, dict):
@@ -1126,10 +1196,17 @@ class StageShot(motion.PhotoShot):
         return picture
 
 
-def shot(folder, scene, size, camera):
-    """The right player for a rendered scene."""
+def shot(folder, scene, size, camera, route=None):
+    """The right player for a rendered scene, guided by capability-aware `route_info()`."""
     info = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
-    return FilmShot(folder, info, scene["length"], size) if info.get("film") else StageShot(folder, scene, size, camera)
+    chosen = route or route_info(scene.get("stage"))
+    if info.get("film"):
+        player = FilmShot(folder, info, scene["length"], size)
+        player.route = {"mode": "full_3d", "reasons": chosen.get("reasons", ["film"])}
+        return player
+    player = StageShot(folder, scene, size, camera)
+    player.route = chosen
+    return player
 
 
 class FilmShot:

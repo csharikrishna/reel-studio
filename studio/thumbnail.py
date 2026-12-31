@@ -258,6 +258,40 @@ def _clean_source_candidates(timeline: list[dict] | None) -> list[tuple[Path, di
     return out
 
 
+def _fit_cover_preserving_aspect(img_bgr: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
+    """Resize/crop ``img_bgr`` to ``(target_w, target_h)`` WITHOUT stretching.
+
+    Centers the crop around detected faces when present, otherwise around center-upper
+    composition (preserving heads/eyes)."""
+    h, w = img_bgr.shape[:2]
+    if target_w <= 0 or target_h <= 0 or (w == target_w and h == target_h):
+        return img_bgr
+    src_aspect = w / float(max(h, 1))
+    dst_aspect = target_w / float(max(target_h, 1))
+    if abs(src_aspect - dst_aspect) <= 0.01:
+        interp = cv2.INTER_AREA if target_w < w else cv2.INTER_CUBIC
+        return cv2.resize(img_bgr, (target_w, target_h), interpolation=interp)
+    # Compute crop box matching dst_aspect inside the source image.
+    if src_aspect > dst_aspect:
+        crop_h = h
+        crop_w = max(1, int(round(h * dst_aspect)))
+    else:
+        crop_w = w
+        crop_h = max(1, int(round(w / dst_aspect)))
+    faces = _detect_faces(img_bgr)
+    if faces:
+        cx = sum(fx + fw * 0.5 for fx, _, fw, _ in faces) / len(faces)
+        cy = sum(fy + fh * 0.5 for _, fy, _, fh in faces) / len(faces)
+    else:
+        cx = w * 0.5
+        cy = h * 0.44
+    x0 = int(np.clip(round(cx - crop_w * 0.5), 0, max(w - crop_w, 0)))
+    y0 = int(np.clip(round(cy - crop_h * 0.5), 0, max(h - crop_h, 0)))
+    cropped = img_bgr[y0:y0 + crop_h, x0:x0 + crop_w]
+    interp = cv2.INTER_AREA if target_w < crop_w else cv2.INTER_CUBIC
+    return cv2.resize(cropped, (target_w, target_h), interpolation=interp)
+
+
 def select_best_frame(
     video_path: str | Path,
     plan: dict | None = None,
@@ -292,7 +326,7 @@ def select_best_frame(
                 if raw is None or raw.size == 0:
                     continue
                 if vid_w > 0 and vid_h > 0 and (raw.shape[1] != vid_w or raw.shape[0] != vid_h):
-                    frame = cv2.resize(raw, (vid_w, vid_h), interpolation=cv2.INTER_CUBIC)
+                    frame = _fit_cover_preserving_aspect(raw, vid_w, vid_h)
                 else:
                     frame = raw
                 start = float(scene.get("start") or 0.0)

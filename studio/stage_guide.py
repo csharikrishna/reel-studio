@@ -42,7 +42,7 @@ The pictures come from a 3D studio with clay figures. You do not describe a pict
 - "things": up to 4 objects without a part: "what": {_list(stage.offer(stage.THINGS, text))}. "at": {_list(stage.THING_SPOTS)}. Optional "colour", "on" (true or false for candle, diya, lamp, phone, laptop, tv, bulb, oven, cake), "size" (0.5 to 2). Never list an object in "things" when a character in the same scene already "holds" it.
 - "speaker", beside "say", not in the form: the player who speaks this line. What stands in quotation marks is said by them, the rest by the narrator: "say": "She said: “Eat. It is hot only once.”", "speaker": "ammamma". Without quotation marks the whole line is theirs. They get a voice of their own, and their mouth moves with it, so they must be in the picture. Use it for the two to four sentences that matter most.
 - "narrator_is", once beside "players": the player who tells the story, if it is one of them. When they also speak in a scene, it is the same voice.
-- "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds" or "on", "things" with a new "on". Use it in a third to half of all scenes.{_films()}
+- "then": what CHANGES in the middle of the scene, at the moment a word is spoken. This is where jokes and feelings happen: the face falls, the light goes out, the arms go up. "on": that word, copied exactly from "say". Then only what is different: "light", "people" with new "face", "pose", "look", "holds", "on", or "action" ({_list(stage.TRANSITION_ACTIONS)}; initial "people" only supports {_list(stage.INITIAL_ACTIONS)}), "things" with a new "on" or "state" (open/closed for {_list(stage.OPENABLE)}). Use it in a third to half of all scenes.{_films()}
 
 STAGING WELL
 - The picture tells what the words leave out. "She was fine." while she hides her face is a story. "She was sad." with a sad face is a caption.
@@ -124,6 +124,12 @@ def semantic_issues(scene, form, cast, number=1):
     if _PASS_VERB_RE.search(spoken_text):
         if len(people) < 2 and not any(p.get("enters") or p.get("leaves") for p in people):
             issues.append(f"Scene {number}: line describes handing/passing an object, but fewer than 2 characters are staged in the scene.")
+
+    # 6. Action placement check: transition actions belong inside `then.people`.
+    for p in people:
+        act = str(p.get("action") or "").strip().lower()
+        if act in stage.TRANSITION_ACTIONS:
+            issues.append(f"Scene {number}: {p.get('who', 'character')}: action {act!r} must be placed in \"then.people\", not initial \"people\".")
 
     return issues
 

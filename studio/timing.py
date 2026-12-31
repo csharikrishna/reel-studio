@@ -46,10 +46,13 @@ def speech_rate_report(word_timings, durations):
 
 
 def _is_protected_scene(index, total_scenes, scene):
-    """True for scenes that carry essential dramatic beats (hook, turn, climax, end)."""
+    """True for scenes that carry essential dramatic beats (hook, turn, climax, payoff, end)."""
     if index == 0 or index >= total_scenes - 2:
         return True
     if scene.get("required") or scene.get("plot_beat"):
+        return True
+    beat = str(scene.get("beat") or "").strip().lower()
+    if beat in ("hook", "turn", "climax", "answer", "last", "payoff"):
         return True
     if scene.get("effect") in ("hit", "silence", "riser", "punch"):
         return True
@@ -101,7 +104,8 @@ def reconcile_timing(
     transition = d["cut"] if n > 1 else 0.0
 
     speech_total = sum(durations)
-    original_total = lead + speech_total + sum(pauses) + sum(rests) + end_hold
+    trans_total = transition * max(n - 1, 0)
+    original_total = lead + speech_total + sum(pauses) + sum(rests) + end_hold + trans_total
     rate_info = speech_rate_report(word_timings, durations) if word_timings else []
 
     if not target_seconds or target_seconds <= 0 or n == 0:
@@ -130,7 +134,7 @@ def reconcile_timing(
     notes = []
 
     def current_total():
-        return lead + speech_total + sum(pauses) + sum(rests) + end_hold
+        return lead + speech_total + sum(pauses) + sum(rests) + end_hold + transition * max(n - 1, 0)
 
     # Check fast/slow speech rate hints.
     fast_scenes = [r["scene"] + 1 for r in rate_info if r["flag"] == "fast"]
@@ -324,12 +328,24 @@ def reconcile_timing(
 
 
 def apply_reconciliation(scenes, report):
-    """Return a shallow-copied list of scenes with reconciled ``pause`` values applied."""
+    """Return a shallow-copied list of scenes with reconciled pause, rest, end_hold, and transition values applied."""
+    if not isinstance(report, dict):
+        return [dict(s) for s in scenes]
     pauses = report.get("scene_pauses") or []
+    rests = report.get("scene_rests") or []
+    end_hold = report.get("end_hold")
+    transition = report.get("transition_seconds")
+    total = len(scenes)
     out = []
     for i, scene in enumerate(scenes):
         copy = dict(scene)
         if i < len(pauses):
             copy["pause"] = round(float(pauses[i]), 3)
+        if i < len(rests):
+            copy["rest"] = round(float(rests[i]), 3)
+        if i == total - 1 and end_hold is not None:
+            copy["end_hold"] = round(float(end_hold), 3)
+        if transition is not None and total > 1:
+            copy["transition"] = round(float(transition), 3)
         out.append(copy)
     return out

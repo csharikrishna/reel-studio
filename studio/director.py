@@ -819,14 +819,14 @@ def _fit_length(answer, c, tell=lambda t: None, cancelled=lambda: False):
         from . import timing as _timing
         pace = max(pace_of(c), 0.5)
         tempo = TEMPO[c["tempo"]]
-        approx_durs = [len(str(s.get("say") or "").split()) / pace + _pause(s.get("pause")) + tempo["lead"] + tempo["rest"] for s in fresh_scenes]
+        approx_durs = [len(str(s.get("say") or "").split()) / pace for s in fresh_scenes]
         rec = _timing.reconcile_timing(fresh_scenes, approx_durs, c["seconds"], tempo=c["tempo"])
         if isinstance(rec, dict):
             fresh_scenes = _timing.apply_reconciliation(fresh_scenes, rec)
             fresh["scenes"] = fresh_scenes
             reconciled = True
-    except (ImportError, TypeError, ValueError):
-        pass
+    except Exception as exc:
+        c.setdefault("granted", []).append(f"Pre-TTS timing estimate fallback: {exc}")
     if not reconciled:
         for idx, s in enumerate(fresh_scenes):
             p = _pause(s.get("pause"))
@@ -835,21 +835,30 @@ def _fit_length(answer, c, tell=lambda t: None, cancelled=lambda: False):
     est_after = _estimate_seconds(fresh, c)
     if est_after - c["seconds"] <= 4.0:
         return fresh
-    # Only ask to cut a middle scene if trimming optional pauses still leaves it > 4s over target.
+    # Identify genuinely unprotected middle scenes using the authoritative timing protection rule.
+    from . import timing as _timing
+    optional_indices = [
+        i + 1 for i, s in enumerate(fresh_scenes)
+        if 1 <= i <= len(fresh_scenes) - 2 and not _timing._is_protected_scene(i, len(fresh_scenes), s)
+    ]
+    if not optional_indices:
+        c.setdefault("granted", []).append(
+            f"Length conflict: estimated {est_after:.0f}s vs target {c['seconds']}s, but every scene is a protected story beat; kept all scenes intact."
+        )
+        return fresh
+    # Only ask to cut an optional middle scene if trimming optional pauses still leaves it > 4s over target.
     tell("Tightening one optional scene for length")
     prompt = (
         f"The story is about {est_after:.0f}s even after trimming optional pauses, and needs about {c['seconds']}s. "
-        f"If one middle scene (2 to {len(fresh_scenes) - 1}) is genuinely redundant, return {{\"cut\": N}}. "
+        f"If one of these optional middle scenes ({', '.join(map(str, optional_indices))}) is genuinely redundant, return {{\"cut\": N}}. "
         f"If EVERY scene is a necessary plot beat, return {{\"cut\": null}} so nothing essential is lost."
     )
     try:
         reply, _ = brains.ask("You tighten a short film without ever cutting a necessary plot beat. Answer JSON only.", prompt, (), tell, cancelled, need="cut", craft=False)
         cut_n = reply.get("cut")
-        if isinstance(cut_n, int) and 2 <= cut_n <= len(fresh_scenes) - 1:
-            beat = str(fresh_scenes[cut_n - 1].get("beat") or "").lower()
-            if beat not in ("hook", "turn", "climax", "answer", "last", "payoff"):
-                del fresh_scenes[cut_n - 1]
-                fresh["scenes"] = fresh_scenes
+        if isinstance(cut_n, int) and cut_n in optional_indices:
+            del fresh_scenes[cut_n - 1]
+            fresh["scenes"] = fresh_scenes
     except StudioError:
         return fresh
     return fresh
@@ -958,6 +967,17 @@ def _plan(answer, c, photos):
         stage.vary(plan)
         if c.get("series"):
             plan["series"] = serial.name_of(c["series"])
+        # Wire structured directing cards into scene camera choices where the writer left them "auto".
+        pkg = continuity.annotate_direction(plan)
+        for scene, card in zip(plan["scenes"], pkg["cards"]):
+            if scene.get("camera") in ("", "auto", None) and card.get("camera", {}).get("move") in CAMERAS:
+                scene["camera"] = card["camera"]["move"]
+        if pkg.get("issues"):
+            plan.setdefault("idea", {}).setdefault("notes", [])
+            for issue in pkg["issues"][:3]:
+                note = f"Continuity: {issue}"
+                if note not in plan["idea"]["notes"]:
+                    plan["idea"]["notes"].append(note)
     return plan
 
 
