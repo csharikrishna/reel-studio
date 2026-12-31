@@ -196,6 +196,7 @@ def prepare(idea, language="en", seconds=0, brand=None, photos=(), use="auto", c
 def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     """Ask the language model for the plan. Returns (plan, notes)."""
     context, request, images = prepared
+    brains.reset_counts()
     notes = []
     if not context["concept"] and len(context["idea"]) < 900:  # a long text usually is the story already
         try:
@@ -235,7 +236,10 @@ def direct(prepared, photos=(), tell=lambda t: None, cancelled=lambda: False):
     left = problems(answer, context)
     if context["auto"]:
         notes.append(f"The director chose about {context['seconds']} seconds for this story.")
-    return _plan(answer, context, photos), [f"Directed by {who}."] + notes + fact_notes + context.get("granted", []) + _claims(answer) + _remarks(left)
+    built_plan = _plan(answer, context, photos)
+    req_counts = brains.counts()
+    built_plan["idea"]["requests"] = req_counts
+    return built_plan, [f"Directed by {who}."] + notes + fact_notes + context.get("granted", []) + _claims(answer) + _remarks(left)
 
 
 def _fact_findings(checked):

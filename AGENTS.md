@@ -17,6 +17,7 @@ Reel Studio turns an idea, photos or both into a finished short video. One plan 
 | `build NAME "what it is"` | Builds a new object, or with `--kind place` a place, from a recipe of simple shapes. With a connected model it works alone. Without: `--request` prints the task, `--recipe FILE` takes your answer |
 | `series` | Series with regular characters. `series NAME` prints who they are and what happened, `series NAME --from projects/FOLDER` starts one |
 | `packs` | Business packs, and what to ask the owner first |
+| `share PROJECT` | Writes a compact `PROJECT-small.mp4` (540 wide, `libx264`, `crf 28`, `aac 96k`) for sending; leaves `video.mp4` intact |
 | `learn VIDEO --views N --rating 1..5 --drop-second S` | Saves retention results in `learning.json` (gitignored); `--summary` prints what the writer reads |
 | `check-plan plan.json` | Checks a 3D plan in seconds, without rendering. `--look` adds a small picture of every scene and checks face/prop visibility |
 | `sample --3d` | Makes the 3D sample, a clock that lost its job |

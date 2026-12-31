@@ -117,14 +117,17 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
         tell(f"{brain.name} is thinking ({model.split('/')[-1]})")
         last = not any(other.name not in lost for other, _ in line[number + 1:])
         started = time.monotonic()
+        _counts["attempts"] += 1
         try:
             answer = _chat(brain, model, system, user + (BLIND if images and not sees else ""), images if sees else (), cancelled, last, craft)
             if need not in answer:
                 raise ServiceError(f"{brain.name} gave an incomplete answer.", "incomplete")
+            _counts["ok"] += 1
             _record_health(brain.name, model, ok=True, latency_s=time.monotonic() - started)
             _daily_locked.discard(model)
             return answer, f"{brain.name}, {model}"
         except ServiceError as exc:
+            _counts["failed"] += 1
             safe_msg = _scrub(str(exc), brain.secret)
             problems.append(f"{model.split('/')[-1]}: {safe_msg}")
             wait = cooldown_for(exc)
@@ -144,6 +147,17 @@ def ask(system, user, images=(), tell=lambda text: None, cancelled=lambda: False
 _tired = {}
 _daily_locked = set()
 _health = {}
+_counts = {"ok": 0, "failed": 0, "attempts": 0}
+
+
+def reset_counts():
+    """Reset per-video LLM request counters."""
+    _counts.update(ok=0, failed=0, attempts=0)
+
+
+def counts():
+    """Return a copy of the current LLM request counters: {ok, failed, attempts}."""
+    return dict(_counts)
 
 
 def _scrub(text, secret=""):
@@ -218,6 +232,7 @@ def reset_health():
     _tired.clear()
     _daily_locked.clear()
     _health.clear()
+    reset_counts()
 
 
 def _chat(brain, model, system, user, images, cancelled, patient, craft=False):

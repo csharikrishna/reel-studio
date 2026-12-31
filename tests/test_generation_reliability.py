@@ -472,6 +472,22 @@ class TestLearningHelper(unittest.TestCase):
                 director.direct(prepared)
         self.assertLessEqual(len(calls), 8, f"Normal story used {len(calls)} requests (limit 8): {calls}")
 
+    def test_brains_tracks_request_counts_and_plan_stores_them(self):
+        brains.reset_health()
+        fake_brain = brains.Brain("Gemini", "https://example.test/v1", "SKEY", ("m1", "m2"))
+        fake_brain.offered = lambda timeout=20: ["m1", "m2"]
+        def flaky(brain, model, system, user, images, cancelled, patient, craft=False):
+            if model == "m1":
+                raise ServiceError("503", "busy")
+            return {"scenes": [{"say": "ok"}]}
+        with mock.patch.object(brains, "available", return_value=[fake_brain]), \
+             mock.patch.object(brains, "_chat", side_effect=flaky):
+            brains.ask("sys", "user")
+        c = brains.counts()
+        self.assertEqual(c["ok"], 1, c)
+        self.assertEqual(c["attempts"], 2, c)
+        self.assertEqual(c["failed"], 1, c)
+
 
 if __name__ == "__main__":
     unittest.main()

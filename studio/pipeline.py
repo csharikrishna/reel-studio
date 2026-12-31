@@ -235,11 +235,14 @@ def make(folder, tell=None, cancelled=None):
             clip = getattr(getattr(shot, "inner", shot), "clip", None)
             if clip is not None:
                 clip.store.close()
+    raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    req_counts = (raw.get("idea") or {}).get("requests") if isinstance(raw.get("idea"), dict) else None
     result = {
         "video": str(output), "cover": str(cover), "scenes": len(plan["scenes"]), "ai_clips": used_ai, "spent_usd": round(budget.spent, 2),
-        "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began), "check": facts, "problems": problems, "notes": notes,
+        "voice": plan["voice"] if speech or end_speech else "none", "took_seconds": round(time.monotonic() - began),
+        **({"requests": req_counts} if req_counts else {}),
+        "check": facts, "problems": problems, "notes": notes,
     }
-    raw = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
     if raw.get("series"):
         from . import series
         series.remember(raw["series"], raw)
