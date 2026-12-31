@@ -383,7 +383,8 @@ def form(raw, cast, where="stage"):
                     elif target_person not in people_by_name or target_person == who:
                         faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} must be another player in the scene.")
                         ok = False
-                    elif (cast.get(target_person) or {"type": target_person})["type"] not in PEOPLE:
+                    if (target_person in people_by_name and target_person != who
+                            and (cast.get(target_person) or {"type": target_person})["type"] not in PEOPLE):
                         faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} is non-human and cannot hold props.")
                         ok = False
                     if not prop:
