@@ -2,7 +2,7 @@
 
 This document explains why Reel Studio's 3D clay renders take **~5–7 minutes per 9-scene video** on an `NVIDIA GeForce GTX 1650` (`4.0 GB` VRAM) while using only **0.3–0.5 GB of VRAM**, what is already optimized, and a concrete ranked roadmap for speeding up rendering without losing visual quality.
 
-> **Status:** Reference & implementation plan. No engine changes have been applied from this document yet.
+> **Status:** Reference & merged PR #6 optimizations (covered by [`tests/test_render_opt.py`](../tests/test_render_opt.py)). Some sections below still describe the pre-PR #6 baseline measurements and optional future items (such as `EEVEE Next`).
 
 ---
 

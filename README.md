@@ -187,7 +187,7 @@ A 3D video is just a declarative JSON plan — no Blender GUI or manual keyframi
 - **Incremental caching:** Editing one scene only re-renders that scene.
 - **Zero keys needed for 3D:** Built-in offline storyteller voices and music work out of the box.
 
-13 additional complete story examples live in [`examples/`](examples/) — see [`examples/README.md`](examples/README.md).
+16 complete story examples live in [`examples/`](examples/) — see [`examples/README.md`](examples/README.md).
 
 ---
 
@@ -211,6 +211,7 @@ A 3D video is just a declarative JSON plan — no Blender GUI or manual keyframi
 | Microsoft Edge TTS | Telugu, Hindi, Tamil, English | Online (free) |
 | Gemini / Sarvam | Telugu, Hindi, Tamil, English | API key |
 | Maya 2 (self-hosted) | Telugu, Hindi, Tamil, English+ | Local server |
+| Indic Parler-TTS ([`scripts/indic_parler_server.py`](scripts/indic_parler_server.py)) | Telugu, Hindi, Tamil, English | Local server (optional) |
 
 Native scripts and Romanized captions (`letters: "roman"`) are both supported using bundled Anek fonts.
 
@@ -221,11 +222,13 @@ Native scripts and Romanized captions (`letters: "roman"`) are both supported us
 | Guide | What it covers |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Pipeline diagram, directory layout, CLI reference, logs & troubleshooting |
+| [`docs/architecture/SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) | Architecture map: module boundaries, data flow, dependency rules & ADRs |
+| [`docs/TESTING.md`](docs/TESTING.md) | How to run unit, Blender, and architecture guardrail tests |
 | [`docs/3D-ASSETS.md`](docs/3D-ASSETS.md) | Importing `.glb`/`.gltf`/`.obj`/`.fbx` CC0 & AI-generated 3D assets + OpenRouter setup |
 | [`3D-GUIDE.md`](3D-GUIDE.md) | Complete manual for writing 3D stories and building new Blender parts |
 | [`AGENTS.md`](AGENTS.md) | Command and plan schema reference for coding assistants |
 | [`GET-STARTED.md`](GET-STARTED.md) | End-to-end prompt for creating your first original 3D reel |
-| [`examples/README.md`](examples/README.md) | Guide to all 13 bundled example stories |
+| [`examples/README.md`](examples/README.md) | Guide to all 16 bundled example stories |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to add new 3D parts, stories, fixes, and pull requests |
 | [`LICENSES.md`](LICENSES.md) | Licensing for Reel Studio code, Blender (`bpy`), fonts, and optional AI models |
 
@@ -267,4 +270,4 @@ See [LICENSE](LICENSE) and [LICENSES.md](LICENSES.md) for full details.
 
 - Reel Studio's core code, sample photos, and generated music/SFX are licensed under the **MIT License**.
 - Files in `studio/blender/` and `parts/` use Blender's Python API (`bpy`) and should be redistributed under **GPL 3.0** or a compatible license. Rendered videos belong entirely to you.
-- Bundled fonts (Anek family) are under the SIL Open Font License ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)), `photo-enlarger.onnx` (Real-ESRGAN) is BSD 3-Clause ([`assets/models/photo-enlarger-LICENSE.txt`](assets/models/photo-enlarger-LICENSE.txt)), and the 4 CC0 3D models in `assets/3d/` are from [Poly Haven](https://polyhaven.com).
+- Bundled fonts (Anek family) are under the SIL Open Font License ([`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)), `photo-enlarger.onnx` (Real-ESRGAN) is BSD 3-Clause ([`assets/models/photo-enlarger-LICENSE.txt`](assets/models/photo-enlarger-LICENSE.txt)), and the 11 CC0 3D models in `assets/3d/` are from [Poly Haven](https://polyhaven.com) (4) and [Kenney](https://kenney.nl) (7).
