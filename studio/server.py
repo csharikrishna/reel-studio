@@ -78,6 +78,11 @@ class Studio:
 
     def _enqueue(self, kind, label, make_work, project=None):
         with self.lock:
+            # Resolve project-backed jobs under the same lock as delete_project().
+            # Either enqueue wins and deletion is refused, or deletion wins and this
+            # lookup rejects the job instead of queuing work for a deleted directory.
+            if project is not None:
+                projects.find(project)
             same = next((j for j in self.jobs if j["kind"] == kind and project and j["project"] == project and j["state"] in ("waiting", "running")), None)
             if same:
                 return same["id"]

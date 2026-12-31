@@ -3,6 +3,7 @@ import http.client
 import json
 import sys
 import threading
+import tempfile
 import unittest
 from email.message import Message
 from pathlib import Path
@@ -251,6 +252,58 @@ class TestStudioJobsSafety(unittest.TestCase):
         self.assertEqual(sorted(ran), list(range(19)), f"Expected all 19 jobs to execute, got {len(ran)}")
         finished = [j for j in st2.jobs_snapshot() if j["state"] == "done"]
         self.assertLessEqual(len(finished), 12)
+
+    def test_delete_and_enqueue_are_serialized_for_project(self):
+        # Both operations share Studio.lock. The winner determines the only valid outcome:
+        # enqueue wins -> delete is refused; delete wins -> enqueue sees no project.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "project-a"
+            folder.mkdir()
+            project = folder.name
+            st = _make_studio_stub()
+            start = threading.Barrier(3)
+            outcomes = {}
+
+            def find_project(name):
+                if name != project or not folder.is_dir():
+                    raise StudioError("Project no longer exists.")
+                return folder
+
+            def enqueue():
+                start.wait(timeout=5)
+                try:
+                    job_id = st.add("video", "queued", lambda tell, stopped: None, project=project)
+                    outcomes["enqueue"] = ("accepted", job_id)
+                except StudioError:
+                    outcomes["enqueue"] = ("rejected", None)
+
+            def delete():
+                start.wait(timeout=5)
+                try:
+                    st.delete_project(project)
+                    outcomes["delete"] = "deleted"
+                except StudioError:
+                    outcomes["delete"] = "blocked"
+
+            with mock.patch.object(server.projects, "find", side_effect=find_project):
+                threads = [threading.Thread(target=enqueue), threading.Thread(target=delete)]
+                for thread in threads:
+                    thread.start()
+                start.wait(timeout=5)
+                for thread in threads:
+                    thread.join(timeout=5)
+                    self.assertFalse(thread.is_alive(), "delete/enqueue race thread did not finish")
+
+            self.assertIn(outcomes["delete"], ("deleted", "blocked"))
+            self.assertIn(outcomes["enqueue"][0], ("accepted", "rejected"))
+            if outcomes["delete"] == "deleted":
+                self.assertEqual(outcomes["enqueue"][0], "rejected")
+                self.assertFalse(folder.exists())
+                self.assertEqual(st.jobs_snapshot(), [])
+            else:
+                self.assertEqual(outcomes["enqueue"][0], "accepted")
+                self.assertTrue(folder.is_dir())
+                self.assertTrue(st.has_running_job(project))
 
     def test_delete_endpoint_blocks_running_job_under_lock(self):
         st = _make_studio_stub()

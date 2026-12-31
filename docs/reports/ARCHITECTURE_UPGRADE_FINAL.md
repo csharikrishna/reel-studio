@@ -83,7 +83,7 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 |---|---:|---|
 | `runtime\env\Scripts\python.exe -m compileall -q studio parts scripts` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\basics.py` | `0` | PASS (53 checks) |
-| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**15/15**, incl. 9 fixture tests, class-body import, undefined ref links) |
+| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**15/15**, incl. class-body imports and full/collapsed/shortcut reference-link fixtures) |
 | `runtime\env\Scripts\python.exe tests\test_blender_interactions.py` | `0` | SKIP (`bpy` not in app venv) |
 | `runtime\env\Scripts\python.exe tests\test_cast_and_direction.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_extraction_compatibility.py` | `0` | PASS (12 tests, 1 `bpy` test run under Blender below) |
@@ -93,7 +93,7 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 | `runtime\env\Scripts\python.exe tests\test_generation_reliability.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_remediation.py` | `0` | PASS (**94/94**) |
 | `runtime\env\Scripts\python.exe tests\test_render_opt.py` | `0` | PASS |
-| `runtime\env\Scripts\python.exe tests\test_server_safety.py` | `0` | PASS (**9/9**, incl. waiting-job delete block, pruning preserves pending jobs, 5000-digit `Content-Length`) |
+| `runtime\env\Scripts\python.exe tests\test_server_safety.py` | `0` | PASS (**10/10**, incl. atomic delete/enqueue exclusion, waiting-job delete block, pending-job-safe pruning, 5000-digit `Content-Length`) |
 | `runtime\env\Scripts\python.exe tests\test_story_quality.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_timing.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_voice_continuity.py` | `0` | PASS |

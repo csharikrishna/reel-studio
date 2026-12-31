@@ -39,7 +39,7 @@ On macOS / Linux, replace `runtime\env\Scripts\python.exe` with `runtime/env/bin
 | `tests/test_timing.py` | Duration target checks and audio true-peak clamping | No |
 | `tests/test_remediation.py` | Regression tests for Film Intelligence remediation (P0–P3) | No |
 | `tests/test_render_opt.py` | Render-opt settings, actor-patch reuse, parallel/engine wiring | No |
-| `tests/test_server_safety.py` | `Studio.jobs` thread-safety, queue pruning, delete-blocking, strict HTTP `Content-Length` | No |
+| `tests/test_server_safety.py` | `Studio.jobs` thread-safety, pending-job pruning, atomic delete/enqueue exclusion, strict HTTP `Content-Length` | No |
 | `tests/test_extraction_compatibility.py` | Baseline symbol parity, `FAREWELL` regex, mock seams, `timing`/`stories`/`stage_guide` contracts | Partial (`Scene` parity runs under Blender) |
 | `tests/test_framing.py` | Multi-person visibility, title safe band, continuity, quality settings | Partial (runs `bpy` checks under Blender) |
 | `tests/test_blender_interactions.py` | Real headless Blender prop interactions, ownership, mixed `then` transitions | Yes (`SKIP` + exit 0 without `bpy`) |
