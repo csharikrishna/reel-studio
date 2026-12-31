@@ -287,6 +287,13 @@ def test_non_human_prop_custody_rejected():
         raised_pass = True
     check("pass to non-human robot raises ValueError", raised_pass)
 
+    raised_inferred_pass = False
+    try:
+        sc._interaction_specs({"people": [{"who": "raju", "action": "pass", "target": "cup"}]}, {})
+    except ValueError as exc:
+        raised_inferred_pass = "non-human" in str(exc).lower()
+    check("auto-inferred pass to robot raises ValueError", raised_inferred_pass)
+
     raised_pick = False
     try:
         sc._interaction_specs({"people": [{"who": "bot", "action": "pick_up", "target": "cup"}]}, {})
