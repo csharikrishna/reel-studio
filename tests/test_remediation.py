@@ -283,9 +283,9 @@ def test_voice_provider_performance_and_identity():
         def fake_server_line(text, language, cancelled, instructions=None, speed=None):
             server_calls.append((text, instructions, speed))
             return b"FAKE"
-        with mock.patch("studio.voice.map_performance", side_effect=lambda *a, **kw: next(mapped_controls)), \\
-             mock.patch("studio.voice.cloud.server_speech", side_effect=fake_server_line), \\
-             mock.patch("studio.voice._decode", return_value=server_wav), \\
+        with mock.patch("studio.voice.map_performance", side_effect=lambda *a, **kw: next(mapped_controls)), \
+             mock.patch("studio.voice.cloud.server_speech", side_effect=fake_server_line), \
+             mock.patch("studio.voice._decode", return_value=server_wav), \
              mock.patch("studio.voice.settings", return_value={"speech_url": "http://localhost:8000/v1", "speech_voice": "Ahana"}):
             voice._together(
                 ["Open the door.", "Get down!", "It is safe now."],
