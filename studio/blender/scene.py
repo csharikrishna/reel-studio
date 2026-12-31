@@ -1031,7 +1031,8 @@ class Scene:
         """Prepare deterministic prop-transform specs for drop, pick_up, put_down, and pass actions.
 
         Enforces strict ownership (only the holder may drop, put_down, or pass a prop),
-        rejects conflicting multiple actions on the same prop, and raises ValueError on invalid targets."""
+        rejects conflicting multiple actions on the same prop, and raises ValueError on invalid targets.
+        The complete batch is validated before any prop is detached from its current parent."""
         specs = []
         touched = {}
         for change in then.get("people") or []:
@@ -1068,7 +1069,6 @@ class Scene:
                     obj = next((p for p in self.props if p.name == prop_name), None)
                 if obj is None:
                     raise ValueError(f"{who}: action {action!r} target prop {prop_name!r} was not found in scene or held objects.")
-            # Validate receiver BEFORE detaching obj from its current parent so failed specs leave the scene untouched.
             receiver = None
             if action == "pass":
                 target_name = str(change.get("to") or "").strip().lower()
@@ -1086,9 +1086,6 @@ class Scene:
             touched[prop_name] = (who, action)
             bpy.context.view_layer.update()
             start = obj.handle.matrix_world.translation.copy()
-            # Detach from parent while preserving world transform so interpolation is smooth.
-            obj.handle.parent = None
-            obj.handle.location = start
             if action == "drop":
                 end = Vector((start.x, start.y, self.ground))
                 arc = 0.0
@@ -1100,12 +1097,16 @@ class Scene:
             elif action == "pick_up":
                 end = self._anchor_world(actor, "hold_two_hand")
                 arc = 0.18
-            elif action == "pass":
+            else:  # pass
                 end = self._anchor_world(receiver, "hold_two_hand")
                 arc = 0.32
-            else:
-                continue
             specs.append({"action": action, "prop": prop_name, "actor": actor, "prev_owner": prev_owner, "receiver": receiver, "obj": obj, "start": start, "end": end, "arc": arc})
+
+        # All requested interactions are now known to be valid. Only now mutate Blender parenting.
+        for spec in specs:
+            obj = spec["obj"]
+            obj.handle.parent = None
+            obj.handle.location = spec["start"]
         return specs
 
     @staticmethod
