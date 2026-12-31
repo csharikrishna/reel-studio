@@ -272,6 +272,32 @@ def test_mixed_multi_interaction_full_change():
     check("book passed from amma to raju", own.get("held", {}).get("raju") == ["book"] and "amma" not in own.get("held", {}), str(own))
 
 
+def test_non_human_prop_custody_rejected():
+    print("[9] non-human actor (robot) rejected for pick_up and pass receiver")
+    robot_cast = {"raju": {"type": "boy", "colour": "blue"}, "bot": {"type": "robot", "colour": "teal"}}
+    sc = bscene.Scene({
+        "place": "living", "time": "day", "light": "natural", "shot": "medium",
+        "people": [{"who": "raju", "at": "left", "pose": "hold", "holds": "cup"}, {"who": "bot", "at": "right"}],
+        "things": [],
+    }, robot_cast, 360, 640)
+    raised_pass = False
+    try:
+        sc._interaction_specs({"people": [{"who": "raju", "action": "pass", "target": "cup", "to": "bot"}]}, {})
+    except ValueError:
+        raised_pass = True
+    check("pass to non-human robot raises ValueError", raised_pass)
+
+    raised_pick = False
+    try:
+        sc._interaction_specs({"people": [{"who": "bot", "action": "pick_up", "target": "cup"}]}, {})
+    except ValueError:
+        raised_pick = True
+    check("non-human robot pick_up raises ValueError", raised_pick)
+    # Custody of cup must remain strictly with raju.
+    sc._assert_ownership_invariant([sc.names["raju"].held["cup"]])
+    check("cup remains owned by raju after rejected robot actions", "cup" in sc.names["raju"].held)
+
+
 def main():
     test_drop_ownership()
     test_put_down_table()
@@ -281,6 +307,7 @@ def main():
     test_sit_stand_and_missing_target_error()
     test_adversarial_ownership_and_conflicts()
     test_mixed_multi_interaction_full_change()
+    test_non_human_prop_custody_rejected()
     print(f"\nALL {passed} BLENDER INTERACTION TESTS PASSED.")
 
 

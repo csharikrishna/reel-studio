@@ -1,7 +1,13 @@
 """Lightweight directing cards and cross-scene continuity tracker between story and renderer.
 
 All helpers are pure Python, deterministic, and backward-compatible: they never mutate a plan
-or add unknown keys to `plan.json` (so `plan.check()` always passes)."""
+or add unknown keys to `plan.json` (so `plan.check()` always passes).
+
+Integration status:
+- Consumed by `director._plan()` / `pipeline.make()`: `camera.move` (when scene camera is "auto"),
+  and `check_continuity()` warnings.
+- Advisory metadata (for QA/reports, not directly applied to Blender yet): `dramatic_purpose`,
+  `emotional_state`, `physical_acting`, `spatial_relationships`, `lighting.emphasis`, and `transition`."""
 import copy
 
 # Default cinematic purpose for common story beats.

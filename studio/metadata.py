@@ -409,15 +409,23 @@ def _grounded_terms(plan: dict, deterministic_tags: list[str], deterministic_kw:
 
 
 def _is_grounded(phrase: str, grounded: set[str]) -> bool:
-    """True when at least one meaningful token in `phrase` matches the source story evidence."""
-    norm = _normalize_tag(phrase)
-    if norm in grounded:
-        return True
+    """Strict token-level grounding: every meaningful token in `phrase` must match the story evidence.
+
+    Rejects mixed grounded/ungrounded compound phrases such as 'quantum tea' or 'crypto chai'."""
     tokens = _extract_tokens(phrase)
-    if any(t in grounded or _normalize_tag(t) in grounded for t in tokens):
-        return True
-    # Allow compound hashtags composed from grounded tokens (e.g. "chaistall", "shortfilm" handled below).
-    return any(len(g) >= 3 and g in norm for g in grounded if norm)
+    if not tokens:
+        norm = _normalize_tag(phrase)
+        return bool(norm and norm in grounded)
+    return all(t in grounded or _normalize_tag(t) in grounded for t in tokens)
+
+
+def _text_is_grounded(text: str, grounded: set[str]) -> bool:
+    """Verify enhanced free-form text (title/hook/description) stays anchored in the story."""
+    tokens = _extract_tokens(text)
+    if not tokens:
+        return False
+    hits = sum(1 for t in tokens if t in grounded or _normalize_tag(t) in grounded)
+    return hits >= 1 and (hits / len(tokens)) >= 0.25
 
 
 def build_metadata(
@@ -478,7 +486,7 @@ def build_metadata(
             if isinstance(enhanced, dict):
                 for key in ("title", "hook", "description", "long_description"):
                     val = _strip_fluff(_clean_text(enhanced.get(key)))
-                    if val:
+                    if val and _text_is_grounded(val, grounded):
                         metadata[key] = val
                 if isinstance(enhanced.get("hashtags"), list):
                     clean_tags: list[str] = []

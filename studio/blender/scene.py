@@ -833,9 +833,10 @@ class Scene:
                     seen.add(id(obj))
         return found
 
-    def _assert_ownership_invariant(self):
+    def _assert_ownership_invariant(self, expected_objs=()):
         """Verify every physical prop instance has exactly one authoritative state:
-        either held by exactly one actor OR detached in self.props, never both."""
+        either held by exactly one actor OR detached in self.props, never both,
+        and never orphaned if listed in `expected_objs`."""
         seen_ids = {}
         for actor in self.actors:
             if not actor.person:
@@ -852,6 +853,9 @@ class Scene:
             if oid in seen_ids:
                 raise AssertionError(f"Ownership invariant violated: {obj.name!r} is both {seen_ids[oid]} and in scene.props.")
             seen_ids[oid] = f"prop:{obj.name}"
+        for obj in expected_objs:
+            if id(obj) not in seen_ids:
+                raise AssertionError(f"Ownership invariant violated: prop {obj.name!r} lost custody (neither held nor in scene.props).")
 
     def _finalize_interaction(self, spec, later):
         """Apply authoritative final parenting, ownership, and actor state after an interaction completes."""
@@ -962,7 +966,7 @@ class Scene:
                     a.apply(again_later[a.name])
             for p in again._find_openable_props(prop_states):
                 p.set_state(prop_states[p.name])
-            again._assert_ownership_invariant()
+            again._assert_ownership_invariant([s["obj"] for s in again_interactions])
             again.scene.view_settings.exposure = prev_exposure
             again.expose(folder, limit=2)
             again._shoot(folder / "then.png", samples)
@@ -1000,7 +1004,7 @@ class Scene:
         for spec in interactions:
             self._step_interaction(spec, 1.0, 1.0)
             self._finalize_interaction(spec, later)
-        self._assert_ownership_invariant()
+        self._assert_ownership_invariant([s["obj"] for s in interactions])
         out["ownership"] = self.ownership()
         tell()
         for number, actor in enumerate(self.actors):
@@ -1036,6 +1040,8 @@ class Scene:
             actor = self.names.get(who)
             if not actor or action not in ("drop", "pick_up", "put_down", "pass"):
                 continue
+            if not actor.person:
+                raise ValueError(f"{who} ({actor.kind}): non-human actors cannot hold or manipulate props ({action!r}).")
             prop_name = str(change.get("target") or change.get("holds") or actor.form.get("holds") or "").strip().lower()
             if not prop_name:
                 raise ValueError(f"{who}: action {action!r} requires an exact prop in 'holds' or 'target'.")
@@ -1062,13 +1068,27 @@ class Scene:
                     obj = next((p for p in self.props if p.name == prop_name), None)
                 if obj is None:
                     raise ValueError(f"{who}: action {action!r} target prop {prop_name!r} was not found in scene or held objects.")
+            # Validate receiver BEFORE detaching obj from its current parent so failed specs leave the scene untouched.
+            receiver = None
+            if action == "pass":
+                target_name = str(change.get("to") or "").strip().lower()
+                if target_name:
+                    receiver = self.names.get(target_name)
+                    if receiver is None or receiver is actor:
+                        raise ValueError(f"{who}: action 'pass' receiver {target_name!r} is not another player in the scene.")
+                else:
+                    others = [a for a in self.actors if a is not actor]
+                    if len(others) != 1:
+                        raise ValueError(f"{who}: action 'pass' requires 'to' when there are {len(self.actors)} players in the scene.")
+                    receiver = others[0]
+                if not receiver.person:
+                    raise ValueError(f"{who}: action 'pass' receiver {receiver.name!r} ({receiver.kind}) is non-human and cannot hold props.")
             touched[prop_name] = (who, action)
             bpy.context.view_layer.update()
             start = obj.handle.matrix_world.translation.copy()
             # Detach from parent while preserving world transform so interpolation is smooth.
             obj.handle.parent = None
             obj.handle.location = start
-            receiver = None
             if action == "drop":
                 end = Vector((start.x, start.y, self.ground))
                 arc = 0.0
@@ -1081,16 +1101,6 @@ class Scene:
                 end = self._anchor_world(actor, "hold_two_hand")
                 arc = 0.18
             elif action == "pass":
-                target_name = str(change.get("to") or "").strip().lower()
-                if target_name:
-                    receiver = self.names.get(target_name)
-                    if receiver is None or receiver is actor:
-                        raise ValueError(f"{who}: action 'pass' receiver {target_name!r} is not another player in the scene.")
-                else:
-                    others = [a for a in self.actors if a is not actor]
-                    if len(others) != 1:
-                        raise ValueError(f"{who}: action 'pass' requires 'to' when there are {len(self.actors)} players in the scene.")
-                    receiver = others[0]
                 end = self._anchor_world(receiver, "hold_two_hand")
                 arc = 0.32
             else:

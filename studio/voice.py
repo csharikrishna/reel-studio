@@ -582,10 +582,22 @@ def _together(lines, voice, language, style, cache, acting, tempo, cancelled):
         missing = [i for i, k in enumerate(keys) if not k.is_file()]
         # After a small edit only the changed lines are spoken again. A new script is read in one go.
         batch = missing if len(missing) <= len(lines) // 2 else list(range(len(lines)))
-        whole = _request([said[i] for i in batch], voice, language, tempo, cancelled)
-        parts = split(whole, [lines[i] for i in batch])
-        if parts is None:  # the pauses were not clear: one request for each line is slower but certain
+        # Preserve distinct per-line acting for Sarvam/server providers (which only accept one pace/instructions per call).
+        distinct_controls = False
+        if who in ("sarvam", "server") and len(batch) > 1:
+            sigs = set()
+            for i in batch:
+                ctrl = said[i][1]
+                if isinstance(ctrl, dict):
+                    sigs.add((ctrl.get("pace"), ctrl.get("speed"), ctrl.get("instructions")))
+            distinct_controls = len(sigs) > 1
+        if distinct_controls:
             parts = [_request([said[i]], voice, language, tempo, cancelled) for i in batch]
+        else:
+            whole = _request([said[i] for i in batch], voice, language, tempo, cancelled)
+            parts = split(whole, [lines[i] for i in batch])
+            if parts is None:  # the pauses were not clear: one request for each line is slower but certain
+                parts = [_request([said[i]], voice, language, tempo, cancelled) for i in batch]
         level = np.sqrt(np.mean(np.concatenate(parts) ** 2)) or 1
         for i, part in zip(batch, parts):
             audio = (part * min(0.1 / level, 6)).astype(np.float32)

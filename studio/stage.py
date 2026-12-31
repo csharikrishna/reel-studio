@@ -342,6 +342,8 @@ def form(raw, cast, where="stage"):
                 continue
             who = one["who"]
             base_p = people_by_name.get(who, {})
+            actor_kind = (cast.get(who) or {"type": who})["type"]
+            actor_is_human = actor_kind in PEOPLE
             if phase_name == "people" and act in TRANSITION_ACTIONS:
                 faults.append(f"{where}: {who}: action {act!r} requires a \"then\" transition (initial people only support: {', '.join(INITIAL_ACTIONS)}).")
                 one.pop("action", None)
@@ -349,7 +351,10 @@ def form(raw, cast, where="stage"):
                 continue
             prop = str(one.get("target") or one.get("holds") or base_p.get("holds") or "").strip().lower()
             ok = True
-            if act == "hold":
+            if act in ("hold", "pick_up", "put_down", "drop", "pass") and not actor_is_human:
+                faults.append(f"{where}: {who} ({actor_kind}): non-human actors cannot hold or manipulate props ({act!r}).")
+                ok = False
+            elif act == "hold":
                 if not prop:
                     faults.append(f"{where}: {who}: action \"hold\" requires a prop in \"holds\" or \"target\".")
                     ok = False
@@ -377,6 +382,9 @@ def form(raw, cast, where="stage"):
                             ok = False
                     elif target_person not in people_by_name or target_person == who:
                         faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} must be another player in the scene.")
+                        ok = False
+                    elif (cast.get(target_person) or {"type": target_person})["type"] not in PEOPLE:
+                        faults.append(f"{where}: {who}: action \"pass\" receiver {target_person!r} is non-human and cannot hold props.")
                         ok = False
                     if not prop:
                         faults.append(f"{where}: {who}: action \"pass\" requires an exact prop in \"holds\" or \"target\".")
@@ -468,12 +476,14 @@ def asset_capabilities(name):
 
 
 def route_info(form):
-    """Capability-aware rendering route metadata for a stage form.
+    """Capability classification metadata for a stage form within the unified Blender+2.5D pipeline.
 
-    Returns {"mode": "hybrid_still"|"object_anim"|"full_3d", "reasons": [...], "interactions": [...], "unsupported": [...]}.
-    - "hybrid_still": fast parallax still + blink/talk/expression/pose patches.
-    - "object_anim": simple physical prop transforms/states (open/close/drop/pick_up/put_down/pass/light switch).
-    - "full_3d": genuine full-body walking/running sequences or custom film parts.
+    Note: Reel Studio uses two player implementations (`FilmShot` for custom 12 fps film sequences,
+    and `StageShot` for parallax stills, interaction/state `then` patches, and 12 fps walk frames).
+    `mode` classifies the required stage capability:
+    - "hybrid_still": `StageShot` parallax still + blink/talk/expression/pose patches.
+    - "object_anim": `StageShot` with physical prop/state `then` transition patches.
+    - "full_3d": `FilmShot` (custom film) or `StageShot` with 12 fps walking/running entry/exit frames.
     """
     form = form if isinstance(form, dict) else {}
     reasons, interactions, unsupported = [], [], []
@@ -1227,7 +1237,9 @@ class StageShot(motion.PhotoShot):
 
 
 def shot(folder, scene, size, camera, route=None):
-    """The right player for a rendered scene, guided by capability-aware `route_info()`."""
+    """Select `FilmShot` (for custom 12 fps film parts) or `StageShot` (for parallax, interactions, and walks).
+
+    Attaches the `route_info()` capability classification on `.route`."""
     info = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
     chosen = route or route_info(scene.get("stage"))
     if info.get("film"):

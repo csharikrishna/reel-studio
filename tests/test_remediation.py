@@ -127,6 +127,22 @@ def test_action_contract_and_validation():
         }, CAST)
         check(f"non-owner {act} with holds bypass rejected", any("cannot" in f or "own" in f or "hold" in f for f in faults), f"faults={faults}")
 
+    # Non-human actor (robot) rejected for pick_up and pass receiver in stage.form().
+    robot_cast = {**CAST, "bot": {"type": "robot", "colour": "teal"}}
+    _, faults_bot_pick = stage.form({
+        "place": "living",
+        "people": [{"who": "bot"}],
+        "things": [{"what": "cup", "at": "table"}],
+        "then": {"on": "now", "people": [{"who": "bot", "action": "pick_up", "target": "cup"}]},
+    }, robot_cast)
+    check("non-human pick_up rejected in stage.form", any("non-human" in f.lower() for f in faults_bot_pick), f"faults={faults_bot_pick}")
+    _, faults_bot_pass = stage.form({
+        "place": "living",
+        "people": [{"who": "raju", "holds": "cup"}, {"who": "bot"}],
+        "then": {"on": "now", "people": [{"who": "raju", "action": "pass", "target": "cup", "to": "bot"}]},
+    }, robot_cast)
+    check("pass to non-human receiver rejected in stage.form", any("non-human" in f.lower() for f in faults_bot_pass), f"faults={faults_bot_pass}")
+
     # Conflicting two actions on the same prop in one `then` block rejected.
     _, faults = stage.form({
         "place": "living",
@@ -258,6 +274,22 @@ def test_voice_provider_performance_and_identity():
             padded = voice._together(["Wait…"], "sarvam:anushka", "en", "", cache2, ["sad whisper"], "natural", lambda: False)
         check("sarvam pause_after pads audio length client-side", len(padded[0][0]) > len(base_wav), f"{len(padded[0][0])} vs {len(base_wav)}")
 
+    # Contrasting Sarvam lines must NOT be averaged into one batched pace.
+    with tempfile.TemporaryDirectory() as tmp_c:
+        cache_c = Path(tmp_c)
+        c_calls = []
+        base_wav = np.full(int(0.5 * RATE), 0.1, dtype=np.float32)
+        with mock.patch("studio.voice.cloud.sarvam_speech", side_effect=lambda text, n, l, pace, c: c_calls.append((text, pace)) or b"FAKE"), \
+             mock.patch("studio.voice._decode", return_value=base_wav):
+            voice._together(
+                ["Listen closely.", "Stop right now.", "Everything is fine."],
+                "sarvam:anushka", "en", "", cache_c,
+                ["whisper sadly", "shout angrily fast", "calm neutral"],
+                "natural", lambda: False,
+            )
+        check("contrasting Sarvam lines sent individually (3 calls)", len(c_calls) == 3, str(c_calls))
+        check("contrasting Sarvam lines keep distinct paces", len({p for _, p in c_calls}) == 3, str(c_calls))
+
     # Series voice persistence across episodes (without leaking into unrelated series).
     with tempfile.TemporaryDirectory() as tmp3:
         orig_home = series_mod.HOME
@@ -290,19 +322,23 @@ def test_metadata_enhancer_filtering_and_logging():
     print("[7] Metadata enhancer spam filtering & error logging")
     plan = {"title": "The Chai Wallah", "language": "en", "idea": {"text": "A warm tea stall story", "genre": ["drama"]}, "scenes": [{"say": "He poured hot tea."}]}
 
-    # Spam/trending/duplicate AND ungrounded tags must be stripped.
+    # Spam/trending/duplicate AND ungrounded / mixed-compound tags and ungrounded title/hook/desc must be stripped.
     m = meta_mod.build_metadata(
         plan,
         enhancer=lambda draft, p: {
-            "title": "The Chai Wallah",
+            "title": "Mars Rocket Launch Secrets",
+            "hook": "Astronauts discover alien gold.",
+            "description": "Unrelated sci-fi story about rockets and planets.",
             "hashtags": ["#viral", "#trendingnow", "#tea", "#tea", "#quantum", "#crypto", "#fyp"],
-            "keywords": ["trending", "chai", "chai", "quantum physics", "x" * 60, "warm story"],
+            "keywords": ["trending", "chai", "chai", "quantum tea", "crypto chai", "quantum physics", "x" * 60, "warm story"],
         },
     )
     check("enhancer spam hashtags stripped", not ({"viral", "trendingnow", "fyp"} & set(m["hashtags"])), str(m["hashtags"]))
     check("enhancer ungrounded hashtags stripped", not ({"quantum", "crypto"} & set(m["hashtags"])), str(m["hashtags"]))
     check("enhancer duplicate hashtags removed", m["hashtags"].count("tea") == 1, str(m["hashtags"]))
+    check("enhancer mixed grounded/ungrounded compounds stripped", "quantum tea" not in m["keywords"] and "crypto chai" not in m["keywords"], str(m["keywords"]))
     check("enhancer spam/long/ungrounded keywords stripped", "trending" not in m["keywords"] and "quantum physics" not in m["keywords"] and all(len(k) <= 40 for k in m["keywords"]), str(m["keywords"]))
+    check("enhancer ungrounded title/hook/description rejected", m["title"] == "The Chai Wallah" and "alien" not in m["hook"].lower() and "rockets" not in m["description"].lower(), str(m))
 
     # Exception falls back cleanly and logs a warning.
     with mock.patch.object(meta_mod.logger, "warning") as warn_mock:
