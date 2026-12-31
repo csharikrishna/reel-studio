@@ -236,13 +236,35 @@ def _candidate_timestamps(duration: float, timeline: list[dict] | None, plan: di
     return candidates
 
 
+def _clean_source_candidates(timeline: list[dict] | None) -> list[tuple[Path, dict]]:
+    """Collect caption-free source images (3D base.png / media) from timeline entries."""
+    out: list[tuple[Path, dict]] = []
+    if not timeline:
+        return out
+    for entry in timeline:
+        if not isinstance(entry, dict) or entry.get("end"):
+            continue
+        stage_folder = entry.get("stage_folder")
+        if stage_folder:
+            base = Path(stage_folder) / "base.png"
+            if base.is_file():
+                out.append((base, entry))
+                continue
+        media = entry.get("media")
+        if media:
+            p = Path(media)
+            if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                out.append((p, entry))
+    return out
+
+
 def select_best_frame(
     video_path: str | Path,
     plan: dict | None = None,
     timeline: list[dict] | None = None,
     samples: int = 16,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Decode candidate frames from ``video_path`` and return the strongest one."""
+    """Return the strongest frame, preferring caption-free scene renders when available."""
     path = Path(video_path)
     if not path.is_file():
         raise StudioError(f"Video file not found for thumbnail: {path}")
@@ -255,9 +277,40 @@ def select_best_frame(
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
         frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0.0
         duration = frame_count / fps if fps > 0 and frame_count > 0 else 0.0
+        vid_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        vid_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
 
         best_frame: np.ndarray | None = None
         best_info: dict[str, Any] = {"score": -9999.0}
+
+        # Prefer caption-free rendered base frames (no burned-in subtitles or baked hero titles).
+        clean_sources = _clean_source_candidates(timeline)
+        if clean_sources:
+            total_clean = max(len(clean_sources), 1)
+            for idx, (img_path, scene) in enumerate(clean_sources):
+                raw = cv2.imread(str(img_path))
+                if raw is None or raw.size == 0:
+                    continue
+                if vid_w > 0 and vid_h > 0 and (raw.shape[1] != vid_w or raw.shape[0] != vid_h):
+                    frame = cv2.resize(raw, (vid_w, vid_h), interpolation=cv2.INTER_CUBIC)
+                else:
+                    frame = raw
+                start = float(scene.get("start") or 0.0)
+                length = float(scene.get("length") or 0.0)
+                ts = start + length * 0.5
+                frac = ts / duration if duration > 0 else (idx + 0.5) / total_clean
+                # Clean source images have no baked hero title, so clear the title penalty while scoring.
+                clean_scene = {k: v for k, v in scene.items() if k != "title"}
+                info = score_frame(frame, scene=clean_scene, position_frac=frac, total_duration=duration)
+                info["timestamp_seconds"] = round(ts, 2)
+                info["frame_index"] = -1
+                info["source"] = str(img_path)
+                info["caption_free"] = True
+                if info["score"] > best_info["score"]:
+                    best_frame = frame
+                    best_info = info
+            if best_frame is not None:
+                return best_frame, best_info
 
         for ts, scene in _candidate_timestamps(duration, timeline, plan, samples):
             frame_idx = int(np.clip(round(ts * fps), 0, max(int(frame_count) - 1, 0))) if frame_count > 0 else 0
@@ -269,6 +322,7 @@ def select_best_frame(
             info = score_frame(frame, scene=scene, position_frac=frac, total_duration=duration)
             info["timestamp_seconds"] = round(ts, 2)
             info["frame_index"] = frame_idx
+            info["caption_free"] = False
             if info["score"] > best_info["score"]:
                 best_frame = frame
                 best_info = info
@@ -282,6 +336,7 @@ def select_best_frame(
             best_info = score_frame(fallback, position_frac=0.0, total_duration=duration)
             best_info["timestamp_seconds"] = 0.0
             best_info["frame_index"] = 0
+            best_info["caption_free"] = False
 
         return best_frame, best_info
     finally:
@@ -433,9 +488,10 @@ def build_thumbnail(
             chosen_title = str(plan["title"]).strip()
 
     if chosen_title:
-        # Skip overlay if the selected frame is early in a video whose opening scene already has a baked-in title.
+        # Skip overlay only if the frame came from the video with a baked-in opening title.
         is_hero_frame = bool(
-            info.get("timestamp_seconds", 99.0) < 4.5
+            not info.get("caption_free")
+            and info.get("timestamp_seconds", 99.0) < 4.5
             and isinstance(plan, dict)
             and (plan.get("scenes") or [{}])[0].get("title")
         )

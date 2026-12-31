@@ -199,6 +199,23 @@ def test_metadata_and_thumbnail():
             thumb_path = thumbnail.build_thumbnail(bench_vid, out_dir, plan=plan, title=plan["title"])
             _check("build_thumbnail writes non-empty JPEG", thumb_path.is_file() and thumb_path.stat().st_size > 10000)
 
+        # Clean caption-free base.png must be preferred over video frames
+        import cv2
+        import numpy as np
+        sdir = out_dir / "stage_s2"
+        sdir.mkdir()
+        clean = np.full((640, 360, 3), (80, 120, 160), dtype=np.uint8)
+        cv2.circle(clean, (180, 260), 70, (120, 170, 210), -1)
+        cv2.imwrite(str(sdir / "base.png"), clean)
+        dummy_vid = out_dir / "dummy.mp4"
+        vw = cv2.VideoWriter(str(dummy_vid), cv2.VideoWriter_fourcc(*"mp4v"), 30, (360, 640))
+        for _ in range(5):
+            vw.write(np.zeros((640, 360, 3), dtype=np.uint8))
+        vw.release()
+        tl = [{"start": 5.0, "length": 4.0, "stage_folder": sdir, "stage": {"shot": "medium", "people": [{"who": "gopal", "holds": "cup"}]}}]
+        frame, info = thumbnail.select_best_frame(dummy_vid, timeline=tl)
+        _check("select_best_frame prefers caption-free base.png", bool(info.get("caption_free")) and frame.shape[:2] == (640, 360))
+
 
 def main():
     test_story_and_dialogue()

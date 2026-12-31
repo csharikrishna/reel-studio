@@ -18,6 +18,8 @@ Hardware: Windows 10, NVIDIA GeForce GTX 1650 (4096 MiB), Blender 5.0.1, Cycles 
 - Baseline 4×2 sheet: `artifacts/before-after/baseline/contact_sheet.jpg`
 - Upgraded 4×2 sheet: `artifacts/before-after/upgraded/contact_sheet.jpg`
 - Side-by-side comparison (Top = `BASE S1..S8`, Bottom = `UP S1..S8`): `artifacts/before-after/side_by_side.jpg`
+- Side-by-side preview video (local, gitignored): `artifacts/before-after/side_by_side.mp4` (`2.91 MB`)
+- Interactive HTML comparison viewer: `artifacts/before-after/index.html`
 
 ## 3. Scene-by-Scene Breakdown (Frozen Input `benchmark_plan.json`)
 
@@ -28,7 +30,7 @@ Hardware: Windows 10, NVIDIA GeForce GTX 1650 (4096 MiB), Blender 5.0.1, Cycles 
 | S3 | `"I'm sorry, friend..."` | `shop`, `medium` | `hybrid_still` | **Unchanged frozen defect**: `visitor` boy introduced for 1 scene |
 | S4 | `"I followed him to give them back."` | `street`, `wide`, `walk` | `full_3d` | `timing.py` flags fast delivery in S4 |
 | S5 | `"But near the road, he dropped to his knees."` | `street`, `medium` | `hybrid_still` | `stage_guide.semantic_issues()` catches unsupported `"dropped to his knees"`; actually picked by `thumbnail.py` in this run |
-| S6 | `"He was stacking the stones into a wall."` | `street`, `medium`, `low` | `hybrid_still` | `stone_wall` + `river_stone` |
+| S6 | `"He was stacking the stones into a wall."` | `street`, `medium`, `low` | `hybrid_still` | `stone_wall` + `river_stone`; **selected caption-free for `thumbnail.jpg`** |
 | S7 | `"A truck passed, but no dust hit my tea."` | `shop`, `wide`, `lamp` | `hybrid_still` | `stage_guide.semantic_issues()` catches indoor `truck_red` passing |
 | S8 | `"Now he drinks my tea. I count his stones."` | `shop`, `medium`, `lamp` | `hybrid_still` | Warm resolution |
 
@@ -68,7 +70,7 @@ Hardware: Windows 10, NVIDIA GeForce GTX 1650 (4096 MiB), Blender 5.0.1, Cycles 
 | Artifact | Selection Method | Details |
 |---|---|---|
 | **Baseline `cover.jpg`** | Fixed timestamp (`min(1.6, total / 3)`) | `123 KB`, grabs early frame regardless of composition |
-| **Upgraded `thumbnail.jpg`** | `studio/thumbnail.py` (`select_best_frame` + `render_title_overlay`) | Picks the highest-scoring two-character frame (this run chose S5 `"But near the road,"` — clean title bar at bottom, **manual review note:** burned-in video subtitle is still visible above the thumbnail title; future improvement should extract from clean caption-free `base.png`!) |
+| **Upgraded `thumbnail.jpg`** | `studio/thumbnail.py` (`select_best_frame` preferring caption-free `base.png` + `render_title_overlay`) | Picks the highest-scoring **caption-free** two-character frame (S6 `base.png`: Gopal watching grandpa build the `stone_wall` holding a `river_stone`, `score=125.49`), with clean top scrim, gold accent bar, zero face overlap, and **zero burned-in subtitles** |
 
 ## 8. Publishing Metadata (`story_metadata.json`)
 
