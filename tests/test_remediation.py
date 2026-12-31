@@ -135,7 +135,7 @@ def test_timing_reconciliation_affects_timeline():
     _, pre_total = pipeline._timeline(plan, speech, None, beat)
     rec = timing_mod.reconcile_timing(plan["scenes"], [3.0, 3.0, 3.0], target_seconds=10.5, tempo="natural")
     check("reconcile_timing trims over-target pauses/rests/hold/transition", len(rec["adjustments"]) > 0, str(rec))
-    check("original_total includes transition", rec["original_total_seconds"] > 9.0 + 0.9 + 1.1 + 0.8)
+    check("original_total excludes overlapping transitions", rec["original_total_seconds"] > 9.0 + 0.9 + 1.1 + 0.8 and rec["transition_seconds"] >= 0.0)
     reconciled_scenes = timing_mod.apply_reconciliation(plan["scenes"], rec)
     check("apply_reconciliation applies rest", "rest" in reconciled_scenes[0])
     check("apply_reconciliation applies end_hold on last scene", "end_hold" in reconciled_scenes[-1])

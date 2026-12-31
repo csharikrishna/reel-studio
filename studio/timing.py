@@ -104,8 +104,8 @@ def reconcile_timing(
     transition = d["cut"] if n > 1 else 0.0
 
     speech_total = sum(durations)
-    trans_total = transition * max(n - 1, 0)
-    original_total = lead + speech_total + sum(pauses) + sum(rests) + end_hold + trans_total
+    # Cross-dissolve transitions overlap adjacent scenes in pipeline._draw(), so they do NOT add duration.
+    original_total = lead + speech_total + sum(pauses) + sum(rests) + end_hold
     rate_info = speech_rate_report(word_timings, durations) if word_timings else []
 
     if not target_seconds or target_seconds <= 0 or n == 0:
@@ -134,7 +134,7 @@ def reconcile_timing(
     notes = []
 
     def current_total():
-        return lead + speech_total + sum(pauses) + sum(rests) + end_hold + transition * max(n - 1, 0)
+        return lead + speech_total + sum(pauses) + sum(rests) + end_hold
 
     # Check fast/slow speech rate hints.
     fast_scenes = [r["scene"] + 1 for r in rate_info if r["flag"] == "fast"]
