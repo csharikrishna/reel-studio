@@ -42,8 +42,8 @@
   </div>
 
   <div class="grid">
-    <div class="card"><h2>Baseline Cover</h2><img src="baseline/cover.jpg" alt="Baseline cover"></div>
-    <div class="card"><h2>Upgraded Thumbnail (caption-free)</h2><img src="upgraded/thumbnail.jpg" alt="Upgraded thumbnail"></div>
+    <div class="card"><h2>Baseline Cover</h2><img src="baseline/cover.jpg" alt="Baseline cover" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="missing"><code>baseline/cover.jpg</code> is unavailable in this checkout.</div></div>
+    <div class="card"><h2>Upgraded Thumbnail (caption-free)</h2><img src="upgraded/thumbnail.jpg" alt="Upgraded thumbnail" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="missing"><code>upgraded/thumbnail.jpg</code> is unavailable in this checkout.</div></div>
     <div class="card">
       <h2>Publishing Metadata</h2>
       <p><strong>Title:</strong> The Stone Payment</p>
@@ -55,7 +55,8 @@
 
   <div class="card" style="margin-bottom:24px;">
     <h2>Scene-by-Scene Contact Sheet (Top: Baseline, Bottom: Upgraded)</h2>
-    <img src="side_by_side.jpg" alt="Side by side contact sheet">
+    <img src="side_by_side.jpg" alt="Side by side contact sheet" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+    <div class="missing"><code>side_by_side.jpg</code> is unavailable in this checkout. See <code>COMPARISON.md</code> for regeneration steps.</div>
   </div>
 </body>
 </html>

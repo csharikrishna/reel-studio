@@ -359,6 +359,67 @@ def _derive_duration(plan: dict, result: dict | None, timeline: list[dict] | Non
     return None
 
 
+def _grounded_terms(plan: dict, deterministic_tags: list[str], deterministic_kw: list[str]) -> set[str]:
+    """Build a set of grounded tokens from the actual story plan (supports EN and Indic scripts)."""
+    chunks: list[str] = [
+        _clean_text(plan.get("title")),
+        _clean_text(plan.get("retell")),
+        _clean_text(plan.get("language")),
+    ]
+    idea = plan.get("idea") if isinstance(plan.get("idea"), dict) else {}
+    chunks.append(_clean_text(idea.get("text")))
+    chunks.append(_clean_text(idea.get("story")))
+    for g in idea.get("genre") or []:
+        chunks.append(_clean_text(g))
+    lang = _clean_text(plan.get("language") or "en").lower()
+    if lang in _LANGUAGE_NAMES:
+        chunks.append(_LANGUAGE_NAMES[lang])
+    for name, info in (plan.get("players") or {}).items() if isinstance(plan.get("players"), dict) else ():
+        chunks.append(str(name))
+        if isinstance(info, dict) and info.get("type"):
+            chunks.append(str(info["type"]))
+    post = plan.get("post") if isinstance(plan.get("post"), dict) else {}
+    for h in post.get("hashtags") or []:
+        chunks.append(_clean_text(h))
+    for scene in plan.get("scenes") or []:
+        if not isinstance(scene, dict):
+            continue
+        chunks.append(_clean_text(scene.get("say")))
+        st = scene.get("stage") if isinstance(scene.get("stage"), dict) else {}
+        if st.get("place"):
+            chunks.append(str(st["place"]).replace("_", " "))
+        for t in st.get("things") or []:
+            if isinstance(t, dict) and t.get("what"):
+                chunks.append(str(t["what"]).replace("_", " "))
+        for p in st.get("people") or []:
+            if isinstance(p, dict) and p.get("holds"):
+                chunks.append(str(p["holds"]).replace("_", " "))
+    grounded: set[str] = set()
+    for ch in chunks:
+        for tok in _extract_tokens(ch):
+            grounded.add(tok)
+            grounded.add(_normalize_tag(tok))
+    for t in deterministic_tags:
+        grounded.add(_normalize_tag(t))
+    for k in deterministic_kw:
+        for tok in _extract_tokens(k):
+            grounded.add(tok)
+    grounded.discard("")
+    return grounded
+
+
+def _is_grounded(phrase: str, grounded: set[str]) -> bool:
+    """True when at least one meaningful token in `phrase` matches the source story evidence."""
+    norm = _normalize_tag(phrase)
+    if norm in grounded:
+        return True
+    tokens = _extract_tokens(phrase)
+    if any(t in grounded or _normalize_tag(t) in grounded for t in tokens):
+        return True
+    # Allow compound hashtags composed from grounded tokens (e.g. "chaistall", "shortfilm" handled below).
+    return any(len(g) >= 3 and g in norm for g in grounded if norm)
+
+
 def build_metadata(
     plan: dict,
     result: dict | None = None,
@@ -411,6 +472,7 @@ def build_metadata(
     }
 
     if enhancer is not None:
+        grounded = _grounded_terms(plan, metadata["hashtags"], metadata["keywords"])
         try:
             enhanced = enhancer(dict(metadata), plan)
             if isinstance(enhanced, dict):
@@ -423,7 +485,7 @@ def build_metadata(
                     seen: set[str] = set()
                     for raw in enhanced["hashtags"]:
                         tag = _normalize_tag(raw)
-                        if _is_clean_tag(tag) and tag not in seen and len(clean_tags) < _MAX_HASHTAGS:
+                        if _is_clean_tag(tag) and _is_grounded(tag, grounded) and tag not in seen and len(clean_tags) < _MAX_HASHTAGS:
                             seen.add(tag)
                             clean_tags.append(tag)
                     if clean_tags:
@@ -436,6 +498,8 @@ def build_metadata(
                         if not kw or len(kw) < 3 or len(kw) > 40 or kw in _BANNED_TAGS:
                             continue
                         if "trending" in kw or "viral" in kw or "clickbait" in kw:
+                            continue
+                        if not _is_grounded(kw, grounded):
                             continue
                         if kw not in seen_kw and len(clean_kw) < _MAX_KEYWORDS:
                             seen_kw.add(kw)

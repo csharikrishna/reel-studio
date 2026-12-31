@@ -235,10 +235,40 @@ def test_voice_provider_performance_and_identity():
         check("sarvam received two distinct calls for different acting", len(calls) == 2, f"calls={calls}")
         check("sarvam urgent pace > slow pace", calls[0][1] > calls[1][1], f"paces={[c[1] for c in calls]}")
 
-    # Persistent character identity.
+    # Persistent character identity + series cross-episode persistence.
     id1 = dialogue.character_identity("raju", CAST["raju"], "gemini:Achird", 1.0)
     id2 = dialogue.character_identity("raju", CAST["raju"], "gemini:Achird", 1.0)
     check("character_identity stable across scenes", id1 == id2 and id1.get("voice") == "gemini:Achird" and id1.get("provider") == "gemini", str(id1))
+
+    # Server speech adapter transmits instructions and speed.
+    from studio import cloud as cloud_mod, series as series_mod
+    server_payloads = []
+    with mock.patch("studio.cloud.settings", return_value={"speech_url": "http://localhost:8000/v1", "speech_key": "", "speech_model": "maya3", "speech_voice": "Ahana"}), \
+         mock.patch("studio.cloud.call", side_effect=lambda url, payload, *a, **kw: server_payloads.append(payload) or b"WAV"):
+        cloud_mod.server_speech("Hello.", "en", instructions="urgent, breathless", speed=1.06)
+    check("server_speech transmits instructions and speed", server_payloads and server_payloads[0].get("instructions") == "urgent, breathless" and server_payloads[0].get("speed") == 1.06, str(server_payloads))
+
+    # Sarvam client-side pause padding actually lengthens output when pause_after > 0.
+    with tempfile.TemporaryDirectory() as tmp2:
+        cache2 = Path(tmp2)
+        base_wav = np.full(int(0.5 * RATE), 0.1, dtype=np.float32)
+        with mock.patch("studio.voice.cloud.sarvam_speech", return_value=b"FAKE"), \
+             mock.patch("studio.voice._decode", return_value=base_wav), \
+             mock.patch("studio.voice.split", return_value=[base_wav]):
+            padded = voice._together(["Wait…"], "sarvam:anushka", "en", "", cache2, ["sad whisper"], "natural", lambda: False)
+        check("sarvam pause_after pads audio length client-side", len(padded[0][0]) > len(base_wav), f"{len(padded[0][0])} vs {len(base_wav)}")
+
+    # Series voice persistence across episodes (without leaking into unrelated series).
+    with tempfile.TemporaryDirectory() as tmp3:
+        orig_home = series_mod.HOME
+        series_mod.HOME = Path(tmp3)
+        try:
+            series_mod.save("tea-series", {"title": "Tea Series", "cast": {"raju": {"looks": {"type": "boy"}}}, "episodes": []})
+            series_mod.remember("tea-series", {"title": "Ep 1", "scenes": [{"say": "Hi"}], "voice_identities": {"raju": {"voice": "gemini:Puck", "fallback_to_narrator": False}}})
+            check("series persists character voice across episodes", series_mod.voice_map("tea-series").get("raju") == "gemini:Puck")
+            check("unrelated series does not inherit voice", series_mod.voice_map("other-series") == {})
+        finally:
+            series_mod.HOME = orig_home
 
 
 def test_thumbnail_aspect_ratio():
@@ -260,18 +290,19 @@ def test_metadata_enhancer_filtering_and_logging():
     print("[7] Metadata enhancer spam filtering & error logging")
     plan = {"title": "The Chai Wallah", "language": "en", "idea": {"text": "A warm tea stall story", "genre": ["drama"]}, "scenes": [{"say": "He poured hot tea."}]}
 
-    # Spam/trending/duplicate tags must be stripped.
+    # Spam/trending/duplicate AND ungrounded tags must be stripped.
     m = meta_mod.build_metadata(
         plan,
         enhancer=lambda draft, p: {
             "title": "The Chai Wallah",
-            "hashtags": ["#viral", "#trendingnow", "#tea", "#tea", "shortfilm", "#fyp"],
-            "keywords": ["trending", "chai", "chai", "x" * 60, "warm story"],
+            "hashtags": ["#viral", "#trendingnow", "#tea", "#tea", "#quantum", "#crypto", "#fyp"],
+            "keywords": ["trending", "chai", "chai", "quantum physics", "x" * 60, "warm story"],
         },
     )
     check("enhancer spam hashtags stripped", not ({"viral", "trendingnow", "fyp"} & set(m["hashtags"])), str(m["hashtags"]))
+    check("enhancer ungrounded hashtags stripped", not ({"quantum", "crypto"} & set(m["hashtags"])), str(m["hashtags"]))
     check("enhancer duplicate hashtags removed", m["hashtags"].count("tea") == 1, str(m["hashtags"]))
-    check("enhancer spam/long keywords stripped", "trending" not in m["keywords"] and all(len(k) <= 40 for k in m["keywords"]), str(m["keywords"]))
+    check("enhancer spam/long/ungrounded keywords stripped", "trending" not in m["keywords"] and "quantum physics" not in m["keywords"] and all(len(k) <= 40 for k in m["keywords"]), str(m["keywords"]))
 
     # Exception falls back cleanly and logs a warning.
     with mock.patch.object(meta_mod.logger, "warning") as warn_mock:
