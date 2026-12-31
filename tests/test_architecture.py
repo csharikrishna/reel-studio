@@ -38,7 +38,8 @@ SKIP_DIRS = {"__pycache__", "runtime", "projects", ".git", "node_modules", "arti
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 INLINE_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
-REF_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)")
+REF_DEF_RE = re.compile(r"^\s*\[([^\]]+)\]:\s*(\S+)")
+REF_USE_RE = re.compile(r"\[[^\]]+\]\[([^\]]+)\]")
 HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 
 
@@ -68,7 +69,8 @@ def _raw_imports(tree: ast.Module):
         if isinstance(node, ast.ImportFrom):
             yield ("from", node.module, [a.name for a in node.names], node.level, node.lineno, is_top)
             return
-        next_top = is_top and not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        # Class-body imports execute at module import time; only function/method bodies are lazy.
+        next_top = is_top and not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         for child in ast.iter_child_nodes(node):
             yield from walk_node(child, next_top)
 
@@ -210,10 +212,12 @@ def _slugify(text: str) -> str:
 
 
 def _strip_code_fences_and_extract(md_text: str):
-    """Return (headings_set, links_list) skipping fenced code blocks and inline code."""
+    """Return (headings_set, links_list, undefined_refs) skipping fenced code blocks and inline code."""
     headings = set()
     seen_counts = {}
     links = []
+    ref_defs = set()
+    ref_uses = []
     in_fence = None
     for lineno, line in enumerate(md_text.splitlines(), 1):
         fm = FENCE_RE.match(line)
@@ -240,12 +244,17 @@ def _strip_code_fences_and_extract(md_text: str):
             links.append((lineno, m.group(1).strip()))
         rm = REF_DEF_RE.match(cleaned)
         if rm:
-            links.append((lineno, rm.group(1).strip()))
-    return headings, links
+            ref_defs.add(rm.group(1).strip().lower())
+            links.append((lineno, rm.group(2).strip()))
+        else:
+            for um in REF_USE_RE.finditer(cleaned):
+                ref_uses.append((lineno, um.group(1).strip()))
+    undefined_refs = [(ln, lbl) for ln, lbl in ref_uses if lbl.lower() not in ref_defs]
+    return headings, links, undefined_refs
 
 
 def check_markdown_links(root: pathlib.Path):
-    """Check relative inline/image/ref links and heading fragments under root."""
+    """Check relative inline/image/ref links, undefined ref usages, and heading fragments under root."""
     md_files = [p for p in sorted(root.rglob("*.md")) if not (set(p.relative_to(root).parts) & SKIP_DIRS)]
     cache = {}
     for md in md_files:
@@ -253,8 +262,10 @@ def check_markdown_links(root: pathlib.Path):
 
     broken = []
     for md in md_files:
-        _, links = cache[md.resolve()]
+        _, links, undefined_refs = cache[md.resolve()]
         rel_md = md.relative_to(root).as_posix()
+        for lineno, lbl in undefined_refs:
+            broken.append(f"{rel_md}:{lineno} -> undefined reference link '[{lbl}]'")
         for lineno, raw_target in links:
             target = raw_target.strip("<>").split(" ", 1)[0]
             if not target or target.startswith(("http://", "https://", "mailto:", "data:")):
@@ -279,7 +290,7 @@ def check_markdown_links(root: pathlib.Path):
                     cache[target_file] = _strip_code_fences_and_extract(
                         target_file.read_text(encoding="utf-8", errors="replace")
                     )
-                target_headings, _ = cache[target_file]
+                target_headings, _, _ = cache[target_file]
                 if frag.lower() not in target_headings:
                     broken.append(f"{rel_md}:{lineno} -> broken heading fragment '{raw_target}' (slug '{frag.lower()}' not found)")
     return broken
@@ -431,6 +442,23 @@ class TestArchitectureGuardrailFixtures(unittest.TestCase):
             offenders = check_bpy_isolation(pkg, "studio")
             self.assertEqual(len(offenders), 1)
             self.assertIn("studio/nested/bad.py:2 [lazy] imports mathutils", offenders[0])
+
+    def test_fixture_class_body_import_is_top_level(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = pathlib.Path(tmp) / "pkg"
+            pkg.mkdir()
+            (pkg / "a.py").write_text("class A:\n    from . import b\n", encoding="utf-8")
+            (pkg / "b.py").write_text("from . import a\n", encoding="utf-8")
+            known, top_adj, _, _ = build_import_graph(pkg, "pkg")
+            self.assertEqual(find_sccs(known, top_adj), [frozenset({"pkg.a", "pkg.b"})])
+
+    def test_fixture_undefined_reference_link_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "guide.md").write_text("# Guide\n\nRead [this][missing-ref].\n", encoding="utf-8")
+            broken = check_markdown_links(root)
+            self.assertEqual(len(broken), 1)
+            self.assertIn("missing-ref", broken[0])
 
 
 if __name__ == "__main__":

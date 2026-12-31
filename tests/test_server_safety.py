@@ -218,6 +218,40 @@ class TestStudioJobsSafety(unittest.TestCase):
         self.assertEqual(snap[id2]["project"], f"proj-{id2}")
         self.assertEqual(snap[id2]["text"], f"text-{id2}")
 
+    def test_delete_blocks_waiting_job_and_pruning_keeps_pending_work(self):
+        st = _make_studio_stub()
+        st.add("video", "queued", lambda tell, stopped: None, project="queued-proj")
+        self.assertTrue(st.has_running_job("queued-proj"))
+        with self.assertRaises(StudioError):
+            st.delete_project("queued-proj")
+
+        # Enqueue 18 waiting jobs while job 0 runs; pruning must NOT drop any pending job.
+        import time
+        st2 = _make_studio_stub()
+        ran = []
+        gate = threading.Event()
+
+        def first_job(tell, stopped):
+            gate.wait(timeout=5)
+            ran.append(0)
+
+        st2.add("video", "j0", first_job)
+        for i in range(1, 19):
+            st2.add("video", f"j{i}", lambda tell, stopped, idx=i: ran.append(idx))
+        worker = threading.Thread(target=st2._work, daemon=True)
+        worker.start()
+        # Let job 0 enter running, then release it.
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not any(j["state"] == "running" for j in st2.jobs_snapshot()):
+            time.sleep(0.01)
+        gate.set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(ran) < 19:
+            time.sleep(0.01)
+        self.assertEqual(sorted(ran), list(range(19)), f"Expected all 19 jobs to execute, got {len(ran)}")
+        finished = [j for j in st2.jobs_snapshot() if j["state"] == "done"]
+        self.assertLessEqual(len(finished), 12)
+
     def test_delete_endpoint_blocks_running_job_under_lock(self):
         st = _make_studio_stub()
         jid = st.add("video", "busy", lambda tell, stopped: None, project="busy-proj")
@@ -268,6 +302,7 @@ class TestStrictContentLength(unittest.TestCase):
             ("transfer_encoding", [("Transfer-Encoding", "chunked"), ("Content-Length", "0")]),
             ("transfer_encoding_only", [("Transfer-Encoding", "chunked")]),
             ("over_limit", [("Content-Length", str(server.LARGEST_UPLOAD + 1))]),
+            ("huge_5000_digits", [("Content-Length", "9" * 5000)]),
         ]
         for name, pairs in invalid_cases:
             with self.subTest(case=name):
@@ -277,6 +312,7 @@ class TestStrictContentLength(unittest.TestCase):
         valid_cases = [
             ("zero", [("Content-Length", "0")], 0),
             ("hundred", [("Content-Length", "100")], 100),
+            ("leading_zeros_5000", [("Content-Length", "0" * 4997 + "100")], 100),
             ("exact_limit", [("Content-Length", str(server.LARGEST_UPLOAD))], server.LARGEST_UPLOAD),
         ]
         for name, pairs, expected in valid_cases:

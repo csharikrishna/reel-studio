@@ -77,28 +77,29 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 
 ---
 
-## F. Test Evidence (Run After All Integrations)
-
-> **Remediation note:** During the remediation pass, only `tests/test_architecture.py` (**13/13** passing) was re-run by `docs_guard`. The table below reflects the previous integration run; coordinator will update with final remediation suite results after all workers complete.
+## F. Test Evidence (Run After Final Remediation)
 
 | Command | Exit | Result |
 |---|---:|---|
 | `runtime\env\Scripts\python.exe -m compileall -q studio parts scripts` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\basics.py` | `0` | PASS (53 checks) |
-| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**13/13**, re-run in remediation) |
+| `runtime\env\Scripts\python.exe tests\test_architecture.py` | `0` | PASS (**15/15**, incl. 9 fixture tests, class-body import, undefined ref links) |
 | `runtime\env\Scripts\python.exe tests\test_blender_interactions.py` | `0` | SKIP (`bpy` not in app venv) |
 | `runtime\env\Scripts\python.exe tests\test_cast_and_direction.py` | `0` | PASS |
+| `runtime\env\Scripts\python.exe tests\test_extraction_compatibility.py` | `0` | PASS (12 tests, 1 `bpy` test run under Blender below) |
 | `runtime\env\Scripts\python.exe tests\test_fact_accuracy.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_film_intelligence.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_framing.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_generation_reliability.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_remediation.py` | `0` | PASS (**94/94**) |
 | `runtime\env\Scripts\python.exe tests\test_render_opt.py` | `0` | PASS |
+| `runtime\env\Scripts\python.exe tests\test_server_safety.py` | `0` | PASS (**9/9**, incl. waiting-job delete block, pruning preserves pending jobs, 5000-digit `Content-Length`) |
 | `runtime\env\Scripts\python.exe tests\test_story_quality.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_timing.py` | `0` | PASS |
 | `runtime\env\Scripts\python.exe tests\test_voice_continuity.py` | `0` | PASS |
-| `runtime\blender\Scripts\python.exe tests\test_blender_interactions.py` | `0` | PASS (**42/42**, Blender `5.0.1`) |
+| `runtime\blender\Scripts\python.exe tests\test_blender_interactions.py` | `0` | PASS (**44/44**, Blender `5.0.1`, incl. `Scene._anchor_world` patch seam) |
 | `runtime\blender\Scripts\python.exe tests\test_framing.py` | `0` | PASS (**ALL OK**, Blender `5.0.1`) |
+| `runtime\blender\Scripts\python.exe tests\test_extraction_compatibility.py SymbolParityTests.test_scene_method_parity_if_bpy_available` | `0` | PASS (**1/1**, Blender `5.0.1`) |
 
 **Not re-run during this refactor:**
 - Full cold-scene offline E2E `pipeline.make()` (last verified on `main@6920744`: `307 s`, `40.9 s`, `-15.2 LUFS`, `-1.3 dBTP`, `5 ms`, `24.2 MB`, `problems: []`).
@@ -109,18 +110,17 @@ No existing public imports, HTTP routes, CLI commands, JSON plan schemas, Blende
 ## G. Remaining Deferred Technical Debt
 
 1. **Lazy-import SCCs identified in `docs/reports/DEPENDENCY_GRAPH.md`** (non-blocking, 0 top-level cycles):
-   - `dialogue, library, parts, plan, stage, voice` — defer extracting `studio/stage_vocab.py` and moving `TEMPO` to `common.py` for a follow-up PR.
+   - `dialogue, library, parts, plan, stage, voice, voice_acting` — defer extracting `studio/stage_vocab.py` and moving `TEMPO` to `common.py` for a follow-up PR.
    - `ai, hardware, install, little` — defer moving `download()` to `net.py`.
    - `blender.extra, blender.scene` — defer callback injection into `extra.load()`.
-2. **`studio/server.py` inline `do_POST` dispatch table** — lock hardening and `Content-Length` validation landed; replacing the 20-branch chain with a declarative route dict is deferred.
+2. **`studio/server.py` inline `do_POST` dispatch table** — lock hardening, atomic delete guard, safe pruning, and strict `Content-Length` validation landed; replacing the 20-branch chain with a declarative route dict is deferred.
 3. **`parts/built/` in `.gitignore`** — left untouched as an untracked user directory; decide explicitly whether to ignore or keep visible.
-4. **Offline E2E & PR creation** — run when authorized to push `refactor/architecture-maintainability` and open a PR into `main`.
+4. **Offline E2E & PR creation** — run when ready to open the PR into `main`.
 
 ---
 
 ## H. Git Status
 
 - **Base commit (`main`):** `6920744b07a141a9cacbcbe29027daa01c25a650`
-- **Branch:** `refactor/architecture-maintainability` (local, not pushed, not merged)
+- **Branch:** `refactor/architecture-maintainability` (pushed to `origin/refactor/architecture-maintainability`, not merged into `main`)
 - **Untracked preserved:** `parts/built/`
-- **Remote push / PR / merge:** Not performed (awaiting user approval)

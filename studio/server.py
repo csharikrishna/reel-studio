@@ -64,9 +64,17 @@ class Studio:
         return False
 
     def has_running_job(self, project):
-        """Return True if the given project currently has a running job."""
+        """Return True if the given project currently has a waiting or running job."""
         with self.lock:
-            return any(j["project"] == project and j["state"] == "running" for j in self.jobs)
+            return any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs)
+
+    def delete_project(self, project):
+        """Atomically block deletion if the project has a waiting/running job, then remove its directory."""
+        with self.lock:
+            if any(j["project"] == project and j["state"] in ("waiting", "running") for j in self.jobs):
+                raise StudioError("Stop the video first.")
+            folder = projects.find(project)
+            return shutil.rmtree(folder)
 
     def _enqueue(self, kind, label, make_work, project=None):
         with self.lock:
@@ -111,7 +119,12 @@ class Studio:
                     traceback.print_exc()
                     self.update_job(job_id, state="failed", error=f"Something unexpected went wrong ({type(exc).__name__}: {exc}). The window behind the app shows the details.")
                 with self.lock:
-                    self.jobs[:] = self.jobs[-12:]
+                    # Keep ALL waiting/running jobs; prune only completed-job history to the latest 12 finished records.
+                    active = [j for j in self.jobs if j["state"] in ("waiting", "running")]
+                    finished = [j for j in self.jobs if j["state"] not in ("waiting", "running")][-12:]
+                    active_ids = {j["id"] for j in active}
+                    keep_ids = active_ids | {j["id"] for j in finished}
+                    self.jobs[:] = [j for j in self.jobs if j["id"] in keep_ids]
 
     def cancel(self, number):
         with self.lock:
@@ -394,9 +407,7 @@ class Handler(BaseHTTPRequestHandler):
             if name == "/api/again":
                 return {"project": data["project"], "job": studio.render(projects.find(data["project"]))}
             if name == "/api/delete":
-                if studio.has_running_job(data["project"]):
-                    raise StudioError("Stop the video first.")
-                return shutil.rmtree(projects.find(data["project"]))
+                return studio.delete_project(data["project"])
             if name == "/api/cancel":
                 return studio.cancel(data["id"])
             if name == "/api/models":
@@ -463,10 +474,12 @@ def _parse_post_length(headers, max_bytes=LARGEST_UPLOAD):
     raw = values[0]
     if not isinstance(raw, str) or not re.fullmatch(r"[0-9]+", raw):
         raise StudioError("Invalid Content-Length header.")
-    length = int(raw)
-    if length > max_bytes:
+    # Bound digits BEFORE calling int() so >4300-digit headers never hit Python 3.11's ValueError limit.
+    norm = raw.lstrip("0") or "0"
+    max_str = str(max_bytes)
+    if len(norm) > len(max_str) or (len(norm) == len(max_str) and norm > max_str):
         raise StudioError(f"The file is larger than {max_bytes // (1024 * 1024)} MB.")
-    return length
+    return int(norm)
 
 
 def _plan(folder):
