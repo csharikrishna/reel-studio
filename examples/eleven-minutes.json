@@ -1,297 +1,219 @@
 {
- "language": "en",
- "shape": "9:16",
- "look": "warm",
- "captions": "auto",
- "title": "Eleven minutes",
- "music": "playful",
- "tempo": "natural",
- "voice": "story:5",
- "voice_style": "A dosa with very little time, dry, fast in the head, deeply offended by phones",
- "idea": {
-  "text": "A dosa has eleven minutes to live",
-  "genre": [
-   "funny",
-   "business"
+  "title": "Eleven minutes",
+  "language": "en",
+  "shape": "9:16",
+  "look": "warm",
+  "captions": "auto",
+  "music": "playful",
+  "tempo": "brisk",
+  "voice": "story:5",
+  "voice_style": "A lively dosa narrator: dry, expressive, playfully offended by phones, then relieved and delighted",
+  "idea": {
+    "text": "A dosa has eleven minutes to live",
+    "genre": [
+      "funny"
+    ],
+    "story": "A fresh dosa has eleven minutes to stay crisp, but a boy photographs it instead of eating it. Six minutes pass, the dosa starts to soften, and his grandmother finally gets the phone out of the way."
+  },
+  "engine": "A fresh dosa wants to be eaten while it is crisp, BUT Arjun keeps photographing it, SO the dosa cools, BUT Ammamma takes the phone, UNTIL Arjun finally takes the first bite.",
+  "retell": "A dosa is nearly ruined by a food photographer, until his grandmother reminds him to eat it hot.",
+  "players": {
+    "dosa": {
+      "type": "dosa"
+    },
+    "arjun": {
+      "type": "teen_boy",
+      "skin": "brown",
+      "colour": "red"
+    },
+    "ammamma": {
+      "type": "grandma",
+      "skin": "brown"
+    },
+    "waiter": {
+      "type": "waiter",
+      "skin": "brown"
+    }
+  },
+  "sets": {
+    "restaurant": {
+      "wall": "cream",
+      "floor": "tiles"
+    }
+  },
+  "scenes": [
+    {
+      "say": "I have eleven minutes to live.",
+      "acting": "calm, ominously matter of fact",
+      "strong": "eleven",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "dosa",
+            "face": "determined"
+          }
+        ]
+      }
+    },
+    {
+      "say": "That's how long I stay crispy. I'm a dosa.",
+      "acting": "proud, with a tiny flourish on dosa",
+      "strong": "crispy",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
+        "people": [
+          {
+            "who": "dosa",
+            "face": "proud"
+          }
+        ],
+        "then": {
+          "on": "dosa",
+          "people": [
+            {
+              "who": "dosa",
+              "face": "wink"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "say": "Delivered at minute one. Photos at minute three. Six minutes pass.",
+      "acting": "brisk, pleased at first, then increasingly alarmed",
+      "strong": "Photos",
+      "stage": {
+        "film": "dosa_countdown"
+      }
+    },
+    {
+      "say": "He posts, “Yummy!” He hasn't even tasted me.",
+      "acting": "icy, then deeply offended",
+      "strong": "Yummy",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "wide",
+        "people": [
+          {
+            "who": "arjun",
+            "at": "left",
+            "face": "smirk",
+            "pose": "hold",
+            "holds": "phone",
+            "look": "dosa"
+          }
+        ],
+        "things": [
+          {
+            "what": "dosa",
+            "at": "table",
+            "face": "annoyed",
+            "size": 0.72
+          }
+        ]
+      }
+    },
+    {
+      "say": "Minute nine. My edges are losing their crunch.",
+      "acting": "worried, voice getting smaller",
+      "strong": "crunch",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "dosa",
+            "face": "worried"
+          }
+        ]
+      }
+    },
+    {
+      "say": "Then Ammamma takes the phone.",
+      "acting": "surprised, then hopeful",
+      "strong": "takes",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
+        "people": [
+          {
+            "who": "arjun",
+            "at": "left",
+            "face": "shocked",
+            "pose": "hold",
+            "holds": "phone"
+          },
+          {
+            "who": "ammamma",
+            "at": "right",
+            "face": "determined",
+            "pose": "give"
+          }
+        ],
+        "things": [
+          {
+            "what": "dosa",
+            "at": "table",
+            "face": "relieved",
+            "size": 0.72
+          }
+        ],
+        "then": {
+          "on": "takes",
+          "people": [
+            {
+              "who": "arjun",
+              "action": "pass",
+              "target": "phone",
+              "to": "ammamma"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "say": "“It's only crispy once. Eat while it's hot!”",
+      "acting": "warm, firm, unmistakably grandma",
+      "speaker": "ammamma",
+      "strong": "hot",
+      "stage": {
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "ammamma",
+            "face": "determined",
+            "pose": "point",
+            "does": "talk"
+          }
+        ]
+      }
+    },
+    {
+      "say": "Crunch. Eleven minutes. Worth every crunch.",
+      "acting": "blissful, with a satisfied pause after crunch",
+      "strong": "Crunch",
+      "pause": 0.25,
+      "stage": {
+        "film": "dosa_bite"
+      }
+    }
   ],
-  "story": "A hot dosa watches a boy photograph it until it is nearly cold, and is saved by his grandmother."
- },
- "players": {
-  "dosa": {
-   "type": "dosa"
-  },
-  "arjun": {
-   "type": "teen_boy"
-  },
-  "ammamma": {
-   "type": "grandma"
-  },
-  "waiter": {
-   "type": "waiter"
-  }
- },
- "scenes": [
-  {
-   "say": "I have eleven minutes to live.",
-   "acting": "calm, as if it were a weather report",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "close",
-    "light": "spot",
-    "people": [
-     {
-      "who": "dosa",
-      "face": "determined"
-     }
-    ]
-   },
-   "strong": "eleven"
-  },
-  {
-   "say": "I'm a dosa. Hot, I'm a hero. Cold, I'm a blanket.",
-   "acting": "proud, then ashamed on the last word",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "full",
-    "people": [
-     {
-      "who": "dosa",
-      "face": "proud"
-     }
-    ],
-    "then": {
-     "on": "Cold",
-     "people": [
-      {
-       "who": "dosa",
-       "face": "disgusted"
-      }
-     ]
-    }
-   },
-   "strong": "blanket"
-  },
-  {
-   "say": "Minute one. The waiter runs.",
-   "acting": "breathless",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "wide",
-    "people": [
-     {
-      "who": "arjun",
-      "at": "left",
-      "face": "bored"
-     },
-     {
-      "who": "waiter",
-      "at": "right",
-      "face": "excited",
-      "holds": "dosa",
-      "enters": "run"
-     }
-    ]
-   },
-   "strong": "runs"
-  },
-  {
-   "say": "Minute two. A boy looks at me. With love.",
-   "acting": "melting",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "wide",
-    "people": [
-     {
-      "who": "arjun",
-      "at": "left",
-      "face": "love",
-      "look": "dosa"
-     },
-     {
-      "who": "dosa",
-      "at": "right",
-      "face": "shy",
-      "look": "arjun"
-     }
-    ]
-   },
-   "strong": "love"
-  },
-  {
-   "say": "Minute three. He takes out his phone.",
-   "acting": "suspicious",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "full",
-    "people": [
-     {
-      "who": "arjun",
-      "face": "excited",
-      "pose": "hold",
-      "holds": "phone"
-     }
-    ]
-   },
-   "strong": "phone"
-  },
-  {
-   "say": "One photo from the top. One from the side.",
-   "acting": "counting, losing patience",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "medium",
-    "angle": "top",
-    "people": [
-     {
-      "who": "dosa",
-      "face": "happy"
-     }
-    ],
-    "then": {
-     "on": "side",
-     "people": [
-      {
-       "who": "dosa",
-       "face": "annoyed"
-      }
-     ]
-    }
-   },
-   "strong": "side"
-  },
-  {
-   "say": "Minute six. He writes: “Yummy.” He has not tasted me.",
-   "acting": "icy",
-   "stage": {
-    "place": "restaurant",
-    "time": "day",
-    "shot": "medium",
-    "people": [
-     {
-      "who": "arjun",
-      "at": "left",
-      "face": "smirk",
-      "pose": "hold",
-      "holds": "phone"
-     },
-     {
-      "who": "dosa",
-      "at": "right",
-      "face": "angry",
-      "look": "arjun"
-     }
-    ]
-   },
-   "strong": "yummy",
-   "speaker": "arjun"
-  },
-  {
-   "say": "Minute nine. I can't feel my edges.",
-   "acting": "weak, a dying hero",
-   "stage": {
-    "place": "restaurant",
-    "time": "evening",
-    "shot": "extreme",
-    "light": "dark",
-    "people": [
-     {
-      "who": "dosa",
-      "face": "sleepy"
-     }
-    ]
-   },
-   "strong": "edges",
-   "effect": "silence"
-  },
-  {
-   "say": "Then his grandmother took the phone.",
-   "acting": "hope, very quietly",
-   "stage": {
-    "place": "restaurant",
-    "time": "evening",
-    "shot": "wide",
-    "people": [
-     {
-      "who": "arjun",
-      "at": "left",
-      "face": "shocked",
-      "look": "ammamma"
-     },
-     {
-      "who": "ammamma",
-      "at": "right",
-      "face": "determined",
-      "pose": "hold",
-      "holds": "phone",
-      "look": "arjun"
-     }
-    ]
-   },
-   "strong": "grandmother"
-  },
-  {
-   "say": "“Eat. It is hot only once.”",
-   "acting": "strict and warm",
-   "stage": {
-    "place": "restaurant",
-    "time": "evening",
-    "shot": "medium",
-    "people": [
-     {
-      "who": "ammamma",
-      "face": "talking",
-      "pose": "point",
-      "does": "talk"
-     }
-    ]
-   },
-   "strong": "once",
-   "speaker": "ammamma"
-  },
-  {
-   "say": "Crunch.",
-   "acting": "blissful",
-   "stage": {
-    "place": "restaurant",
-    "time": "evening",
-    "shot": "close",
-    "light": "lamp",
-    "people": [
-     {
-      "who": "arjun",
-      "face": "laughing",
-      "does": "bounce"
-     }
-    ]
-   },
-   "strong": "Crunch",
-   "pause": 0.9
-  },
-  {
-   "say": "Eleven minutes. Best life ever.",
-   "acting": "from far away, happy",
-   "stage": {
-    "place": "restaurant",
-    "time": "evening",
-    "shot": "full",
-    "light": "party",
-    "people": [
-     {
-      "who": "dosa",
-      "face": "wink",
-      "does": "jump"
-     }
-    ]
-   },
-   "strong": "Best"
-  }
- ],
- "end": {},
- "narrator": "dosa"
+  "end": {},
+  "narrator": "dosa"
 }
