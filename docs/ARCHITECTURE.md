@@ -95,7 +95,8 @@ Each 3D video is defined declaratively as JSON with these sections:
 | `find <words>` | Search everything the 3D studio has |
 | `build <name> "what it is"` | Build a new object or place from a recipe |
 | `series [name]`, `packs` | Series with a memory, business packs |
-| `make <plan.json>` | Build voice, 3D scenes / visuals, captions, music, and final MP4 |
+| `make <plan.json> [--preview] [--quality draft\|auto\|final] [--share]` | Run pre-flight validation, build voice/3D/captions/music/MP4 (`--preview` stops at `runtime/looks/NAME.jpg`; `--quality` overrides one run in memory; `--share` also emits `PROJECT-small.mp4`) |
+| `create "<idea>" [--preview] [--quality draft\|auto\|final] [--share]` | Generate a story plan from an idea and render it with the same per-run flags as `make` |
 | `voices [en\|te\|hi\|ta]` | List available TTS voices |
 | `set <key> <value>` | Configure settings (e.g. `stage_quality draft\|auto\|good\|high\|best`) |
 | `test-services` | Verify connected API keys |

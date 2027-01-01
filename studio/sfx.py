@@ -4,7 +4,7 @@ Everything here is synthesised in memory (no external licensing restrictions, wo
 Triggered automatically inside pipeline.py when `scene_sounds` is enabled."""
 import numpy as np
 
-from . import stage as studio
+from . import parts, stage as studio
 from .common import RATE
 
 
@@ -147,6 +147,56 @@ def _word_time(scene, word, fallback):
     return next((at for token, at in _word_times(scene) if token == word), fallback)
 
 
+def _render_cue(sound, number, cue, length):
+    if sound == "step":
+        return step(number, float(cue.get("heavy", 1.0)))
+    if sound == "sizzle":
+        secs = float(cue.get("seconds", 1.1))
+        return sizzle(min(secs, length))
+    return _CUE_MAKERS[sound]()
+
+
+_CUE_MAKERS = {
+    "pop": pop,
+    "boing": boing,
+    "click": click,
+    "shutter": shutter,
+    "crunch": crunch,
+    "sparkle": sparkle,
+    "sizzle": sizzle,
+    "step": step,
+}
+
+
+def _film_cues(cues_spec, scene, start, length):
+    """Expand declarative plain-data film CUES into (stereo_audio, absolute_start_seconds)."""
+    out = []
+    for cue in cues_spec or ():
+        if not isinstance(cue, dict):
+            continue
+        sound = cue.get("sound")
+        if sound not in _CUE_MAKERS:
+            continue
+        if "fractions" in cue:
+            for n, frac in enumerate(cue["fractions"]):
+                out.append((_render_cue(sound, n, cue, length), start + length * float(frac)))
+            continue
+        fallback = float(cue.get("at", 0.0))
+        if "max_fraction" in cue:
+            fallback = min(fallback, length * float(cue["max_fraction"]))
+        anchor = _word_time(scene, str(cue["word"]).strip().lower(), fallback) if cue.get("word") else fallback
+        if "offsets" in cue:
+            for n, offset in enumerate(cue["offsets"]):
+                out.append((_render_cue(sound, n, cue, length), start + anchor + float(offset)))
+        elif "count" in cue:
+            every = float(cue.get("every", 0.0))
+            for n in range(int(cue["count"])):
+                out.append((_render_cue(sound, n, cue, length), start + anchor + n * every))
+        else:
+            out.append((_render_cue(sound, 0, cue, length), start + anchor))
+    return out
+
+
 def cues_for_scene(scene):
     """Return list of (stereo_audio, absolute_start_seconds) foley cues for one scene."""
     stage = scene.get("stage")
@@ -157,20 +207,9 @@ def cues_for_scene(scene):
     length = float(scene.get("length", 2.0))
     film = str(stage.get("film") or "")
 
-    # Foley remains available for custom 3D films, whose motion is built in parts/.
-    if film == "dosa_countdown":
-        # Delivery footsteps, hot-food sizzle, three photo shutters, then clock ticks.
-        out.extend((step(n, 1.1), start + 0.18 + n * 0.20) for n in range(3))
-        out.append((sizzle(min(1.1, length)), start + 0.42))
-        photo_at = _word_time(scene, "photos", 1.42)
-        out.extend((shutter(), start + photo_at + offset) for offset in (0.0, 0.42, 0.84))
-        out.extend((click(), start + length * fraction) for fraction in (0.70, 0.80, 0.90))
-    elif film == "dosa_bite":
-        at = _word_time(scene, "crunch", min(0.28, length * 0.2))
-        out.append((crunch(), start + at))
-
     if film:
-        return out
+        facts = parts.load()[0].get(film) or {}
+        return _film_cues(facts.get("CUES"), scene, start, length)
 
     # Character bounce/jump cue
     people = stage.get("people") or []

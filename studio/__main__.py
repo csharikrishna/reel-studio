@@ -5,7 +5,15 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .common import PROJECTS, RUNTIME, Cancelled, StudioError, save_settings, settings, write_json
+from .common import PROJECTS, RUNTIME, Cancelled, StudioError, save_settings, settings, settings_override, write_json
+
+QUALITY_FLAG_MAP = {"draft": "draft", "auto": "auto", "final": "best"}
+
+
+def _preview(plan_path, tell):
+    """Validate plan, run fast Blender pre-flight, and write runtime/looks/<name>.jpg without rendering MP4."""
+    from . import workshop
+    return workshop.plan_command(argparse.Namespace(plan=plan_path, look=True), tell)
 
 
 def printer():
@@ -19,9 +27,16 @@ def printer():
     return tell
 
 
-def make(folder):
-    from . import pipeline
-    result = pipeline.make(folder, printer())
+def make(folder, share=False, quality=None):
+    from . import pipeline, render
+    if quality:
+        with settings_override(stage_quality=QUALITY_FLAG_MAP[quality]):
+            result = pipeline.make(folder, printer())
+    else:
+        result = pipeline.make(folder, printer())
+    if share and not result["problems"]:
+        small = render.share(folder)
+        result["share"] = str(small)
     write_json(folder / "result.json", result)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 1 if result["problems"] else 0
@@ -53,6 +68,9 @@ def main():
     sampler.add_argument("--3d", dest="stage", action="store_true", help="the 3D sample, a clock that lost its job (needs Blender, which is downloaded if missing)")
     maker = commands.add_parser("make", help="make a video from a plan file, or again from a video folder")
     maker.add_argument("plan", type=Path)
+    maker.add_argument("--preview", action="store_true", help="validate plan, run pre-flight, and write runtime/looks/NAME.jpg without rendering MP4")
+    maker.add_argument("--quality", choices=("draft", "auto", "final"), help="override stage_quality for this run only (never changes settings.json)")
+    maker.add_argument("--share", action="store_true", help="also write compact PROJECT-small.mp4 after mastering")
     sharer = commands.add_parser("share", help="write a compact PROJECT-small.mp4 (540 wide, crf 28, aac 96k) for sending")
     sharer.add_argument("project", type=Path)
     creator = commands.add_parser("create", help="make a video from an idea in plain words, with or without photos")
@@ -84,6 +102,9 @@ def main():
     creator.add_argument("--request", action="store_true", help="only print the director's instructions, for an assistant or chat window to answer")
     creator.add_argument("--answer", type=Path, help="a file with the answer to --request; no key is needed then")
     creator.add_argument("--pictures-only", action="store_true", help="stop after the pictures, to look at them first")
+    creator.add_argument("--preview", action="store_true", help="validate plan, run pre-flight, and write runtime/looks/NAME.jpg without rendering MP4")
+    creator.add_argument("--quality", choices=("draft", "auto", "final"), help="override stage_quality for this run only (never changes settings.json)")
+    creator.add_argument("--share", action="store_true", help="also write compact PROJECT-small.mp4 after mastering")
     partser = commands.add_parser("parts", help="the 3D characters, objects, places, poses, movements and films in the folder parts")
     partser.add_argument("name", nargs="?", help="only this one")
     partser.add_argument("--new", metavar="KIND", help="write a small working file to start from: thing, person, place, pose, move or film")
@@ -249,6 +270,13 @@ def main():
             from . import create
             print(create.request_text(wanted))
             return 0
+    if options.command == "create" and options.preview:
+        from . import create
+        folder = create.from_idea(wanted, printer())
+        print(f"Plan: {folder / 'plan.json'}", flush=True)
+        return _preview(folder / "plan.json", printer())
+    if options.command == "make" and options.preview:
+        return _preview(options.plan.resolve(), printer())
     if options.command in ("parts", "check-plan", "import", "find", "build", "series", "packs"):
         from . import workshop
         return {"parts": workshop.parts_command, "check-plan": workshop.plan_command, "import": workshop.import_command, "find": workshop.find_command, "build": workshop.build_command, "series": workshop.series_command, "packs": workshop.packs_command}[options.command](options, printer())
@@ -278,19 +306,19 @@ def main():
             print(json.dumps(pipeline.storyboard(folder, printer()), indent=2, ensure_ascii=False))
             print(f"Pictures: {folder / 'pictures'}\nTo finish the video: make \"{folder}\"")
             return 0
-        return make(folder)
+        return make(folder, share=getattr(options, "share", False), quality=getattr(options, "quality", None))
     path = options.plan.resolve()
     if path.is_dir():
-        return make(path)
+        return make(path, share=options.share, quality=options.quality)
     if path.name == "plan.json" and path.parent.parent == PROJECTS.resolve():
-        return make(path.parent)
+        return make(path.parent, share=options.share, quality=options.quality)
     try:
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError as exc:
         raise StudioError(f"{path} was not found.") from exc
     except ValueError as exc:
         raise StudioError(f"{path.name} is not valid JSON: {exc}") from exc
-    return make(projects.import_plan(raw, path.parent))
+    return make(projects.import_plan(raw, path.parent), share=options.share, quality=options.quality)
 
 
 if __name__ == "__main__":

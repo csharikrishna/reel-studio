@@ -207,9 +207,13 @@ def part(name, kind, facts):
 def story(form, cast, width, height, boxes_out=None):
     """Build one scene of a story and look where everybody is in the picture."""
     if form.get("film"):
-        scenes.Film(form, cast, width, height)
+        film = scenes.Film(form, cast, width, height)
+        if callable(film.move):
+            # Sample start, mid, and end states so runtime errors inside move(t) fail fast in pre-flight.
+            for t in (0.0, 0.5, 1.0):
+                film.move(t)
         if boxes_out is not None:
-            boxes_out.update(actors={}, held={})
+            boxes_out.update(actors={}, held={}, props={})
         return []
     built, wrong = scenes.Scene(form, cast, width, height), []
     bpy.context.view_layer.update()

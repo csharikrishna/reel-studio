@@ -188,15 +188,57 @@ def test_blender_framing_and_continuity():
                 {"what": "pot", "at": "right"},
             ],
         }, {"man": {"type": "man"}}),
+        ("Single actor + table prop medium", {
+            "place": "kitchen", "time": "day", "weather": "clear", "light": "natural",
+            "shot": "medium", "angle": "eye",
+            "people": [
+                {"who": "teen_boy", "face": "smirk", "pose": "hold", "holds": "phone", "at": "left"},
+            ],
+            "things": [
+                {"what": "cake", "at": "table", "size": 1.25},
+            ],
+        }, {"teen_boy": {"type": "teen_boy"}}),
+        ("Single actor + table prop full", {
+            "place": "kitchen", "time": "day", "weather": "clear", "light": "natural",
+            "shot": "full", "angle": "eye",
+            "people": [
+                {"who": "teen_boy", "face": "smirk", "pose": "hold", "holds": "phone", "at": "left"},
+            ],
+            "things": [
+                {"what": "cake", "at": "table", "size": 1.25},
+            ],
+        }, {"teen_boy": {"type": "teen_boy"}}),
     ]
     for label, form, cast in cases:
         built = scenes.Scene(form, cast, 720, 1280)
         vis = built.visibility()
         assert set(vis["actors"]) == {p["who"] for p in form["people"]}, f"{label}: missing actors in visibility {vis}"
         top_safe = 0.22 if form["shot"] == "close" and form["angle"] == "low" else 0.0
-        issues = _box_issues(vis["actors"], vis["held"], margin=0.03, top_safe=top_safe)
-        assert not issues, f"{label}: {issues} | vis={vis}"
-        print(f"OK  {label}: actors={list(vis['actors'])} held={list(vis['held'])}")
+        extra_props = dict(vis["held"])
+        if label.startswith("Single actor + table prop"):
+            # Directly verify the foreground table prop's projected corners stay inside the frame.
+            fg = [p for p in built.props if p.form.get("at") not in ("back", "sky")]
+            assert fg, f"{label}: expected foreground table prop"
+            for p in fg:
+                parts = [m for m in kit.family(p.handle) if m.type in ("MESH", "CURVE") and not m.hide_render]
+                corners = [c for c in built._corners(parts) if c.z > 0]
+                assert corners, f"{label}: prop {p.name} has no projected corners"
+                extra_props[f"table:{p.name}"] = (min(c.x for c in corners), max(c.x for c in corners), min(c.y for c in corners), max(c.y for c in corners))
+        issues = _box_issues(vis["actors"], extra_props, margin=0.03, top_safe=top_safe)
+        assert not issues, f"{label}: {issues} | vis={vis} | extra={extra_props}"
+        print(f"OK  {label}: actors={list(vis['actors'])} props={list(extra_props)}")
+
+    # Close-up stays tightly focused on the single actor even when a table prop is present.
+    close_scene = scenes.Scene({
+        "place": "kitchen", "time": "day", "weather": "clear", "light": "natural",
+        "shot": "close", "angle": "eye",
+        "people": [{"who": "teen_boy", "face": "smirk", "pose": "stand", "at": "left"}],
+        "things": [{"what": "cake", "at": "table", "size": 1.25}],
+    }, {"teen_boy": {"type": "teen_boy"}}, 720, 1280)
+    close_vis = close_scene.visibility()
+    close_box = close_vis["actors"]["teen_boy"]
+    assert (close_box[1] - close_box[0]) > 0.35, f"close shot should remain tightly focused on actor face: {close_box}"
+    print(f"OK  close shot remains tight: face_width={close_box[1] - close_box[0]:.2f}")
 
 
 def main():
