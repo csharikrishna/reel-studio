@@ -13,6 +13,12 @@ SECONDS = 6.0
 PLACE, TIME, LIGHT = "restaurant", "day", "natural"
 LOOK_AT = (-0.25, -0.55, 1.55)
 POSTER = 0.26
+CUES = [
+    {"sound": "step", "at": 0.18, "count": 3, "every": 0.20, "heavy": 1.1},
+    {"sound": "sizzle", "at": 0.42, "seconds": 1.1},
+    {"sound": "shutter", "word": "photos", "at": 1.42, "offsets": [0.0, 0.42, 0.84]},
+    {"sound": "click", "fractions": [0.70, 0.80, 0.90]},
+]
 
 
 def _blend(a, b, t):

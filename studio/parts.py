@@ -12,11 +12,46 @@ from .common import ROOT, StudioError
 HOME = ROOT / "parts"
 NEEDS = {"thing": ("build",), "person": (), "place": ("build",), "pose": ("hands",), "move": (), "film": ("build",)}
 ORDERS = ("cycle", "swing", "slow", "speech", "quick", "shiver", "hop", "search")
+CUE_SOUNDS = ("pop", "boing", "click", "shutter", "crunch", "sparkle", "sizzle", "step")
+CUE_KEYS = frozenset({"sound", "at", "word", "offsets", "count", "every", "fractions", "seconds", "heavy", "max_fraction"})
 _kept = [None, {}, {}]
 
 
 def _number(value, low, high):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+
+def _check_cues(cues):
+    """Validate optional plain-data CUES list declared by a KIND = 'film' part."""
+    if not isinstance(cues, list) or len(cues) > 24:
+        return "CUES must be a list of at most 24 cue dictionaries."
+    for idx, cue in enumerate(cues, 1):
+        if not isinstance(cue, dict):
+            return f"CUES[{idx}] must be a dictionary."
+        extra = sorted(set(cue) - CUE_KEYS)
+        if extra:
+            return f"CUES[{idx}] has unknown key(s): {', '.join(extra)}."
+        if cue.get("sound") not in CUE_SOUNDS:
+            return f"CUES[{idx}]: sound must be one of: {', '.join(CUE_SOUNDS)}."
+        if "at" in cue and not _number(cue["at"], 0, 60):
+            return f"CUES[{idx}]: at must be a number from 0 to 60."
+        if "word" in cue and (not isinstance(cue["word"], str) or not cue["word"].strip()):
+            return f"CUES[{idx}]: word must be a non-empty string."
+        if "count" in cue and (not isinstance(cue["count"], int) or isinstance(cue["count"], bool) or not 1 <= cue["count"] <= 20):
+            return f"CUES[{idx}]: count must be an integer from 1 to 20."
+        if "every" in cue and not _number(cue["every"], 0, 10):
+            return f"CUES[{idx}]: every must be a number from 0 to 10."
+        if "offsets" in cue and (not isinstance(cue["offsets"], list) or not cue["offsets"] or not all(_number(v, -10, 60) for v in cue["offsets"])):
+            return f"CUES[{idx}]: offsets must be a non-empty list of numbers."
+        if "fractions" in cue and (not isinstance(cue["fractions"], list) or not cue["fractions"] or not all(_number(v, 0, 1) for v in cue["fractions"])):
+            return f"CUES[{idx}]: fractions must be a non-empty list of numbers from 0 to 1."
+        if "seconds" in cue and not _number(cue["seconds"], 0.05, 10):
+            return f"CUES[{idx}]: seconds must be a number from 0.05 to 10."
+        if "heavy" in cue and not _number(cue["heavy"], 0.05, 5):
+            return f"CUES[{idx}]: heavy must be a number from 0.05 to 5."
+        if "max_fraction" in cue and not _number(cue["max_fraction"], 0, 1):
+            return f"CUES[{idx}]: max_fraction must be a number from 0 to 1."
+    return ""
 
 
 def _read(path, taken):
@@ -86,6 +121,8 @@ def _read(path, taken):
             fault = f"PLACE {facts['PLACE']!r} does not exist."
         elif functions["build"] != 3:
             fault = "build needs three arguments: build(text, colour, frames)."
+        elif facts.get("CUES") is not None:
+            fault = _check_cues(facts["CUES"])
     return (None, fault) if fault else ({**facts, "NAME": name, "FILE": path}, "")
 
 

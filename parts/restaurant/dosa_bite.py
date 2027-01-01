@@ -10,6 +10,9 @@ SECONDS = 3.6
 PLACE, TIME, LIGHT = "restaurant", "day", "natural"
 LOOK_AT = (0.10, -0.55, 1.60)
 POSTER = 0.92
+CUES = [
+    {"sound": "crunch", "word": "crunch", "at": 0.28, "max_fraction": 0.2},
+]
 
 
 def build(text, colour, frames):

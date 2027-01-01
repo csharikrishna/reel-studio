@@ -135,7 +135,7 @@ The head of the file is plain data: literal values only, because the studio read
 | `place` | `ABOUT`, `build(time, weather)` | `INSIDE` |
 | `pose` | `ABOUT`, `hands(side, top, head, hip)` | `BASE` (stand, floor, seat), `legs(side, hip)` |
 | `move` | `ABOUT`, `STEPS`, `ORDER` | |
-| `film` | `ABOUT`, `SECONDS`, `build(text, colour, frames)` | `PLACE`, `TIME`, `LIGHT`, `LOOK_AT`, `POSTER`, `TEXT` |
+| `film` | `ABOUT`, `SECONDS`, `build(text, colour, frames)` | `PLACE`, `TIME`, `LIGHT`, `LOOK_AT`, `POSTER`, `TEXT`, `CUES` |
 
 `ABOUT` is what the director reads to decide whether to use it. Say what it is, and what `on` does.
 
@@ -198,7 +198,7 @@ Everything else in Blender works too: `import bpy`.
 | `key(thing, "location", frame, value)` | A classic Blender keyframe |
 | `ease(t, start, end)`, `pop(t, start, end)` | Soft change from 0 to 1; `pop` overshoots a little |
 
-A film has 12 pictures a second. `build` makes everything once and may return `move(t)`, which is called for every picture with t from 0 to 1. Other objects: `things.Thing("cow", face="happy")` (its handle is `.handle`, its face `.face.set("sad")`). Whole people: `people.Figure("boy")`, see `school_run.py`. A film costs 12 full pictures for each second: keep it at 2 to 4 seconds.
+A film has 12 pictures a second. `build` makes everything once and may return `move(t)`, which is called for every picture with t from 0 to 1. Other objects: `things.Thing("cow", face="happy")` (its handle is `.handle`, its face `.face.set("sad")`). Whole people: `people.Figure("boy")`, see `school_run.py`. A film costs 12 full pictures for each second: keep it at 2 to 4 seconds. Optional `CUES` is a plain-data list of procedural foley dicts (`sound` in `pop`, `boing`, `click`, `shutter`, `crunch`, `sparkle`, `sizzle`, `step`; keys `at`, `word`, `offsets`, `count`, `every`, `fractions`, `seconds`, `heavy`, `max_fraction`).
 
 ## When something is wrong
 

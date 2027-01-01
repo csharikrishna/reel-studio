@@ -337,6 +337,37 @@ def _format_scc(scc, edge_meta):
     return f"SCC ({len(members)} modules): {', '.join(members)}\n" + "\n".join(edges)
 
 
+def check_no_hardcoded_film_names(studio_root: pathlib.Path, parts_root: pathlib.Path):
+    """Fail if any module in studio/ compares or branches on a specific parts/ film name literal."""
+    film_names = set()
+    if parts_root.is_dir():
+        for py in sorted(parts_root.rglob("*.py")):
+            if py.name.startswith("_") or set(py.relative_to(parts_root).parts) & SKIP_DIRS:
+                continue
+            try:
+                tree = ast.parse(py.read_text(encoding="utf-8-sig"), filename=str(py))
+            except (SyntaxError, OSError):
+                continue
+            for node in tree.body:
+                if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                        and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "KIND"):
+                    try:
+                        if ast.literal_eval(node.value) == "film":
+                            film_names.add(py.stem)
+                    except ValueError:
+                        pass
+    if not film_names:
+        return []
+    offenders = []
+    for py in _iter_py_files(studio_root):
+        tree = ast.parse(py.read_text(encoding="utf-8-sig"), filename=str(py))
+        rel_file = py.relative_to(studio_root).as_posix()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in film_names:
+                offenders.append(f"studio/{rel_file}:{node.lineno} references film name literal {node.value!r}")
+    return offenders
+
+
 class TestArchitectureGuardrails(unittest.TestCase):
     def test_bpy_isolation(self):
         offenders = check_bpy_isolation(STUDIO, "studio")
@@ -393,6 +424,10 @@ class TestArchitectureGuardrails(unittest.TestCase):
                     if target in FORBIDDEN_FROM_DOMAIN_VALIDATION:
                         offenders.append(f"studio/{py.name}:{lineno} [{scope}] imports forbidden '{spec}'")
         self.assertEqual(offenders, [], "Domain validation boundary violations:\n" + "\n".join(offenders))
+
+    def test_no_hardcoded_film_names_in_studio(self):
+        offenders = check_no_hardcoded_film_names(STUDIO, ROOT / "parts")
+        self.assertEqual(offenders, [], "Hardcoded film names in studio/:\n" + "\n".join(offenders))
 
     def test_markdown_internal_links(self):
         broken = check_markdown_links(ROOT)
