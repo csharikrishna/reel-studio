@@ -101,20 +101,23 @@
         "place": "restaurant",
         "time": "day",
         "light": "natural",
-        "shot": "medium",
+        "shot": "wide",
         "people": [
           {
             "who": "arjun",
             "at": "left",
             "face": "smirk",
             "pose": "hold",
-            "holds": "phone"
-          },
+            "holds": "phone",
+            "look": "dosa"
+          }
+        ],
+        "things": [
           {
-            "who": "dosa",
-            "at": "right",
+            "what": "dosa",
+            "at": "table",
             "face": "annoyed",
-            "look": "arjun"
+            "size": 0.72
           }
         ]
       }
@@ -158,11 +161,14 @@
             "at": "right",
             "face": "determined",
             "pose": "give"
-          },
+          }
+        ],
+        "things": [
           {
-            "who": "dosa",
-            "at": "center",
-            "face": "relieved"
+            "what": "dosa",
+            "at": "table",
+            "face": "relieved",
+            "size": 0.72
           }
         ],
         "then": {

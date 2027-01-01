@@ -13,29 +13,35 @@ POSTER = 0.92
 
 
 def build(text, colour, frames):
+    # Support table beneath the dosa plate so it never floats in mid-air; keep boy clear of its right edge.
+    table_wood = kit.wood(1.15)
+    kit.box((1.90, 1.38, 0.10), (-0.42, -0.72, 1.03), table_wood, 0.055)
+    for tx in (-1.20, 0.36):
+        for ty in (-1.22, -0.22):
+            kit.box((0.11, 0.11, 1.03), (tx, ty, 0.515), table_wood, 0.035)
+
     dosa = things.Thing("dosa", face="relieved")
-    dosa.handle.location = (-0.35, -0.72, 1.08)
+    dosa.handle.location = (-0.42, -0.72, 1.08)
     bite_end = [obj for obj in kit.family(dosa.handle) if obj.get("dosa_bite_end")]
 
     boy = people.Figure("teen_boy", {"skin": "brown", "colour": "red"})
-    boy.handle.location = (0.80, -0.45, 0)
     hands = boy.points("hold")
-    hands["hand-1"] = (0.42, -0.72, 1.95)
-    hands["elbow1"] = (0.43, -0.42, 1.62)
-    rest_hand, rest_elbow = hands["hand1"], hands["elbow1"]
+    rest_hand, rest_elbow = hands["hand-1"], hands["elbow-1"]
+    boy.pose(hands, "excited")
+    boy.handle.location = (1.12, -0.45, 0)
 
     crisp = clay((0.76, 0.39, 0.075), 0.78, 0.28, 7, second=(0.48, 0.16, 0.035))
-    piece = ball(0.14, (0.38, -1.08, 1.58), crisp, (1.35, 0.68, 0.48), detail=28)
+    bite_start = (0.44, -0.82, 1.58)
+    bite_target = (0.98, -1.02, 2.16)
+    piece = ball(0.14, bite_start, crisp, (1.35, 0.68, 0.48), detail=28)
     piece_base_scale = tuple(piece.scale)
-    camera = kit.camera((0.0, -7.8, 2.7), (0.12, -0.40, 1.50), lens=62)
-    bite_start = (0.38, -1.08, 1.58)
-    bite_target = (0.80, -1.05, 2.18)
+    camera = kit.camera((0.18, -8.3, 2.65), (0.20, -0.40, 1.58), lens=54)
 
     crumb_material = clay((0.34, 0.095, 0.018), 0.92, 0.12, 5)
     crumbs = [
-        ball(0.035, (0.43, -1.08, 1.62), crumb_material, detail=12),
-        ball(0.026, (0.48, -1.02, 1.55), crumb_material, detail=12),
-        ball(0.022, (0.40, -1.12, 1.52), crumb_material, detail=12),
+        ball(0.038, (0.46, -0.88, 1.60), crumb_material, detail=12),
+        ball(0.028, (0.52, -0.84, 1.52), crumb_material, detail=12),
+        ball(0.024, (0.42, -0.92, 1.48), crumb_material, detail=12),
     ]
     for crumb in crumbs:
         crumb.hide_render = True
@@ -47,12 +53,14 @@ def build(text, colour, frames):
         piece.rotation_euler.y = 0.35 * math.sin(t * math.pi * 2)
 
         hand_mix = kit.ease(t, 0.02, 0.14)
-        hands["hand-1"] = (
-            rest_hand[0] + ((piece.location.x - boy.handle.location.x) - rest_hand[0]) * hand_mix,
-            rest_hand[1] + ((piece.location.y - boy.handle.location.y) - rest_hand[1]) * hand_mix,
-            rest_hand[2] + ((piece.location.z - 0.06) - rest_hand[2]) * hand_mix,
+        target_hand = (
+            (piece.location.x - boy.handle.location.x) - 0.06,
+            (piece.location.y - boy.handle.location.y) - 0.02,
+            piece.location.z - 0.06,
         )
-        target_elbow = (hands["hand-1"][0] * 0.55, -0.38, 1.62)
+        hands["hand-1"] = tuple(a + (b - a) * hand_mix for a, b in zip(rest_hand, target_hand))
+        # Bend the left elbow cleanly outward so the forearm arcs naturally instead of rising straight up.
+        target_elbow = (-0.64, -0.42, 1.58)
         hands["elbow-1"] = tuple(a + (b - a) * hand_mix for a, b in zip(rest_elbow, target_elbow))
 
         bite = kit.ease(t, 0.14, 0.21)
@@ -70,6 +78,6 @@ def build(text, colour, frames):
         mouth = "open" if 0.11 <= t <= 0.25 else "shut"
         boy.pose(hands, face, look=(-0.25, 0.10), mouth=mouth)
         dosa.face.set("relieved" if t > 0.18 else "worried")
-        camera.location.x = 0.12 * math.sin(t * math.pi)
+        camera.location.x = 0.18 + 0.08 * math.sin(t * math.pi)
 
     return move

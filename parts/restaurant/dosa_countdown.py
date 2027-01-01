@@ -16,17 +16,14 @@ POSTER = 0.26
 
 
 def _blend(a, b, t):
-    """Interpolate a Figure pose without changing its discrete base."""
-    out = {}
-    for key, value in a.items():
-        other = b.get(key, value)
-        if isinstance(value, (tuple, list)) and isinstance(other, (tuple, list)):
-            out[key] = tuple(x + (y - x) * t for x, y in zip(value, other))
-        elif isinstance(value, (int, float)) and isinstance(other, (int, float)):
-            out[key] = value + (other - value) * t
-        else:
-            out[key] = other if t >= 0.5 else value
-    return out
+    """Recursively interpolate a Figure pose (handles nested leg point tuples)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {key: _blend(value, b.get(key, value), t) for key, value in a.items()}
+    if isinstance(a, (tuple, list)) and isinstance(b, (tuple, list)):
+        return tuple(_blend(x, y, t) for x, y in zip(a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a + (b - a) * t
+    return b if t >= 0.5 else a
 
 
 def _aim(camera, eye, target):
@@ -67,8 +64,8 @@ def build(text, colour, frames):
     phone.handle.location = (mid[0] + 0.12, mid[1] - 0.18, mid[2] - 0.28)
     phone.handle.scale = (0.72, 0.72, 0.72)
 
-    # A simple restaurant clock is hidden until the photo montage is over.
-    clock_centre = (0.42, 0.18, 2.68)
+    # Wall clock sits left and high above the dosa so it stays fully readable during the cooldown shot.
+    clock_centre = (-0.58, 0.18, 2.78)
     clock_face = ball(0.43, clock_centre, clay((0.84, 0.79, 0.69), 0.88, 0.04), (1, 0.12, 1), detail=40)
     clock_ring = ring(0.45, 0.035, (clock_centre[0], 0.10, clock_centre[2]),
                       clay((0.48, 0.31, 0.15), 0.42, 0.02, metal=0.6), (math.pi / 2, 0, 0))
@@ -87,22 +84,50 @@ def build(text, colour, frames):
     clock_parts = [clock_face, clock_ring, *marks, minute_hand, hour_hand, hub]
     kit.show(clock_parts, False)
 
-    steam_material = clay((0.90, 0.93, 0.96), 0.98, 0.01, 8, clear=0.22)
+    # Soft translucent steam shader (alpha + soft Fresnel edge fade so puffs read as mist, not white eggs).
+    steam_material = bpy.data.materials.new("dosa_steam")
+    steam_material.use_nodes = True
+    snodes, slinks = steam_material.node_tree.nodes, steam_material.node_tree.links
+    sshader = snodes["Principled BSDF"]
+    sshader.inputs["Base Color"].default_value = (0.96, 0.96, 0.95, 1.0)
+    sshader.inputs["Roughness"].default_value = 0.95
+    if "Emission Color" in sshader.inputs:
+        sshader.inputs["Emission Color"].default_value = (0.96, 0.96, 0.94, 1.0)
+        sshader.inputs["Emission Strength"].default_value = 0.25
+    slw = snodes.new("ShaderNodeLayerWeight")
+    slw.inputs["Blend"].default_value = 0.35
+    smath = snodes.new("ShaderNodeMath")
+    smath.operation = "MULTIPLY"
+    smath.inputs[1].default_value = 0.16
+    sinv = snodes.new("ShaderNodeMath")
+    sinv.operation = "SUBTRACT"
+    sinv.inputs[0].default_value = 1.0
+    slinks.new(slw.outputs["Facing"], sinv.inputs[1])
+    slinks.new(sinv.outputs[0], smath.inputs[0])
+    slinks.new(smath.outputs[0], sshader.inputs["Alpha"])
+
+    puff_specs = (
+        (-1.18, -0.84, 2.02, 0.062, (1.05, 0.82, 1.35), 0.00),
+        (-1.08, -0.88, 2.24, 0.070, (1.12, 0.85, 1.42), 0.05),
+        (-0.34, -0.82, 2.04, 0.060, (1.02, 0.80, 1.32), 0.09),
+        (-0.42, -0.88, 2.28, 0.072, (1.14, 0.86, 1.40), 0.13),
+        (-0.80, -0.86, 2.56, 0.068, (1.10, 0.84, 1.35), 0.17),
+    )
     wisps = []
-    for n in range(6):
-        radius = 0.055 + 0.008 * (n % 2)
-        world_origin = (-1.08 + 0.14 * n, -1.00, 2.08 + 0.05 * (n % 3))
+    for wx, wy, wz, radius, shape, delay in puff_specs:
         # Parent steam to the dosa so it travels with the waiter and stays over the plate after hand-off.
-        local_origin = ((world_origin[0] + 0.73) / 0.76,
-                        (world_origin[1] + 0.83) / 0.76,
-                        (world_origin[2] - 1.16) / 0.76)
-        puff = ball(radius, (0, 0, 0), steam_material, (0.75, 0.55, 1.35), detail=20)
+        local_origin = ((wx + 0.73) / 0.76,
+                        (wy + 0.83) / 0.76,
+                        (wz - 1.16) / 0.76)
+        puff = ball(radius, (0, 0, 0), steam_material, shape, detail=20)
         puff.parent = dosa.handle
         puff.location = local_origin
         puff.scale = tuple(value / 0.76 for value in puff.scale)
         base_scale = tuple(puff.scale)
         puff.hide_render = False
-        wisps.append((puff, local_origin, base_scale, n * 0.055))
+        if hasattr(puff, "visible_shadow"):
+            puff.visible_shadow = False
+        wisps.append((puff, local_origin, base_scale, delay))
 
     camera = kit.camera((0.0, -8.8, 2.8), (0.0, 0.0, 1.55), lens=58)
     flash = kit.point_light((0.75, -0.85, 1.95), 0, (1.0, 0.86, 0.62), 0.18)
@@ -116,8 +141,10 @@ def build(text, colour, frames):
         waiter.handle.location.z = 0.035 * abs(math.sin(t * math.pi * 12)) * (1 - depart)
         pose_mix = kit.ease(t, 0.16, 0.30)
         pose_mix = pose_mix * (1 - kit.ease(t, 0.34, 0.52))
-        waiter.pose(_blend(run_pose, hold_pose, pose_mix), "excited" if t < 0.34 else "proud")
         kit.show(kit.family(waiter.handle), t < 0.60)
+        if t < 0.60:
+            # Call pose AFTER kit.show so hidden expression parts (tears/arcs/lids/tongue) stay hidden.
+            waiter.pose(_blend(run_pose, hold_pose, pose_mix), "excited" if t < 0.34 else "proud")
 
         if t >= 0.31 and not released[0]:
             bpy.context.view_layer.update()
@@ -126,17 +153,17 @@ def build(text, colour, frames):
             dosa.handle.matrix_world = world_matrix
             released[0] = True
 
-        # Two deliberate angles: a near-overhead food shot, then a side phone shot.
+        # Deliberate angles keeping both dosa/clock AND Arjun comfortably inside the 9:16 frame.
         if t < 0.32:
             eye, target = (0.0, -8.8, 2.8), (0.0, 0.0, 1.55)
         elif t < 0.48:
-            eye, target = (0.1, -5.2, 5.0), (-0.55, -0.65, 1.30)
+            eye, target = (0.1, -5.4, 4.9), (-0.55, -0.65, 1.30)
         elif t < 0.65:
-            eye, target = (2.5, -6.4, 2.55), (-0.15, -0.55, 1.32)
+            eye, target = (2.1, -7.4, 2.55), (0.10, -0.45, 1.40)
         elif t < 0.72:
-            eye, target = (1.8, -6.2, 2.65), (0.45, -0.55, 1.55)
+            eye, target = (1.5, -7.4, 2.60), (0.18, -0.45, 1.52)
         else:
-            eye, target = (0.1, -6.8, 3.0), (-0.28, -0.36, 1.95)
+            eye, target = (-0.1, -7.8, 2.95), (-0.30, -0.35, 2.02)
         _aim(camera, eye, target)
 
         # Camera-flash pulses are short; their matching shutter sounds are word-timed in SFX.
