@@ -54,6 +54,30 @@ def click():
     return _stereo((body * 0.7 + tick) * 0.25)
 
 
+def shutter():
+    """A short, dry mechanical camera shutter with a bright click and tiny release."""
+    n = int(0.105 * RATE)
+    t = np.arange(n) / RATE
+    noise = np.random.default_rng(23).standard_normal(n)
+    snap = _bandpass(noise, 950, 8500) * np.exp(-t * 95)
+    spring = np.sin(2 * np.pi * (1750 - 420 * t) * t) * np.exp(-t * 48)
+    return _stereo((snap * 0.18 + spring * 0.12) * np.minimum(1, t / 0.0015), pan=0.05)
+
+
+def crunch():
+    """Layered, deterministic crisp-food bite: dry crackle, a low snap and a short airy tail."""
+    n = int(0.34 * RATE)
+    t = np.arange(n) / RATE
+    rng = np.random.default_rng(711)
+    noise = rng.standard_normal(n)
+    crackle = _bandpass(noise, 900, 9500) * np.exp(-t * 18)
+    low_noise = _bandpass(noise, 120, 850) * np.exp(-t * 42)
+    snap = np.sin(2 * np.pi * (210 - 95 * t) * t) * np.exp(-t * 27)
+    tail = _bandpass(rng.standard_normal(n), 1800, 7200) * np.exp(-t * 32)
+    envelope = np.minimum(1, t / 0.002)
+    return _stereo((crackle * 0.105 + low_noise * 0.075 + snap * 0.22 + tail * 0.035) * envelope, pan=-0.04)
+
+
 def sparkle():
     """Warm gentle chime when a lamp, diya, or candle glows on."""
     n = int(0.75 * RATE)
@@ -67,13 +91,23 @@ def sparkle():
     return _stereo(mono * 0.14, pan=0.15)
 
 
+def sizzle(seconds=1.1):
+    """Quiet hot-food crackle under a fresh dosa delivery."""
+    n = max(int(seconds * RATE), RATE // 4)
+    t = np.arange(n) / RATE
+    noise = np.random.default_rng(91).standard_normal(n)
+    hiss = _bandpass(noise, 1500, 9000)
+    envelope = np.minimum(1, t / 0.08) * np.minimum(1, (seconds - t) / 0.18)
+    rms = float(np.sqrt(np.mean(hiss ** 2))) + 1e-6
+    return _stereo(hiss * (0.012 / rms) * envelope)
+
+
 def rain(seconds):
     """Gentle stereo rain ambience bed for `weather: 'rain'` scenes."""
     n = max(int(seconds * RATE), RATE // 2)
     rng = np.random.default_rng(42)
     left = _bandpass(rng.standard_normal(n), 350, 3800)
     right = _bandpass(rng.standard_normal(n), 350, 3800)
-    # Soft fade in/out
     fade = min(int(0.25 * RATE), n // 4)
     env = np.ones(n, np.float32)
     env[:fade] = np.linspace(0, 1, fade)
@@ -93,14 +127,52 @@ def step(number=0, heavy=1.0):
     return _stereo((sole * 0.55 + body) * np.minimum(1, t / 0.003) * 0.17 * heavy)
 
 
+def _word_times(scene):
+    """Timed word starts for a scene, normalised to lowercase ASCII words."""
+    out = []
+    for item in scene.get("words") or []:
+        if not isinstance(item, (tuple, list)) or len(item) < 3:
+            continue
+        token = "".join(ch for ch in str(item[0]).lower() if ch.isalnum())
+        try:
+            at = float(item[1])
+        except (TypeError, ValueError):
+            continue
+        if token:
+            out.append((token, at))
+    return out
+
+
+def _word_time(scene, word, fallback):
+    return next((at for token, at in _word_times(scene) if token == word), fallback)
+
+
 def cues_for_scene(scene):
-    """Return list of (stereo_audio, absolute_start_seconds) foley cues for one 3D scene."""
+    """Return list of (stereo_audio, absolute_start_seconds) foley cues for one scene."""
     stage = scene.get("stage")
-    if not isinstance(stage, dict) or stage.get("film"):
+    if not isinstance(stage, dict):
         return []
     out = []
     start = float(scene.get("start", 0.0))
     length = float(scene.get("length", 2.0))
+    film = str(stage.get("film") or "")
+
+    # Foley remains available for custom 3D films, whose motion is built in parts/.
+    if film == "dosa_delivery":
+        out.extend((step(n, 1.1), start + 0.20 + n * 0.22) for n in range(3))
+        out.append((sizzle(min(1.1, length)), start + 0.48))
+    elif film == "dosa_photos":
+        times = _word_times(scene)
+        anchors = [_word_time(scene, word, fallback) for word, fallback in (("above", 0.68), ("side", 1.62))]
+        out.extend((shutter(), start + at) for at in anchors)
+    elif film == "dosa_time_lapse":
+        out.extend((click(), start + at) for at in (0.42, 1.08, 1.74) if at < length)
+    elif film == "dosa_bite":
+        at = _word_time(scene, "crunch", min(0.28, length * 0.2))
+        out.append((crunch(), start + at))
+
+    if film:
+        return out
 
     # Character bounce/jump cue
     people = stage.get("people") or []
@@ -125,7 +197,7 @@ def cues_for_scene(scene):
     # Timed `then` cue on the exact spoken word
     then = stage.get("then")
     if isinstance(then, dict):
-        when = start + studio.moment(scene)  # word times count from the start of the scene, sounds from the start of the video
+        when = start + studio.moment(scene)
         if then.get("light") == "dark" or any(p.get("on") is False for p in (then.get("people") or [])):
             out.append((click(), when))
         elif then.get("light") in ("lamp", "glow"):
