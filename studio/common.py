@@ -1,4 +1,5 @@
 """Folders, settings and small helpers shared by every part of the studio."""
+import contextlib
 import hashlib
 import json
 import os
@@ -67,6 +68,18 @@ class Cancelled(Exception):
 
 
 _lock = threading.Lock()
+_overrides = threading.local()
+
+
+@contextlib.contextmanager
+def settings_override(**changes):
+    """Temporarily override settings in memory for the current thread (never modifies settings.json)."""
+    prev = getattr(_overrides, "values", {})
+    _overrides.values = {**prev, **changes}
+    try:
+        yield _overrides.values
+    finally:
+        _overrides.values = prev
 
 
 def settings():
@@ -76,6 +89,9 @@ def settings():
             values.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
         except ValueError as exc:
             raise StudioError(f"settings.json is not valid JSON ({exc}). Fix it, or delete the file to start fresh.") from exc
+    active = getattr(_overrides, "values", None)
+    if active:
+        values.update(active)
     return values
 
 
