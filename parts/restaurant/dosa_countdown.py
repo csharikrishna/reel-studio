@@ -94,7 +94,7 @@ def build(text, colour, frames):
         origin = (-1.08 + 0.14 * n, -1.00, 2.08 + 0.05 * (n % 3))
         puff = ball(radius, origin, steam_material, (0.75, 0.55, 1.35), detail=20)
         base_scale = tuple(puff.scale)
-        puff.hide_render = True
+        puff.hide_render = False
         wisps.append((puff, origin, base_scale, n * 0.055))
 
     camera = kit.camera((0.0, -8.8, 2.8), (0.0, 0.0, 1.55), lens=58)
@@ -144,7 +144,7 @@ def build(text, colour, frames):
         hour_hand.rotation_euler.y = 0.0525 * time_progress
         for puff, origin, base_scale, delay in wisps:
             fade = kit.ease(t, 0.73 + delay, 0.95 + delay * 0.35)
-            puff.hide_render = t < 0.72
+            puff.hide_render = fade >= 0.995
             puff.location = (origin[0] + 0.06 * math.sin(t * 5 + delay * 8),
                              origin[1], origin[2] + 0.20 * fade)
             puff.scale = tuple(max(0.0005, value * (1 - fade)) for value in base_scale)

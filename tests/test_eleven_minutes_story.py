@@ -115,6 +115,13 @@ def main():
     check("bite uses a hand-held piece and opens the mouth at the bite",
           'hands["hand-1"] = (' in bite_source and 'mouth = "open" if 0.11 <= t <= 0.25' in bite_source)
 
+    countdown_source = (ROOT / "parts" / "restaurant" / "dosa_countdown.py").read_text(encoding="utf-8")
+    check("steam is visible while fresh and fades during the clock transition",
+          "puff.hide_render = False" in countdown_source
+          and "puff.hide_render = fade >= 0.995" in countdown_source)
+    check("delivery waiter exits rather than running in place",
+          "kit.show(kit.family(waiter.handle), t < 0.60)" in countdown_source)
+
     if wrong:
         raise SystemExit(f"{len(wrong)} Eleven Minutes regression checks failed: {wrong}")
     print("ALL ELEVEN MINUTES CHECKS OK")
