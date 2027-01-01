@@ -22,8 +22,12 @@ def build(colour, on):
     turned([(0, 0), (1.05, 0), (1.16, 0.10), (1.10, 0.10), (1.0, 0.05), (0, 0.05)], steel, squash=0.62)
     rod(0.44, 1.62, (0, 0, 0.50), crisp, (0, math.pi / 2, 0))
     for s in (-1, 1):
-        ring(0.40, 0.05, (s * 0.82, 0, 0.50), crisp, (0, math.pi / 2, 0))
-        ball(0.33, (s * 0.80, 0, 0.50), golden, (0.35, 1, 1), detail=28)
+        rim = ring(0.40, 0.05, (s * 0.82, 0, 0.50), crisp, (0, math.pi / 2, 0))
+        cap = ball(0.33, (s * 0.80, 0, 0.50), golden, (0.35, 1, 1), detail=28)
+        if s == 1:
+            # The right end is a separate, removable cap for the final bite shot.
+            rim["dosa_bite_end"] = True
+            cap["dosa_bite_end"] = True
 
     # Irregular toasted freckles make the surface read as a cooked dosa, not a smooth bread roll.
     freckles = (
