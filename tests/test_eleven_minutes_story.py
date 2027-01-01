@@ -114,6 +114,9 @@ def main():
           'kit.show(bite_end, t < 0.20)' in bite_source and "crumb.location" in bite_source)
     check("bite uses a hand-held piece and opens the mouth at the bite",
           'hands["hand-1"] = (' in bite_source and 'mouth = "open" if 0.11 <= t <= 0.25' in bite_source)
+    check("boy steps close enough to reach the dosa without an overextended arm",
+          "boy.handle.location = (0.80, -0.45, 0)" in bite_source
+          and "bite_target = (0.80, -1.05, 2.18)" in bite_source)
 
     countdown_source = (ROOT / "parts" / "restaurant" / "dosa_countdown.py").read_text(encoding="utf-8")
     check("steam is visible while fresh and fades during the clock transition",

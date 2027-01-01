@@ -18,7 +18,7 @@ def build(text, colour, frames):
     bite_end = [obj for obj in kit.family(dosa.handle) if obj.get("dosa_bite_end")]
 
     boy = people.Figure("teen_boy", {"skin": "brown", "colour": "red"})
-    boy.handle.location = (0.80, -0.02, 0)
+    boy.handle.location = (0.80, -0.45, 0)
     hands = boy.points("hold")
     hands["hand-1"] = (0.42, -0.72, 1.95)
     hands["elbow1"] = (0.43, -0.42, 1.62)
@@ -29,7 +29,7 @@ def build(text, colour, frames):
     piece_base_scale = tuple(piece.scale)
     camera = kit.camera((0.0, -7.8, 2.7), (0.12, -0.40, 1.50), lens=62)
     bite_start = (0.38, -1.08, 1.58)
-    bite_target = (0.80, -0.72, 2.10)
+    bite_target = (0.80, -1.05, 2.18)
 
     crumb_material = clay((0.34, 0.095, 0.018), 0.92, 0.12, 5)
     crumbs = [
