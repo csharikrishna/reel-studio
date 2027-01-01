@@ -1,7 +1,7 @@
-"""Regression tests for the Eleven Minutes dosa short and its custom 3D-film foley.
+"""Regression checks for the Eleven Minutes story, film routing, and word-timed foley.
 
 Run: runtime\\env\\Scripts\\python.exe tests\\test_eleven_minutes_story.py
-No Blender render or paid service is required for these checks.
+These checks do not require Blender and do not replace a local render review.
 """
 import json
 import sys
@@ -26,56 +26,89 @@ def main():
     raw = json.loads(story_path.read_text(encoding="utf-8"))
     checked = plan.check(raw, story_path.parent)
 
-    expected_films = {"dosa_delivery", "dosa_photos", "dosa_time_lapse", "dosa_bite"}
-    actual_films = {
-        scene.get("stage", {}).get("film")
-        for scene in checked["scenes"]
+    expected_films = {"dosa_countdown", "dosa_bite"}
+    film_scenes = [
+        scene for scene in checked["scenes"]
         if isinstance(scene.get("stage"), dict) and scene["stage"].get("film")
-    }
-    check("the example plan validates", len(checked["scenes"]) == 12, str(len(checked["scenes"])))
-    check("all four custom dosa films are referenced", actual_films == expected_films, str(actual_films))
-    check("the story carries a clear causal engine", bool(raw.get("engine") and raw.get("retell")))
-    check("the countdown connects minute 3 to minute 9", "Six minutes pass" in raw["scenes"][7]["say"] and "Minute nine" in raw["scenes"][8]["say"])
-    check("the ending explicitly pays off with a bite", raw["scenes"][-1]["stage"].get("film") == "dosa_bite" and raw["scenes"][-1]["say"].startswith("Crunch."))
+    ]
+    actual_films = {scene["stage"]["film"] for scene in film_scenes}
+    check("the example plan validates", len(checked["scenes"]) == 8, str(len(checked["scenes"])))
+    check("the story uses no more than two custom films", len(film_scenes) <= 2, str(actual_films))
+    check("both custom films are referenced exactly once", actual_films == expected_films and len(film_scenes) == 2, str(actual_films))
+    check("every spoken line is at most twelve words", max(len(s["say"].split()) for s in checked["scenes"]) <= 12)
+    check("countdown preserves the one / three / six-minute sequence",
+          "minute one" in raw["scenes"][2]["say"].lower()
+          and "minute three" in raw["scenes"][2]["say"].lower()
+          and "six minutes pass" in raw["scenes"][2]["say"].lower(),
+          raw["scenes"][2]["say"])
+    check("final line pays off with a bite", raw["scenes"][-1]["stage"].get("film") == "dosa_bite"
+          and raw["scenes"][-1]["say"].startswith("Crunch."))
 
     good, bad = parts.load()
-    check("all custom film parts pass metadata loading", not bad, str(bad))
-    check("all four custom film modules are discoverable", expected_films <= {name for name, facts in good.items() if facts.get("KIND") == "film"})
+    check("all custom part metadata loads without faults", not bad, str(bad))
+    film_names = {name for name, facts in good.items() if facts.get("KIND") == "film"}
+    check("the two films are discoverable", expected_films <= film_names, str(expected_films - film_names))
+    check("obsolete one-purpose film references are gone",
+          not ({"dosa_delivery", "dosa_photos", "dosa_time_lapse"} & actual_films), str(actual_films))
 
-    # The final crunch is aligned to the spoken word even though the scene uses a custom film.
+    # The phone is a real, supported transition from Arjun to Ammamma.
+    handover = checked["scenes"][5]["stage"]
+    transfer = (handover.get("then") or {}).get("people") or []
+    check("Ammamma's phone handover is validated as a pass",
+          len(transfer) == 1 and transfer[0].get("action") == "pass"
+          and transfer[0].get("target") == "phone" and transfer[0].get("to") == "ammamma",
+          str(transfer))
+
+    # Countdown film foley: three delivery footsteps, hot-food sizzle, three shutters, and clock ticks.
+    countdown_scene = {
+        "stage": {"film": "dosa_countdown"},
+        "say": "Delivered at minute one. Photos at minute three. Six minutes pass.",
+        "start": 2.0,
+        "length": 5.3,
+        "words": [
+            ("Delivered", 0.1, 0.3), ("at", 0.3, 0.4), ("minute", 0.4, 0.6), ("one.", 0.6, 0.8),
+            ("Photos", 1.35, 1.58), ("at", 1.58, 1.72), ("minute", 1.72, 1.9), ("three.", 1.9, 2.2),
+            ("Six", 2.4, 2.6), ("minutes", 2.6, 2.9), ("pass.", 2.9, 3.2),
+        ],
+    }
+    countdown_cues = sfx.cues_for_scene(countdown_scene)
+    countdown_times = [at for _, at in countdown_cues]
+    check("countdown film generates all ten intended foley cues", len(countdown_cues) == 10,
+          str(countdown_times))
+    check("countdown shutters are word-anchored to Photos",
+          sum(1 for at in countdown_times if 3.35 <= at <= 4.20) == 3,
+          str(countdown_times))
+    expected_ticks = [2.0 + 5.3 * fraction for fraction in (0.70, 0.80, 0.90)]
+    check("clock ticks are distributed across the last third of the scene",
+          all(any(abs(at - expected) < 0.001 for at in countdown_times) for expected in expected_ticks),
+          str(countdown_times))
+
     bite_scene = {
         "stage": {"film": "dosa_bite"},
         "say": "Crunch. Eleven minutes. Worth every crunch.",
-        "start": 2.0,
+        "start": 8.0,
         "length": 3.6,
         "words": [("Crunch.", 0.34, 0.62), ("Eleven", 0.86, 1.10)],
     }
     bite_cues = sfx.cues_for_scene(bite_scene)
-    check("custom bite film receives its signature crunch cue", len(bite_cues) == 1 and abs(bite_cues[0][1] - 2.34) < 0.001, str([at for _, at in bite_cues]))
+    check("final bite film receives a crunch aligned to the word",
+          len(bite_cues) == 1 and abs(bite_cues[0][1] - 8.34) < 0.001,
+          str([at for _, at in bite_cues]))
     if bite_cues:
-        check("crunch cue is stereo and non-empty", bite_cues[0][0].ndim == 2 and bite_cues[0][0].shape[0] == 2 and bite_cues[0][0].shape[1] > 0)
+        check("crunch cue is stereo and non-empty",
+              bite_cues[0][0].ndim == 2 and bite_cues[0][0].shape[0] == 2
+              and bite_cues[0][0].shape[1] > 0)
 
-    photo_scene = {
-        "stage": {"film": "dosa_photos"},
-        "say": "One photo from above. One from the side.",
-        "start": 5.0,
-        "length": 3.2,
-        "words": [
-            ("One", 0.1, 0.2), ("photo", 0.3, 0.5), ("from", 0.5, 0.7), ("above.", 0.75, 0.9),
-            ("One", 1.0, 1.1), ("from", 1.1, 1.3), ("the", 1.3, 1.4), ("side.", 1.5, 1.7),
-        ],
-    }
-    photo_cues = sfx.cues_for_scene(photo_scene)
-    check("photo montage gets two shutter sounds", len(photo_cues) == 2, str([at for _, at in photo_cues]))
-    check("shutters align to the two narrated angles", len(photo_cues) == 2 and abs(photo_cues[0][1] - 5.75) < 0.001 and abs(photo_cues[1][1] - 6.50) < 0.001, str([at for _, at in photo_cues]))
-
-    delivery_cues = sfx.cues_for_scene({"stage": {"film": "dosa_delivery"}, "start": 0.0, "length": 3.0})
-    clock_cues = sfx.cues_for_scene({"stage": {"film": "dosa_time_lapse"}, "start": 0.0, "length": 2.8})
-    check("delivery film has three footsteps plus hot-food sizzle", len(delivery_cues) == 4 and abs(delivery_cues[-1][1] - 0.48) < 0.001)
-    check("time-lapse film has three clock ticks", len(clock_cues) == 3)
     one, two = sfx.crunch(), sfx.crunch()
     check("crunch waveform is deterministic", one.shape == two.shape and (one == two).all())
-    check("crunch waveform has no invalid values", bool((one == one).all()) and float(abs(one).max()) < 1.0)
+    check("crunch waveform has no invalid values",
+          bool((one == one).all()) and float(abs(one).max()) < 1.0)
+
+    dosa_source = (ROOT / "parts" / "restaurant" / "dosa.py").read_text(encoding="utf-8")
+    bite_source = (ROOT / "parts" / "restaurant" / "dosa_bite.py").read_text(encoding="utf-8")
+    check("dosa model exposes a removable bite end", '["dosa_bite_end"] = True' in dosa_source)
+    check("bite film removes the end and releases falling crumbs",
+          'kit.show(bite_end, t < 0.78)' in bite_source and "crumb.location" in bite_source)
 
     if wrong:
         raise SystemExit(f"{len(wrong)} Eleven Minutes regression checks failed: {wrong}")

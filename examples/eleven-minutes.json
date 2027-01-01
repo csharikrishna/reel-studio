@@ -10,19 +10,36 @@
   "voice_style": "A lively dosa narrator: dry, expressive, playfully offended by phones, then relieved and delighted",
   "idea": {
     "text": "A dosa has eleven minutes to live",
-    "genre": ["funny"],
+    "genre": [
+      "funny"
+    ],
     "story": "A fresh dosa has eleven minutes to stay crisp, but a boy photographs it instead of eating it. Six minutes pass, the dosa starts to soften, and his grandmother finally gets the phone out of the way."
   },
   "engine": "A fresh dosa wants to be eaten while it is crisp, BUT Arjun keeps photographing it, SO the dosa cools, BUT Ammamma takes the phone, UNTIL Arjun finally takes the first bite.",
   "retell": "A dosa is nearly ruined by a food photographer, until his grandmother reminds him to eat it hot.",
   "players": {
-    "dosa": {"type": "dosa"},
-    "arjun": {"type": "teen_boy", "skin": "brown", "colour": "red"},
-    "ammamma": {"type": "grandma", "skin": "brown"},
-    "waiter": {"type": "waiter", "skin": "brown"}
+    "dosa": {
+      "type": "dosa"
+    },
+    "arjun": {
+      "type": "teen_boy",
+      "skin": "brown",
+      "colour": "red"
+    },
+    "ammamma": {
+      "type": "grandma",
+      "skin": "brown"
+    },
+    "waiter": {
+      "type": "waiter",
+      "skin": "brown"
+    }
   },
   "sets": {
-    "restaurant": {"wall": "cream", "floor": "tiles"}
+    "restaurant": {
+      "wall": "cream",
+      "floor": "tiles"
+    }
   },
   "scenes": [
     {
@@ -30,8 +47,16 @@
       "acting": "calm, ominously matter of fact",
       "strong": "eleven",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "close",
-        "people": [{"who": "dosa", "face": "determined"}]
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "dosa",
+            "face": "determined"
+          }
+        ]
       }
     },
     {
@@ -39,46 +64,34 @@
       "acting": "proud, with a tiny flourish on dosa",
       "strong": "crispy",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "medium",
-        "people": [{"who": "dosa", "face": "proud"}],
-        "then": {"on": "dosa", "people": [{"who": "dosa", "face": "wink"}]}
-      }
-    },
-    {
-      "say": "Minute one. The waiter rushes me to the table, still sizzling.",
-      "acting": "breathless and excited",
-      "strong": "rushes",
-      "stage": {"film": "dosa_delivery"}
-    },
-    {
-      "say": "Minute two. Arjun spots me.",
-      "acting": "soft, hopeful",
-      "strong": "spots",
-      "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "medium",
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
         "people": [
-          {"who": "arjun", "at": "left", "face": "love", "look": "dosa"},
-          {"who": "dosa", "at": "right", "face": "shy", "look": "arjun"}
-        ]
+          {
+            "who": "dosa",
+            "face": "proud"
+          }
+        ],
+        "then": {
+          "on": "dosa",
+          "people": [
+            {
+              "who": "dosa",
+              "face": "wink"
+            }
+          ]
+        }
       }
     },
     {
-      "say": "Minute three. Out comes his phone.",
-      "acting": "suspicious, slowly losing hope",
-      "strong": "phone",
+      "say": "Delivered at minute one. Photos at minute three. Six minutes pass.",
+      "acting": "brisk, pleased at first, then increasingly alarmed",
+      "strong": "Photos",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "medium",
-        "people": [
-          {"who": "arjun", "face": "excited", "pose": "hold", "holds": "phone"},
-          {"who": "dosa", "face": "confused"}
-        ]
+        "film": "dosa_countdown"
       }
-    },
-    {
-      "say": "One photo from above. One from the side. Another, just in case.",
-      "acting": "counting, increasingly unimpressed",
-      "strong": "side",
-      "stage": {"film": "dosa_photos"}
     },
     {
       "say": "He posts, “Yummy!” He hasn't even tasted me.",
@@ -86,26 +99,42 @@
       "speaker": "arjun",
       "strong": "Yummy",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "medium",
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
         "people": [
-          {"who": "arjun", "at": "left", "face": "smirk", "pose": "hold", "holds": "phone"},
-          {"who": "dosa", "at": "right", "face": "annoyed", "look": "arjun"}
+          {
+            "who": "arjun",
+            "at": "left",
+            "face": "smirk",
+            "pose": "hold",
+            "holds": "phone"
+          },
+          {
+            "who": "dosa",
+            "at": "right",
+            "face": "annoyed",
+            "look": "arjun"
+          }
         ]
       }
-    },
-    {
-      "say": "Six minutes pass. My steam disappears.",
-      "acting": "quietly alarmed",
-      "strong": "disappears",
-      "stage": {"film": "dosa_time_lapse"}
     },
     {
       "say": "Minute nine. My edges are losing their crunch.",
       "acting": "worried, voice getting smaller",
       "strong": "crunch",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "close",
-        "people": [{"who": "dosa", "face": "worried"}]
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "dosa",
+            "face": "worried"
+          }
+        ]
       }
     },
     {
@@ -113,15 +142,40 @@
       "acting": "surprised, then hopeful",
       "strong": "takes",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "medium",
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "medium",
         "people": [
-          {"who": "arjun", "at": "left", "face": "shocked", "pose": "hold", "holds": "phone"},
-          {"who": "ammamma", "at": "right", "face": "determined", "pose": "give"},
-          {"who": "dosa", "at": "center", "face": "relieved"}
+          {
+            "who": "arjun",
+            "at": "left",
+            "face": "shocked",
+            "pose": "hold",
+            "holds": "phone"
+          },
+          {
+            "who": "ammamma",
+            "at": "right",
+            "face": "determined",
+            "pose": "give"
+          },
+          {
+            "who": "dosa",
+            "at": "center",
+            "face": "relieved"
+          }
         ],
         "then": {
           "on": "takes",
-          "people": [{"who": "arjun", "action": "pass", "target": "phone", "to": "ammamma"}]
+          "people": [
+            {
+              "who": "arjun",
+              "action": "pass",
+              "target": "phone",
+              "to": "ammamma"
+            }
+          ]
         }
       }
     },
@@ -131,8 +185,18 @@
       "speaker": "ammamma",
       "strong": "hot",
       "stage": {
-        "place": "restaurant", "time": "day", "light": "natural", "shot": "close",
-        "people": [{"who": "ammamma", "face": "determined", "pose": "point", "does": "talk"}]
+        "place": "restaurant",
+        "time": "day",
+        "light": "natural",
+        "shot": "close",
+        "people": [
+          {
+            "who": "ammamma",
+            "face": "determined",
+            "pose": "point",
+            "does": "talk"
+          }
+        ]
       }
     },
     {
@@ -140,7 +204,9 @@
       "acting": "blissful, with a satisfied pause after crunch",
       "strong": "Crunch",
       "pause": 0.25,
-      "stage": {"film": "dosa_bite"}
+      "stage": {
+        "film": "dosa_bite"
+      }
     }
   ],
   "end": {},

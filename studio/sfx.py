@@ -158,15 +158,13 @@ def cues_for_scene(scene):
     film = str(stage.get("film") or "")
 
     # Foley remains available for custom 3D films, whose motion is built in parts/.
-    if film == "dosa_delivery":
-        out.extend((step(n, 1.1), start + 0.20 + n * 0.22) for n in range(3))
-        out.append((sizzle(min(1.1, length)), start + 0.48))
-    elif film == "dosa_photos":
-        times = _word_times(scene)
-        anchors = [_word_time(scene, word, fallback) for word, fallback in (("above", 0.68), ("side", 1.62))]
-        out.extend((shutter(), start + at) for at in anchors)
-    elif film == "dosa_time_lapse":
-        out.extend((click(), start + at) for at in (0.42, 1.08, 1.74) if at < length)
+    if film == "dosa_countdown":
+        # Delivery footsteps, hot-food sizzle, three photo shutters, then clock ticks.
+        out.extend((step(n, 1.1), start + 0.18 + n * 0.20) for n in range(3))
+        out.append((sizzle(min(1.1, length)), start + 0.42))
+        photo_at = _word_time(scene, "photos", 1.42)
+        out.extend((shutter(), start + photo_at + offset) for offset in (0.0, 0.42, 0.84))
+        out.extend((click(), start + length * fraction) for fraction in (0.70, 0.80, 0.90))
     elif film == "dosa_bite":
         at = _word_time(scene, "crunch", min(0.28, length * 0.2))
         out.append((crunch(), start + at))

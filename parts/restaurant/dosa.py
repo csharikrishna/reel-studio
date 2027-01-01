@@ -27,10 +27,9 @@ def build(colour, on):
 
     # Irregular toasted freckles make the surface read as a cooked dosa, not a smooth bread roll.
     freckles = (
-        (-0.70, -0.27, 0.73, 0.055), (-0.52, -0.39, 0.34, 0.043),
-        (-0.28, -0.425, 0.80, 0.050), (0.18, -0.425, 0.28, 0.045),
-        (0.46, -0.35, 0.73, 0.060), (0.68, -0.23, 0.38, 0.047),
-        (-0.77, -0.15, 0.52, 0.040), (0.76, -0.13, 0.58, 0.044),
+        # Keep toasted spots near the ends, clear of the centre face and its expression patches.
+        (-0.77, -0.18, 0.38, 0.050), (-0.70, -0.22, 0.74, 0.055),
+        (0.70, -0.22, 0.38, 0.047), (0.77, -0.16, 0.72, 0.052),
     )
     for x, y, z, radius in freckles:
         ball(radius, (x, y, z), toasted, (1.25, 0.28, 0.72), detail=16)
