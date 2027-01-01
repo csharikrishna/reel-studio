@@ -5,10 +5,12 @@ import logging
 import math
 import os
 import re
+import tempfile
 import time
 import wave
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -98,6 +100,61 @@ def storyboard(folder, tell=None, cancelled=None):
     return {"notes": notes}
 
 
+def _clipped_box(box, margin=0.03):
+    """Return True if a normalized (left, right, bottom, top) camera box extends past the frame."""
+    if not isinstance(box, (tuple, list)) or len(box) != 4:
+        return False
+    left, right, bottom, top = box
+    return left < -margin or right > 1.0 + margin or bottom < -margin or top > 1.0 + margin
+
+
+def preflight(plan, size, progress=None, notes=None):
+    """Fast dry Blender validation before full rendering (catches crashes, unsupported actions, and clipped props).
+
+    Auto-widens ``medium`` -> ``wide`` in memory when a foreground/table prop is clipped.
+    Raises StudioError with scene numbers if any scene fails to build cleanly."""
+    staged = {n: s["stage"] for n, s in enumerate(plan["scenes"], 1) if s.get("stage")}
+    if not staged:
+        return []
+    for number, form in staged.items():
+        info = stage.route_info(form)
+        if info["unsupported"]:
+            raise StudioError(f"Pre-flight failed — Scene {number}: unsupported 3D action(s): {', '.join(info['unsupported'])}.")
+    tell = progress.say if progress is not None else (lambda text, part=0.0: None)
+    stopped = progress.stopped if progress is not None else (lambda: False)
+    boxes = {}
+    with tempfile.TemporaryDirectory(prefix="reelstudio-preflight-") as tmp:
+        result = stage.dry_run(
+            [{"id": f"scene {n}", "form": form, "cast": plan["players"]} for n, form in staged.items()],
+            Path(tmp),
+            tell,
+            stopped,
+            size=size,
+            boxes_out=boxes,
+        )
+    faults = []
+    for number in sorted(staged):
+        wrong = result.get(f"scene {number}") or []
+        if wrong:
+            faults.append(f"Scene {number}: {'; '.join(wrong)}")
+    if faults:
+        raise StudioError("Pre-flight failed — " + " | ".join(faults))
+
+    widened = []
+    for number, form in staged.items():
+        if form.get("film") or form.get("shot") != "medium":
+            continue
+        prop_boxes = (boxes.get(f"scene {number}") or {}).get("props") or {}
+        clipped = [name for name, box in prop_boxes.items() if _clipped_box(box)]
+        if clipped:
+            form["shot"] = "wide"
+            msg = f"Pre-flight auto-widened Scene {number} from medium to wide so foreground prop(s) fit in frame: {', '.join(clipped)}."
+            widened.append(msg)
+            if notes is not None:
+                notes.append(msg)
+    return widened
+
+
 def make(folder, tell=None, cancelled=None):
     """Render `folder`/plan.json. Returns a dictionary that describes the result."""
     began = time.monotonic()
@@ -108,10 +165,12 @@ def make(folder, tell=None, cancelled=None):
 
     has_stage = any(s["stage"] for s in plan["scenes"])
     if has_stage:
+        progress.stage(0.0, 0.04)
+        preflight(plan, size, progress, notes)
         # Voice synthesis runs on CPU while Blender renders 3D scenes on the GPU.
         speech_notes = []
         voice_progress = Progress(lambda text, part: None, progress.stopped)
-        progress.stage(0.0, 0.26)
+        progress.stage(0.04, 0.26)
         with ThreadPoolExecutor(max_workers=1) as pool:
             voice_job = pool.submit(_speech, plan, cache, voice_progress, speech_notes)
             beat = music.beat_seconds(plan["music"] if isinstance(plan["music"], str) else "warm")
