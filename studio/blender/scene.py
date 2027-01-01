@@ -379,14 +379,16 @@ class Scene:
         actor = self.names.get(name) or (self.actors[0] if len(self.actors) == 1 else None)
         prop = next((p for p in self.props if p.name == name), None)
         bpy.context.view_layer.update()
+        fg_props = [p for p in self.props if p.form.get("at") not in ("back", "sky")]
         spans = [self._actor_span(a) for a in self.actors]
-        for p in self.props:
-            if p.form.get("at") != "back":
-                w, at = self._width(p.handle) / 2, p.handle.location
-                spans.append((at.x - w, at.x + w, at.z, at.z + p.height * p.size))
+        for p in fg_props:
+            w, at = self._width(p.handle) / 2, p.handle.location
+            spans.append((at.x - w, at.x + w, at.z, at.z + p.height * p.size))
         left, right, low, high = (min(s[0] for s in spans), max(s[1] for s in spans), min(s[2] for s in spans), max(s[3] for s in spans)) if spans else (-2, 2, 0, 4)
         centre, y, front = Vector(((left + right) / 2, 0, 0)), 0.0, 0.5
-        single_actor = actor if (actor and (len(self.actors) <= 1 or shot in ("close", "extreme"))) else None
+        # Without explicit focus, medium/full framing keeps foreground/table props in frame alongside a single actor.
+        include_fg = shot in ("medium", "full") and not name and len(self.actors) == 1 and bool(fg_props)
+        single_actor = actor if (actor and not include_fg and (len(self.actors) <= 1 or shot in ("close", "extreme"))) else None
         if shot in ("close", "extreme", "medium", "full") and (single_actor or (prop and not actor)):
             if prop and not single_actor:
                 at, tall = prop.handle.location, prop.height * prop.size
@@ -632,7 +634,7 @@ class Scene:
     def visibility(self):
         """Normalized camera-space bounding boxes (left, right, bottom, top) for each actor face and visible held prop."""
         bpy.context.view_layer.update()
-        actors, held = {}, {}
+        actors, held, props = {}, {}, {}
         for actor in self.actors:
             face = actor.figure.face if actor.person else actor.thing.face
             if face:
@@ -646,7 +648,13 @@ class Scene:
                     corners = [c for c in self._corners(parts) if c.z > 0]
                     if corners:
                         held[f"{actor.name}:{prop_name}"] = (min(c.x for c in corners), max(c.x for c in corners), min(c.y for c in corners), max(c.y for c in corners))
-        return {"actors": actors, "held": held}
+        for prop in self.props:
+            if prop.form.get("at") not in ("back", "sky"):
+                parts = [p for p in kit.family(prop.handle) if p.type in ("MESH", "CURVE") and not p.hide_render]
+                corners = [c for c in self._corners(parts) if c.z > 0]
+                if corners:
+                    props[prop.name] = (min(c.x for c in corners), max(c.x for c in corners), min(c.y for c in corners), max(c.y for c in corners))
+        return {"actors": actors, "held": held, "props": props}
 
     def spot(self, point):
         at = world_to_camera_view(self.scene, self.eye, Vector(point))
