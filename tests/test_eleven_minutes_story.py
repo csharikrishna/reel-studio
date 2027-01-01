@@ -43,6 +43,8 @@ def main():
           raw["scenes"][2]["say"])
     check("final line pays off with a bite", raw["scenes"][-1]["stage"].get("film") == "dosa_bite"
           and raw["scenes"][-1]["say"].startswith("Crunch."))
+    check("the Yummy complaint stays in the dosa narrator's voice",
+          not checked["scenes"][3]["speaker"])
 
     good, bad = parts.load()
     check("all custom part metadata loads without faults", not bad, str(bad))
