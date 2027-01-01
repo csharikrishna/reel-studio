@@ -91,11 +91,18 @@ def build(text, colour, frames):
     wisps = []
     for n in range(6):
         radius = 0.055 + 0.008 * (n % 2)
-        origin = (-1.08 + 0.14 * n, -1.00, 2.08 + 0.05 * (n % 3))
-        puff = ball(radius, origin, steam_material, (0.75, 0.55, 1.35), detail=20)
+        world_origin = (-1.08 + 0.14 * n, -1.00, 2.08 + 0.05 * (n % 3))
+        # Parent steam to the dosa so it travels with the waiter and stays over the plate after hand-off.
+        local_origin = ((world_origin[0] + 0.73) / 0.76,
+                        (world_origin[1] + 0.83) / 0.76,
+                        (world_origin[2] - 1.16) / 0.76)
+        puff = ball(radius, (0, 0, 0), steam_material, (0.75, 0.55, 1.35), detail=20)
+        puff.parent = dosa.handle
+        puff.location = local_origin
+        puff.scale = tuple(value / 0.76 for value in puff.scale)
         base_scale = tuple(puff.scale)
         puff.hide_render = False
-        wisps.append((puff, origin, base_scale, n * 0.055))
+        wisps.append((puff, local_origin, base_scale, n * 0.055))
 
     camera = kit.camera((0.0, -8.8, 2.8), (0.0, 0.0, 1.55), lens=58)
     flash = kit.point_light((0.75, -0.85, 1.95), 0, (1.0, 0.86, 0.62), 0.18)
@@ -145,8 +152,8 @@ def build(text, colour, frames):
         for puff, origin, base_scale, delay in wisps:
             fade = kit.ease(t, 0.73 + delay, 0.95 + delay * 0.35)
             puff.hide_render = fade >= 0.995
-            puff.location = (origin[0] + 0.06 * math.sin(t * 5 + delay * 8),
-                             origin[1], origin[2] + 0.20 * fade)
+            puff.location = (origin[0] + (0.06 / 0.76) * math.sin(t * 5 + delay * 8),
+                             origin[1], origin[2] + (0.20 / 0.76) * fade)
             puff.scale = tuple(max(0.0005, value * (1 - fade)) for value in base_scale)
 
     return move

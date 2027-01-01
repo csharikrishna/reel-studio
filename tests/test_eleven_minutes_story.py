@@ -124,6 +124,9 @@ def main():
     check("steam is visible while fresh and fades during the clock transition",
           "puff.hide_render = False" in countdown_source
           and "puff.hide_render = fade >= 0.995" in countdown_source)
+    check("steam wisps follow the dosa through the delivery hand-off",
+          "puff.parent = dosa.handle" in countdown_source
+          and "local_origin" in countdown_source)
     check("delivery waiter exits rather than running in place",
           "kit.show(kit.family(waiter.handle), t < 0.60)" in countdown_source)
 
