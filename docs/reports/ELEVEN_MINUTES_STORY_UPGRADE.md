@@ -14,8 +14,8 @@ This PR upgrades the reusable 3D example plan. It does not overwrite an existing
 
 | Part | Purpose |
 |---|---|
-| `dosa_countdown` | A waiter brings in the dosa, Arjun photographs it from two angles, and a clock/steam time-lapse shows six minutes passing. |
-| `dosa_bite` | The boy lifts a crisp piece to his mouth; the piece disappears, the dosa's marked end cap/rim is hidden to expose a visible bite notch, and crumbs fall. |
+| `dosa_countdown` | A waiter brings in the dosa, Arjun photographs it from three angles, and a clock/steam time-lapse shows six minutes passing. |
+| `dosa_bite` | The boy's left hand lifts a crisp piece to his mouth in time with the opening spoken “Crunch”; the piece disappears, the dosa's marked end cap/rim is hidden to expose a visible bite notch, and crumbs fall. |
 
 The dosa model adds toasted detail near its ends, away from the expression/face surface. Its bite-end pieces are tagged so the final shot can remove the correct pieces without changing unrelated geometry.
 
@@ -40,7 +40,7 @@ The full repository CI also compiles Python modules, runs every `tests/*.py` scr
 
 ## Local visual review still required
 
-The local Blender 5.0.1 runtime should render a draft and inspect the delivery/plate contact, phone position and angle changes, clock readability, steam fade, bite notch, moving crumbs, captions, and final mix. CI cannot verify these rendered properties. Keep the PR in draft until that review passes.
+The local Blender 5.0.1 runtime should render a draft and inspect the waiter leaving after the handoff, delivery/plate contact, phone position and three camera angles, clock readability, steam fade, bite notch, moving crumbs, captions, and final mix. CI cannot verify these rendered properties. Keep the PR in draft until that review passes.
 
 ## Local handoff commands
 

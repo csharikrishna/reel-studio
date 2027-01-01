@@ -48,8 +48,11 @@ def main():
     check("all custom part metadata loads without faults", not bad, str(bad))
     film_names = {name for name, facts in good.items() if facts.get("KIND") == "film"}
     check("the two films are discoverable", expected_films <= film_names, str(expected_films - film_names))
+    obsolete_films = {"dosa_delivery", "dosa_photos", "dosa_time_lapse"}
     check("obsolete one-purpose film references are gone",
-          not ({"dosa_delivery", "dosa_photos", "dosa_time_lapse"} & actual_films), str(actual_films))
+          not (obsolete_films & actual_films), str(actual_films))
+    check("obsolete one-purpose film modules are removed",
+          not (obsolete_films & set(good)), str(obsolete_films & set(good)))
 
     # The phone is a real, supported transition from Arjun to Ammamma.
     handover = checked["scenes"][5]["stage"]
@@ -108,7 +111,9 @@ def main():
     bite_source = (ROOT / "parts" / "restaurant" / "dosa_bite.py").read_text(encoding="utf-8")
     check("dosa model exposes a removable bite end", '["dosa_bite_end"] = True' in dosa_source)
     check("bite film removes the end and releases falling crumbs",
-          'kit.show(bite_end, t < 0.78)' in bite_source and "crumb.location" in bite_source)
+          'kit.show(bite_end, t < 0.20)' in bite_source and "crumb.location" in bite_source)
+    check("bite uses a hand-held piece and opens the mouth at the bite",
+          'hands["hand-1"] = (' in bite_source and 'mouth = "open" if 0.11 <= t <= 0.25' in bite_source)
 
     if wrong:
         raise SystemExit(f"{len(wrong)} Eleven Minutes regression checks failed: {wrong}")

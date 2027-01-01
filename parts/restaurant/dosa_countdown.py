@@ -105,11 +105,12 @@ def build(text, colour, frames):
         # Delivery: approach, set the dosa down, and leave the boy with his subject.
         arrive = kit.ease(t, 0.02, 0.30)
         depart = kit.ease(t, 0.36, 0.56)
-        waiter.handle.location.x = -2.15 + 1.42 * arrive - 1.15 * depart
+        waiter.handle.location.x = -2.15 + 1.42 * arrive - 2.35 * depart
         waiter.handle.location.z = 0.035 * abs(math.sin(t * math.pi * 12)) * (1 - depart)
         pose_mix = kit.ease(t, 0.16, 0.30)
         pose_mix = pose_mix * (1 - kit.ease(t, 0.34, 0.52))
         waiter.pose(_blend(run_pose, hold_pose, pose_mix), "excited" if t < 0.34 else "proud")
+        kit.show(kit.family(waiter.handle), t < 0.60)
 
         if t >= 0.31 and not released[0]:
             bpy.context.view_layer.update()
@@ -125,23 +126,25 @@ def build(text, colour, frames):
             eye, target = (0.1, -5.2, 5.0), (-0.55, -0.65, 1.30)
         elif t < 0.65:
             eye, target = (2.5, -6.4, 2.55), (-0.15, -0.55, 1.32)
+        elif t < 0.72:
+            eye, target = (1.8, -6.2, 2.65), (0.45, -0.55, 1.55)
         else:
             eye, target = (0.1, -6.8, 3.0), (-0.28, -0.36, 1.95)
         _aim(camera, eye, target)
 
         # Camera-flash pulses are short; their matching shutter sounds are word-timed in SFX.
-        flash.data.energy = 240 if 0.385 <= t <= 0.405 or 0.535 <= t <= 0.555 else 0
+        flash.data.energy = 240 if 0.385 <= t <= 0.405 or 0.535 <= t <= 0.555 or 0.675 <= t <= 0.695 else 0
         boy.pose(boy_pose, "excited" if t < 0.55 else "confused", look=(-0.35, 0.05))
-        dosa.face.set("happy" if t < 0.31 else "annoyed" if t < 0.66 else "worried")
+        dosa.face.set("happy" if t < 0.31 else "annoyed" if t < 0.72 else "worried")
 
         # Six minutes pass on the clock; the visible steam fades rather than merely cutting away.
-        time_progress = kit.ease(t, 0.66, 1.0)
-        kit.show(clock_parts, t >= 0.66)
+        time_progress = kit.ease(t, 0.72, 1.0)
+        kit.show(clock_parts, t >= 0.72)
         minute_hand.rotation_euler.y = 0.63 * time_progress
         hour_hand.rotation_euler.y = 0.0525 * time_progress
         for puff, origin, base_scale, delay in wisps:
-            fade = kit.ease(t, 0.67 + delay, 0.94 + delay * 0.35)
-            puff.hide_render = t < 0.66
+            fade = kit.ease(t, 0.73 + delay, 0.95 + delay * 0.35)
+            puff.hide_render = t < 0.72
             puff.location = (origin[0] + 0.06 * math.sin(t * 5 + delay * 8),
                              origin[1], origin[2] + 0.20 * fade)
             puff.scale = tuple(max(0.0005, value * (1 - fade)) for value in base_scale)

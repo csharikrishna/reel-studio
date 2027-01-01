@@ -20,7 +20,7 @@ def build(text, colour, frames):
     boy = people.Figure("teen_boy", {"skin": "brown", "colour": "red"})
     boy.handle.location = (0.80, -0.02, 0)
     hands = boy.points("hold")
-    hands["hand1"] = (0.42, -0.72, 1.95)
+    hands["hand-1"] = (0.42, -0.72, 1.95)
     hands["elbow1"] = (0.43, -0.42, 1.62)
     rest_hand, rest_elbow = hands["hand1"], hands["elbow1"]
 
@@ -42,34 +42,34 @@ def build(text, colour, frames):
     crumb_origins = [tuple(crumb.location) for crumb in crumbs]
 
     def move(t):
-        approach = kit.ease(t, 0.22, 0.70)
+        approach = kit.ease(t, 0.03, 0.14)
         piece.location = tuple(a + (b - a) * approach for a, b in zip(bite_start, bite_target))
         piece.rotation_euler.y = 0.35 * math.sin(t * math.pi * 2)
 
-        hand_mix = kit.ease(t, 0.12, 0.70)
-        hands["hand1"] = (
+        hand_mix = kit.ease(t, 0.02, 0.14)
+        hands["hand-1"] = (
             rest_hand[0] + ((piece.location.x - boy.handle.location.x) - rest_hand[0]) * hand_mix,
-            rest_hand[1] + ((piece.location.y - boy.handle.location.y - 0.10) - rest_hand[1]) * hand_mix,
+            rest_hand[1] + ((piece.location.y - boy.handle.location.y) - rest_hand[1]) * hand_mix,
             rest_hand[2] + ((piece.location.z - 0.06) - rest_hand[2]) * hand_mix,
         )
-        target_elbow = (hands["hand1"][0] * 0.55, -0.38, 1.62)
-        hands["elbow1"] = tuple(a + (b - a) * hand_mix for a, b in zip(rest_elbow, target_elbow))
+        target_elbow = (hands["hand-1"][0] * 0.55, -0.38, 1.62)
+        hands["elbow-1"] = tuple(a + (b - a) * hand_mix for a, b in zip(rest_elbow, target_elbow))
 
-        bite = kit.ease(t, 0.72, 0.83)
+        bite = kit.ease(t, 0.14, 0.21)
         piece.scale = tuple(max(0.0005, value * (1 - bite)) for value in piece_base_scale)
-        kit.show(bite_end, t < 0.78)  # expose the open end of the dosa at the exact bite
+        kit.show(bite_end, t < 0.20)  # expose the open end of the dosa at the exact bite
         for n, (crumb, origin) in enumerate(zip(crumbs, crumb_origins)):
-            fall = kit.ease(t, 0.74 + n * 0.025, 0.96)
-            crumb.hide_render = t < 0.74 or t > 0.985
+            fall = kit.ease(t, 0.19 + n * 0.025, 0.42)
+            crumb.hide_render = t < 0.19 or t > 0.46
             crumb.location = (origin[0] + (n - 1) * 0.10 * fall,
                               origin[1] - 0.08 * fall,
                               origin[2] - 0.30 * fall)
             crumb.rotation_euler = (fall * 0.8, fall * (n - 1) * 0.6, fall * 1.1)
 
-        face = "excited" if t < 0.70 else ("laughing" if t > 0.88 else "happy")
-        mouth = "open" if 0.66 <= t <= 0.85 else "shut"
+        face = "excited" if t < 0.18 else ("laughing" if t > 0.32 else "happy")
+        mouth = "open" if 0.11 <= t <= 0.25 else "shut"
         boy.pose(hands, face, look=(-0.25, 0.10), mouth=mouth)
-        dosa.face.set("relieved" if t > 0.70 else "worried")
+        dosa.face.set("relieved" if t > 0.18 else "worried")
         camera.location.x = 0.12 * math.sin(t * math.pi)
 
     return move
