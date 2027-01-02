@@ -17,6 +17,18 @@ def read_time(text):
     return max(SILENT_SCENE, 0.9 + 0.36 * len(str(text or "").split()))
 
 
+def _film_min_seconds(scene):
+    """Return the declared SECONDS floor for a custom `film` scene, or 0.0."""
+    stage = scene.get("stage") if isinstance(scene, dict) else None
+    film = stage.get("film") if isinstance(stage, dict) else None
+    if not film:
+        return 0.0
+    from . import parts
+    facts = parts.load()[0].get(str(film)) or {}
+    secs = facts.get("SECONDS")
+    return float(secs) if isinstance(secs, (int, float)) and secs > 0 else 0.0
+
+
 def scene_lead(index, tempo="natural", pause=0.0):
     t = TEMPO.get(tempo) or TEMPO["natural"]
     base = 0.12 if index == 0 and tempo == "brisk" else 0.45 if index == 0 and tempo == "calm" else float(t["lead"])
@@ -74,6 +86,9 @@ def estimate_timeline(scenes, durations, tempo="natural", beat=None, has_end_car
             length = read_time(title)
             if i == n - 1 and not has_end_card:
                 length += max(0.0, float(end_hold)) if end_hold is not None else (float(scene["end_hold"]) if scene.get("end_hold") is not None else (float(t["end"]) - float(t["rest"])))
+        film_secs = _film_min_seconds(scene)
+        if film_secs > 0.0:
+            length = max(length, film_secs)
         raw_total += length
         if step is not None:
             rlen = math.ceil(max(length, SHORTEST) / step - 0.05) * step

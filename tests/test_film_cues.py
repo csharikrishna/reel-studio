@@ -96,6 +96,16 @@ class TestFilmCues(unittest.TestCase):
         scene = {"stage": {"film": "does_not_exist"}, "start": 0.0, "length": 3.0}
         self.assertEqual(sfx.cues_for_scene(scene), [])
 
+    def test_film_scene_duration_respects_part_seconds_floor(self):
+        from studio import timing
+
+        scenes = [
+            {"say": "Quick line.", "stage": {"film": "dosa_countdown"}},
+            {"say": "Last line.", "stage": {"place": "restaurant"}},
+        ]
+        _, _, lengths = timing.estimate_timeline(scenes, [2.0, 1.5], tempo="natural", beat=0.5)
+        self.assertGreaterEqual(lengths[0], 6.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
