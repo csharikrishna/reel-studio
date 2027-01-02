@@ -5,7 +5,7 @@
   "look": "warm",
   "captions": "auto",
   "music": "playful",
-  "tempo": "brisk",
+  "tempo": "natural",
   "voice": "story:5",
   "voice_style": "A lively dosa narrator: dry, expressive, playfully offended by phones, then relieved and delighted",
   "idea": {
@@ -87,7 +87,7 @@
     },
     {
       "say": "Delivered at minute one. Photos at minute three. Six minutes pass.",
-      "acting": "brisk, pleased at first, then increasingly alarmed",
+      "acting": "pleased at first, then increasingly alarmed",
       "strong": "Photos",
       "stage": {
         "film": "dosa_countdown"
@@ -126,6 +126,7 @@
       "say": "Minute nine. My edges are losing their crunch.",
       "acting": "worried, voice getting smaller",
       "strong": "crunch",
+      "pause": 0.4,
       "stage": {
         "place": "restaurant",
         "time": "day",
@@ -143,6 +144,7 @@
       "say": "Then Ammamma takes the phone.",
       "acting": "surprised, then hopeful",
       "strong": "takes",
+      "pause": 0.6,
       "stage": {
         "place": "restaurant",
         "time": "day",
@@ -208,7 +210,7 @@
       "say": "Crunch. Eleven minutes. Worth every crunch.",
       "acting": "blissful, with a satisfied pause after crunch",
       "strong": "Crunch",
-      "pause": 0.25,
+      "pause": 0.45,
       "stage": {
         "film": "dosa_bite"
       }
